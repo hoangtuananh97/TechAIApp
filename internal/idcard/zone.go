@@ -10,6 +10,8 @@ import (
 // Zone is what the machine lines at the back of a card say. A value is "" when it cannot be trusted
 // or, for the name, when its line was not read.
 type Zone struct {
+	// The check digit covers only the last 9 digits of the number: the first 3 are confirmed only by a printed
+	// number with the same 12 digits.
 	Number  string `json:"number"`
 	Born    string `json:"born"` // days as 2006-01-02
 	Sex     string `json:"sex"`  // "Nam" or "Nữ"

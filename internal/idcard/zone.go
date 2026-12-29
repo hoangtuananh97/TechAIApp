@@ -10,7 +10,11 @@ import (
 // Zone is what the machine lines at the back of a card say. A value is "" when it cannot be trusted
 // or, for the name, when its line was not read.
 type Zone struct {
-	Number, Born, Sex, Expires, Name string // days as 2006-01-02, Sex "Nam" or "Nữ", Name "NGUYEN THI MAU"
+	Number  string `json:"number"`
+	Born    string `json:"born"` // days as 2006-01-02
+	Sex     string `json:"sex"`  // "Nam" or "Nữ"
+	Expires string `json:"expires"`
+	Name    string `json:"name"` // "NGUYEN THI MAU"
 }
 
 type span struct{ from, to int }
@@ -37,7 +41,7 @@ var (
 func ReadZone(lines []string) (z Zone, ok bool) {
 	var first, second string
 	for _, line := range lines {
-		line = angles.Replace(strings.Join(strings.Fields(line), ""))
+		line = tight(line)
 		switch {
 		case first == "":
 			if strings.HasPrefix(line, zoneStart) {
@@ -55,6 +59,15 @@ func ReadZone(lines []string) (z Zone, ok bool) {
 		return Zone{}, false
 	}
 	return zoneOf(first, second, ""), true
+}
+
+// tight is a line without its spaces, and with the fillers as they are printed.
+func tight(line string) string { return angles.Replace(strings.Join(strings.Fields(line), "")) }
+
+// inZone says whether a line looks like a machine line, also in a zone that cannot be read.
+func inZone(line string) bool {
+	line = tight(line)
+	return strings.HasPrefix(line, zoneStart) || cut(line, countryAt) == zoneCountry || strings.Contains(line, "<<") || nameLine.MatchString(line)
 }
 
 func zoneOf(first, second, third string) Zone {

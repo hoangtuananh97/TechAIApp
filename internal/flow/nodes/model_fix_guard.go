@@ -8,6 +8,7 @@ import (
 	"unicode/utf8"
 
 	"localai/internal/lang"
+	"localai/internal/parsers"
 )
 
 // swap is a stretch of words that a correction puts in the place of another. Either side may be empty.
@@ -103,7 +104,7 @@ func heardAs(words []string) []rune {
 // soundsLike tells whether a listener may have taken one for the other: at most so many percent of the sounds differ.
 func soundsLike(a, b []string, most int) bool {
 	x, y := heardAs(a), heardAs(b)
-	return distance(x, y) <= max(1, max(len(x), len(y))*most/100)
+	return parsers.Distance(x, y) <= max(1, max(len(x), len(y))*most/100)
 }
 
 // saidElsewhere tells whether the new words stand in the recording at least twice together with a neighbour that they have in the corrected line.

@@ -294,3 +294,35 @@ func TestWhatIsNotAName(t *testing.T) {
 		return out
 	}())
 }
+
+func TestALabelReadTooBadlyBesideAnEmptyOne(t *testing.T) {
+	same(t, []parsers.Spot{at("Quê quán:", 0, 0, 100), at("Qu0c tjch: Việt Nam", 110, 0, 300)}, nil)
+	same(t, []parsers.Spot{at("Quốc tịch:", 0, 0, 100), at("Gi0i tjnh: Nữ", 110, 0, 300)}, nil)
+	same(t, []parsers.Spot{at("Quê quán:", 0, 0, 100), at("Qu0c tjch: Việt Nam", 110, 0, 300), at("Hà Nội", 0, 40, 100)}, map[Field]string{Origin: "Hà Nội"})
+	same(t, []parsers.Spot{at("Họ và tên /", 0, 0, 100), at("Fu11 name:", 110, 0, 200), at("Qu0c tjch: Việt Nam", 210, 0, 400)}, nil)
+	// A ":" in front of the value, or behind the other half of the label, is no other label.
+	name := map[Field]string{Name: "NGUYỄN THỊ MẪU"}
+	same(t, []parsers.Spot{at("Họ và tên", 0, 0, 100), at(": NGUYỄN THỊ MẪU", 110, 0, 300)}, name)
+	same(t, []parsers.Spot{at("Họ và tên", 0, 0, 100), at("/ Fu11 name: NGUYỄN THỊ MẪU", 110, 0, 400)}, name)
+	same(t, []parsers.Spot{at("Họ và tên /", 0, 0, 100), at("Fu11 name:", 110, 0, 200), at("NGUYỄN THỊ MẪU", 210, 0, 400)}, name)
+}
+
+func TestALabelInTheColumnEndsTheValue(t *testing.T) {
+	home := at("Nơi thường trú / Place of residence:", 400, 100, 980)
+	street := at("Đường Mẫu", 400, 140, 600)
+	same(t, []parsers.Spot{home, street, at("Đặc điểm nhân dạng:", 610, 140, 900), at("Nốt ruồi C 1cm", 610, 180, 850)}, map[Field]string{Home: "Đường Mẫu"})
+	same(t, []parsers.Spot{home, street, at("Ngày sinh:", 610, 140, 800), at("15/01/1990", 610, 180, 780)}, map[Field]string{Home: "Đường Mẫu", Born: "1990-01-15"})
+	for _, label := range []string{"Ngày sinh:", "Ngàv sjnh:"} { // too far to the right for the value, but still a label
+		same(t, []parsers.Spot{home, street, at(label, 700, 140, 900), at("Hà Nội", 400, 180, 500)}, map[Field]string{Home: "Đường Mẫu"})
+	}
+	// Outside the column it ends the row only.
+	same(t, []parsers.Spot{home, street, at("Ngày sinh:", 970, 140, 1100), at("Hà Nội", 400, 180, 500)}, map[Field]string{Home: "Đường Mẫu Hà Nội"})
+	same(t, []parsers.Spot{at("Quê quán:", 400, 100, 500), street, at("Ngày sinh:", 610, 140, 800), at("Hà Nội", 400, 180, 500)}, map[Field]string{Origin: "Đường Mẫu Hà Nội"})
+}
+
+func TestAWideGapEndsOnlyTheRow(t *testing.T) {
+	home := at("Nơi thường trú / Place of residence:", 400, 100, 980)
+	same(t, []parsers.Spot{home, at("Số 1", 400, 140, 460), at("Tổ 2", 700, 140, 800), at("Phường Thử, Hà Nội", 400, 180, 700)}, map[Field]string{Home: "Số 1 Phường Thử, Hà Nội"})
+	// The same words found twice on a row are taken once.
+	same(t, []parsers.Spot{home, at("Số 1 Tổ 2", 400, 140, 600), at("Tổ 2", 480, 142, 600), at("Hà Nội", 400, 180, 500)}, map[Field]string{Home: "Số 1 Tổ 2 Hà Nội"})
+}

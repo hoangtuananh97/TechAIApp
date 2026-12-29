@@ -169,17 +169,17 @@ func (p page) value(i, k int) string {
 func (p page) behind(i int, m mark, end int) (text string, ok bool) {
 	text = p[i].Text[m.at.to:end]
 	if end == len(p[i].Text) {
-		found := false
 		for _, l := range p[i].beside() {
-			piece := l.unlabelled()
-			found = found || trimmed(m.withoutHalf(text)) != ""
-			if found && (!m.field.free() || strings.Contains(piece, ":") || len(text) > longestValue*utf8.UTFMax) {
-				break
-			}
+			piece, found := l.unlabelled(), trimmed(m.withoutHalf(text)) != ""
 			if !found && len(l.marks) > 0 && l.marks[0].field == m.field && trimmed(piece) == "" {
 				return "", false
 			}
-			text += " " + piece
+			// A ":" may stand in front of the value. Any other is behind a label that was read too badly to be found.
+			longer := text + " " + piece
+			if found && !m.field.free() || strings.Contains(strings.TrimLeft(m.withoutHalf(longer), " :"), ":") || len(longer) > longestValue*utf8.UTFMax {
+				break
+			}
+			text = longer
 		}
 	}
 	text = m.withoutHalf(text)
@@ -187,37 +187,43 @@ func (p page) behind(i int, m mark, end int) (text string, ok bool) {
 }
 
 // below is the text in the rows under the k-th label of a line, in its column: one row, or several for a name or an address.
-// It ends at the next label, at a line with a ":", which is a label read too badly to be found, and where a row is far away.
+// It ends at the next label in the column and where a row is far away. A wide gap ends only its row.
 func (p page) below(i, k int) (text string) {
 	field, column := p[i].marks[k].field, p[i].column(k)
-	above, taken := column, map[*line]bool{}
+	above, done := column, map[*line]bool{} // the lines of the rows that were looked at, whether they were taken or not
 	for j := i + 1; j < len(p) && len(text) <= longestValue*utf8.UTFMax; j++ {
-		if taken[&p[j]] || sameRow(p[j].Spot, column) || !sameColumn(p[j].Spot, column) {
+		if done[&p[j]] || sameRow(p[j].Spot, column) || !sameColumn(p[j].Spot, column) || sameRow(p[j].Spot, above) && !p[j].isLabel() {
 			continue
 		}
 		l := p.leftmost(j, column)
-		if sameRow(l.Spot, above) || !near(l.Top-above.Bottom, farthestBelow, l.Spot, above) || len(l.marks) > 0 {
+		if l.isLabel() || !near(l.Top-above.Bottom, farthestBelow, l.Spot, above) {
 			break
 		}
-		row := []*line{l}
+		row := l.Text
 		if field.free() {
-			row = append(row, l.beside()...)
+			for _, b := range l.beside() {
+				row += " " + b.unlabelled()
+			}
 		}
-		var pieces string
-		for _, l := range row {
-			taken[l] = true
-			pieces += " " + l.unlabelled()
-		}
-		if strings.Contains(pieces, ":") {
+		if strings.Contains(row, ":") { // a label that lost its first half to another piece
 			break
 		}
-		text += pieces
-		if above = l.Spot; !field.free() || field == Nation {
+		text += " " + row
+		last := !field.free() || field == Nation
+		for b := l; b != nil; b = b.right {
+			done[b] = true
+			last = last || b.isLabel() && sameColumn(b.Spot, column)
+		}
+		if last {
 			break
 		}
+		above = l.Spot
 	}
 	return text
 }
+
+// isLabel says whether a line has a label, or a ":", which stands behind one that was read too badly to be found.
+func (l *line) isLabel() bool { return len(l.marks) > 0 || strings.Contains(l.Text, ":") }
 
 // leftmost is where a row begins in a column. Line j is the first of the row, but a tilted card may have others further left.
 func (p page) leftmost(j int, column parsers.Spot) *line {

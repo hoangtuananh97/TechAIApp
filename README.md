@@ -1,7 +1,7 @@
 <p align="center"><img src="internal/brand/icon.png" width="96" alt=""></p>
 <h1 align="center">TechAIApp</h1>
 <p align="center"><b>Local AI for everyone.</b><br>A free, open source desktop app that runs AI on your own computer: chat, translation, meeting minutes, reports, pictures and ready-made workflows.</p>
-<p align="center"><a href="docs/building.md">Build it yourself</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
+<p align="center"><a href="#install">Install</a> · <a href="docs/building.md">Build it yourself</a> · <a href="CONTRIBUTING.md">Contribute</a></p>
 
 ![The start screen of TechAIApp](docs/images/start.webp)
 
@@ -9,15 +9,39 @@ TechAIApp is made for people who want to get office work done with AI and do not
 
 ## Install
 
-There are no ready-made packages of TechAIApp yet: [build it yourself](docs/building.md). It runs on
+| System | Needs | Download |
+|---|---|---|
+| Windows | Windows 10 or 11, 64-bit (x64) | [Setup (.exe)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-windows-x64-setup.exe) |
+| macOS | Apple silicon (M1 or newer), macOS 13.3 or later | [Disk image (.dmg)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-mac-arm64.dmg) |
+| Linux | Ubuntu 24.04 or later, 64-bit (x64) | [Package (.deb)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-ubuntu-amd64.deb) |
 
-| System | Needs |
-|---|---|
-| macOS | Apple silicon, macOS 13.3 or later |
-| Windows | Windows 10 or 11, 64-bit |
-| Ubuntu | 24.04 or later, 64-bit |
+The packages are free and have no paid certificate, so Windows and macOS may warn you at the first start. Download them only from the [releases of this project](https://github.com/hoangtuananh97/TechAIApp/releases/latest), where `SHA256SUMS` lists their checksums.
 
-Your data is backed up before a new version changes its format.
+### Windows
+
+1. Open `techaiapp-windows-x64-setup.exe`.
+2. If Windows shows "Windows protected your PC", choose **More info**, then **Run anyway**.
+3. Follow the steps, then open TechAIApp from the Start menu.
+
+### macOS
+
+1. Open `techaiapp-mac-arm64.dmg` and drag TechAIApp into **Applications**.
+2. Open TechAIApp. macOS blocks it the first time: close the message.
+3. Go to **System Settings > Privacy & Security**, scroll down and choose **Open Anyway**. This is needed only once.
+
+### Linux (Ubuntu)
+
+In the folder with the downloaded file:
+
+```sh
+sudo apt install ./techaiapp-ubuntu-amd64.deb
+```
+
+Then open TechAIApp from your list of apps. To remove it: `sudo apt remove techaiapp`.
+
+### Updates
+
+TechAIApp looks for new versions itself. Your data is backed up before a new version changes its format.
 
 ## What it does
 

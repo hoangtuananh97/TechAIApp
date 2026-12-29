@@ -16,8 +16,8 @@ import (
 	"localai/internal/lang"
 )
 
-// later are the packages that do not speak English yet, and a tool for developers. Take a line out to have it checked.
-var later = []string{"cmd/try-engine/"}
+// later are the packages that do not speak English yet, and tools for developers. Take a line out to have it checked.
+var later = []string{"cmd/try-engine/", "cmd/try-cards/"}
 
 // words are files with Vietnamese that the app looks for or writes on purpose, whatever its own language is.
 var words = map[string]string{

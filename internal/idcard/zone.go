@@ -7,7 +7,8 @@ import (
 	"time"
 )
 
-// Zone is what the machine lines at the back of a card say. A value is "" when it cannot be trusted.
+// Zone is what the machine lines at the back of a card say. A value is "" when it cannot be trusted
+// or, for the name, when its line was not read.
 type Zone struct {
 	Number, Born, Sex, Expires, Name string // days as 2006-01-02, Sex "Nam" or "Nữ", Name "NGUYEN THI MAU"
 }
@@ -31,7 +32,8 @@ var (
 	mixedUp  = strings.NewReplacer("O", "0", "D", "0", "I", "1", "S", "5", "B", "8")
 )
 
-// ReadZone finds the three machine lines, top to bottom, among the other lines. ok says all three were there.
+// ReadZone finds the three machine lines, top to bottom, among the other lines. ok says the first two were there:
+// their fields are worth keeping also when no line after them looks like the name.
 func ReadZone(lines []string) (z Zone, ok bool) {
 	var first, second string
 	for _, line := range lines {
@@ -49,7 +51,10 @@ func ReadZone(lines []string) (z Zone, ok bool) {
 			return zoneOf(first, second, line), true
 		}
 	}
-	return Zone{}, false
+	if second == "" {
+		return Zone{}, false
+	}
+	return zoneOf(first, second, ""), true
 }
 
 func zoneOf(first, second, third string) Zone {
@@ -64,8 +69,9 @@ func zoneOf(first, second, third string) Zone {
 	if checked(last, digits(first, lastCheckAt)) && number != "" && strings.HasSuffix(number, last) {
 		z.Number = number
 	}
-	// The 4th digit of the number tells the century of birth, also when the number failed its check.
-	if number != "" {
+	// The 4th digit of the number tells the century of birth, also when the number failed its check,
+	// but not when the two copies differ in that very digit: it is the first of the last 9.
+	if number != "" && last != "" && number[3] == last[0] {
 		switch number[3] {
 		case '0', '1':
 			z.Born = day("19", second, bornAt, bornCheckAt)

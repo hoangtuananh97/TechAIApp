@@ -48,12 +48,41 @@ func TestTheTwoCopiesOfTheNumberMustAgree(t *testing.T) {
 	}
 }
 
+func TestNoCenturyWhenTheCopiesDisagreeOnItsDigit(t *testing.T) {
+	for line, born := range map[string]string{
+		"IDVNM1900000185000290000018": "",        // the 4th digit says 2, the short copy 1
+		"IDVNM?900000185000190000018": "",        // the short copy is not all digits
+		"IDVNM1900000186000190000018": want.Born, // the copies agree, only the check digit is wrong
+	} {
+		if z, ok := ReadZone([]string{line, zone[1], zone[2]}); !ok || z.Born != born || z.Expires != want.Expires {
+			t.Fatal(line, z, ok)
+		}
+	}
+}
+
+func TestTheOtherFieldsStayWithoutANameLine(t *testing.T) {
+	nameless := want
+	nameless.Name = ""
+	for _, rest := range [][]string{
+		nil,
+		{"Nơi cư trú", "NGUYEN THI MAU"},
+		{"NGUYEN<<TH1<MAU<<<<<<<<<<<<<<<"}, // a digit in the name
+	} {
+		if z, ok := ReadZone(append(zone[:2:2], rest...)); !ok || z != nameless {
+			t.Fatal(rest, z, ok)
+		}
+	}
+	if z, ok := ReadZone([]string{zone[2], zone[0], zone[1]}); !ok || z != nameless { // a name above the zone is not its name
+		t.Fatal(z, ok)
+	}
+}
+
 func TestTheCenturyComesFromTheNumber(t *testing.T) {
-	if z, _ := ReadZone(changed(0, "000190000018", "000290000018")); z.Born != "2090-01-15" {
+	if z, _ := ReadZone(changed(0, "1900000185000190000018", "2900000182000290000018")); z.Born != "2090-01-15" {
 		t.Fatal(z)
 	}
-	for _, number := range []string{"000990000018", "00019000001"} { // no century for 9; a number cut short
-		if z, ok := ReadZone(changed(0, "000190000018", number)); !ok || z.Born != "" || z.Expires != want.Expires {
+	for _, number := range []string{"9900000180000990000018", "190000018500019000001"} { // no century for 9; a number cut short
+		if z, ok := ReadZone(changed(0, "1900000185000190000018", number)); !ok || z.Born != "" || z.Expires != want.Expires {
 			t.Fatal(number, z, ok)
 		}
 	}
@@ -85,8 +114,7 @@ func TestNoZone(t *testing.T) {
 	for _, lines := range [][]string{
 		nil,
 		{"Họ và tên"},
-		{zone[0], zone[1]},
-		{zone[0], zone[1], "Nơi cư trú", "NGUYEN THI MAU"},
+		{zone[0]},
 		{zone[1], zone[0], zone[2]},
 		{"IDVNM", "Đặng Thị Hồng Ngọc Ánh", zone[2]},
 	} {

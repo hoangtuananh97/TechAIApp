@@ -1,4 +1,5 @@
-# Installs the newest Emree - Local AI on Windows x64:  irm https://emree.app/install.ps1 | iex
+# Changed for TechAIApp: names and addresses. Original: Emree - Local AI, see NOTICE.
+# Installs the newest TechAIApp on Windows x64:  irm https://raw.githubusercontent.com/hoangtuananh97/TechAIApp/main/scripts/install.ps1 | iex
 # It fetches the installer from GitHub, checks it and starts it. No administrator is needed. Chats, settings and models are not touched.
 & {
   $ErrorActionPreference = 'Stop'
@@ -6,13 +7,13 @@
   [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
   $vi = (Get-UICulture).Name -like 'vi*'
   function Say($a, $b) { if ($vi) { Write-Host $a } else { Write-Host $b } }
-  $file = 'emree-local-ai-windows-x64-setup.exe'
-  $from = 'https://github.com/viettranx/emree-app/releases/latest/download'
-  if (-not [Environment]::Is64BitOperatingSystem) { Say 'Emree cần Windows 64-bit.' 'Emree needs 64-bit Windows.'; return }
+  $file = 'techaiapp-windows-x64-setup.exe'
+  $from = 'https://github.com/hoangtuananh97/TechAIApp/releases/latest/download'
+  if (-not [Environment]::Is64BitOperatingSystem) { Say 'TechAIApp cần Windows 64-bit.' 'TechAIApp needs 64-bit Windows.'; return }
   $work = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())
   New-Item -ItemType Directory $work | Out-Null
   try {
-    Say 'Đang tải Emree - Local AI…' 'Downloading Emree - Local AI…'
+    Say 'Đang tải TechAIApp…' 'Downloading TechAIApp…'
     Invoke-WebRequest -UseBasicParsing "$from/$file" -OutFile "$work\$file"
     Invoke-WebRequest -UseBasicParsing "$from/SHA256SUMS" -OutFile "$work\SHA256SUMS"
     $line = Get-Content "$work\SHA256SUMS" | Where-Object { $_ -match "\s\*?$([regex]::Escape($file))$" }

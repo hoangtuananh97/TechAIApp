@@ -1,10 +1,11 @@
 #!/bin/sh
-# Installs the newest Emree - Local AI on a Mac with Apple silicon or on Ubuntu:  curl -fsSL https://emree.app/install.sh | sh
+# Changed for TechAIApp: names and addresses. Original: Emree - Local AI, see NOTICE.
+# Installs the newest TechAIApp on a Mac with Apple silicon or on Ubuntu:  curl -fsSL https://raw.githubusercontent.com/hoangtuananh97/TechAIApp/main/scripts/install.sh | sh
 # It fetches the package from GitHub, checks it, and puts it where apps belong. Run it again for a newer version. Chats, settings and models are not touched.
 set -eu
-name="Emree - Local AI"
-slug=emree-local-ai
-from=https://github.com/viettranx/emree-app/releases/latest/download
+name="TechAIApp"
+slug=techaiapp
+from=https://github.com/hoangtuananh97/TechAIApp/releases/latest/download
 case "${LC_ALL:-${LANG:-}}" in vi*) vi=1 ;; *) vi= ;; esac
 say() { if [ -n "$vi" ]; then echo "$1"; else echo "$2"; fi; }
 stop() { say "$1" "$2" >&2; exit 1; }
@@ -14,7 +15,7 @@ main() {
   case "$(uname -s)-$(uname -m)" in
     Darwin-arm64) file=$slug-mac-arm64.zip ;;
     Linux-x86_64) file=$slug-ubuntu-amd64.deb; command -v apt-get >/dev/null || stop "Hiện chỉ có gói cho Ubuntu và Debian." "There is only a package for Ubuntu and Debian so far." ;;
-    Darwin-*) stop "Emree cần máy Mac dùng chip Apple (M1 trở lên)." "Emree needs a Mac with Apple silicon (M1 or newer)." ;;
+    Darwin-*) stop "TechAIApp cần máy Mac dùng chip Apple (M1 trở lên)." "TechAIApp needs a Mac with Apple silicon (M1 or newer)." ;;
     *) stop "Chưa có bản cho loại máy này." "There is no version for this kind of computer yet." ;;
   esac
   work=$(mktemp -d)

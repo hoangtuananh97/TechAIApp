@@ -36,7 +36,6 @@ type request struct {
 	Cache   string   `json:"cache,omitempty"`
 	Lang    string   `json:"lang,omitempty"`  // of the app, for the notes that go into a text
 	Words   bool     `json:"words,omitempty"` // of a Picture: its lines with their places
-	Turn    int      `json:"turn,omitempty"`  // with Words: quarters to turn it clockwise first
 }
 
 type response struct {
@@ -48,6 +47,7 @@ type response struct {
 	Sheets   []Sheet   `json:"sheets,omitempty"`
 	Page     *WebPage  `json:"page,omitempty"`
 	Spots    []Spot    `json:"spots,omitempty"`
+	Turned   int       `json:"turned,omitempty"` // with Spots: the quarters clockwise the picture was turned
 	Error    *Error    `json:"error,omitempty"`
 }
 
@@ -106,7 +106,7 @@ func handle(q request, file []byte, a *response) (Document, []byte, error) {
 	}
 	if q.Format == Picture && q.Words {
 		var err error
-		a.Spots, err = readSpots(file, q.Turn)
+		a.Spots, a.Turned, err = readSpots(file)
 		return Document{}, nil, err
 	}
 	if q.Format == Picture && q.Draw {

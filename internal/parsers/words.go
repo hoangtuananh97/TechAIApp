@@ -5,6 +5,8 @@ import (
 	"context"
 	"image"
 	"image/jpeg"
+	"math"
+	"unicode/utf8"
 )
 
 // Spot is a line of text in a picture. The places are dots of the upright picture, with y growing downwards.
@@ -14,27 +16,70 @@ type Spot struct {
 }
 
 // Words returns the lines of text the system finds in a picture, with their places. A picture without words gives none.
-// turn is how many quarters the picture is turned clockwise first, 0 to 3.
-func (w *Worker) Words(ctx context.Context, file []byte, turn int) ([]Spot, error) {
-	a, _, err := w.ask(ctx, request{Format: Picture, Limits: w.Limits, Words: true, Turn: turn}, file)
-	return a.Spots, err
+// A picture that lies on its side or upside down is turned upright first: turned is by how many quarters clockwise,
+// and the places are those in the upright picture.
+func (w *Worker) Words(ctx context.Context, file []byte) (lines []Spot, turned int, err error) {
+	a, _, err := w.ask(ctx, request{Format: Picture, Limits: w.Limits, Words: true}, file)
+	return a.Spots, a.Turned, err
 }
 
-func readSpots(file []byte, turn int) ([]Spot, error) {
-	opened, err := openScan(file)
+// readSpots reads a picture, and once more when its text does not run from left to right. The system reads such text
+// too, so only the way it runs tells that the picture has to be turned.
+func readSpots(file []byte) ([]Spot, int, error) {
+	p, err := openScan(file)
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	p := turned(opened, turn)
-	var out bytes.Buffer
-	if err := jpeg.Encode(&out, p, &jpeg.Options{Quality: pictureQuality}); err != nil {
-		return nil, &Error{Code: CodePicture}
+	read := func() ([]word, []way, error) {
+		var out bytes.Buffer
+		if err := jpeg.Encode(&out, p, &jpeg.Options{Quality: pictureQuality}); err != nil {
+			return nil, nil, &Error{Code: CodePicture}
+		}
+		return wordsIn(out.Bytes())
 	}
-	list, err := wordsIn(out.Bytes())
+	list, ways, err := read()
 	if err != nil {
-		return nil, err
+		return nil, 0, err
 	}
-	return spots(list, float64(p.Rect.Dx()), float64(p.Rect.Dy())), nil
+	turn := quarters(list, ways, float64(p.Rect.Dx()), float64(p.Rect.Dy()))
+	if turn != 0 {
+		p = turned(p, turn)
+		if list, _, err = read(); err != nil {
+			return nil, 0, err
+		}
+	}
+	return spots(list, float64(p.Rect.Dx()), float64(p.Rect.Dy())), turn, nil
+}
+
+// way is how a line runs, from its start to its end: shares of the picture, with y growing upwards.
+type way struct{ x, y float64 }
+
+// quarters says by how many quarters clockwise a picture of this size has to be turned for its text to run from left to
+// right. More than half of the letters have to agree, else the picture stays as it is.
+func quarters(list []word, ways []way, width, height float64) int {
+	var letters [4]int
+	all := 0
+	for i, w := range ways {
+		x, y := w.x*width, w.y*height
+		q := 0
+		switch {
+		case math.Abs(y) > math.Abs(x) && y > 0: // upwards
+			q = 1
+		case math.Abs(y) > math.Abs(x): // downwards
+			q = 3
+		case x < 0:
+			q = 2
+		}
+		n := utf8.RuneCountInString(list[i].text)
+		letters[q] += n
+		all += n
+	}
+	for q, n := range letters {
+		if 2*n > all {
+			return q
+		}
+	}
+	return 0
 }
 
 // turned turns a picture by quarters clockwise. A turn is the same as a camera held that way, which upright already undoes.

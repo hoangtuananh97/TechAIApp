@@ -54,7 +54,7 @@ func scan(p image.Image) (string, error) {
 	if err := jpeg.Encode(&b, p, &jpeg.Options{Quality: pictureQuality}); err != nil {
 		return "", err
 	}
-	words, err := wordsIn(b.Bytes())
+	words, _, err := wordsIn(b.Bytes())
 	if err != nil {
 		return "", err
 	}

@@ -55,7 +55,7 @@ func same(t *testing.T, lines []parsers.Spot, values map[Field]string) {
 
 func TestTheFrontOfAChipCard(t *testing.T) {
 	s := Read(oldFront)
-	if !s.Front || s.Back || s.New || s.Zone != nil || !s.Known() {
+	if !s.Front || s.Back || s.New || s.Zone != nil || s.Trouble != "" {
 		t.Fatal(s)
 	}
 	same(t, oldFront, oldValues)
@@ -179,17 +179,17 @@ func TestSeveralLabelsInALine(t *testing.T) {
 
 func TestOtherPictures(t *testing.T) {
 	for _, lines := range [][]parsers.Spot{nil, {at("HOÁ ĐƠN", 0, 0, 100)}, {at("Số 1 Đường Mẫu", 0, 0, 100)}} {
-		if s := Read(lines); s.Trouble != NotACard || s.Known() || len(s.Values) != 0 {
+		if s := Read(lines); s.Trouble != NotACard || len(s.Values) != 0 {
 			t.Fatal(s)
 		}
 	}
 	for _, label := range []string{"Ngày sinh", "Đặc điểm nhân dạng / Personal identification:"} {
-		if s := Read([]parsers.Spot{at(label, 0, 0, 100)}); !s.Known() || s.Trouble != "" {
+		if s := Read([]parsers.Spot{at(label, 0, 0, 100)}); s.Trouble != "" {
 			t.Fatal(s)
 		}
 	}
 	two := append(slices.Clone(oldFront), at("Số / No.: 000190000019", 400, 800, 900))
-	if s := Read(two); s.Trouble != ManyCards || !s.Known() || len(s.Values) != 0 {
+	if s := Read(two); s.Trouble != ManyCards || len(s.Values) != 0 {
 		t.Fatal(s)
 	}
 	same(t, append(slices.Clone(oldFront), at("Số / No.: 000190000018", 400, 800, 900)), oldValues) // twice the same

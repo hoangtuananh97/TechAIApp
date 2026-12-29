@@ -14,6 +14,8 @@ const visionAccurate = 0 // VNRequestTextRecognitionLevelAccurate; the fast one 
 
 type rectangle struct{ X, Y, Width, Height float64 } // CGRect
 
+type corner struct{ X, Y float64 } // CGPoint
+
 // scanWords are the languages asked for, or nil when this macOS cannot read Vietnamese from pictures.
 var scanWords = sync.OnceValue(func() []string {
 	for _, name := range []string{"Foundation", "Vision"} {
@@ -47,11 +49,11 @@ var scanWords = sync.OnceValue(func() []string {
 func ReadsScans() bool { return scanWords() != nil }
 
 // wordsIn reads the words in a JPEG or PNG with the text recognition that is part of macOS. Nothing leaves the computer.
-// The places are parts of the width and of the height, with y growing upwards.
-func wordsIn(picture []byte) ([]word, error) {
+// The places are parts of the width and of the height, with y growing upwards. ways says for each line how it runs.
+func wordsIn(picture []byte) (out []word, ways []way, err error) {
 	languages := scanWords()
 	if languages == nil || len(picture) == 0 {
-		return nil, &Error{Code: CodeScanned}
+		return nil, nil, &Error{Code: CodeScanned}
 	}
 	runtime.LockOSThread() // a pool belongs to its thread
 	defer runtime.UnlockOSThread()
@@ -70,10 +72,9 @@ func wordsIn(picture []byte) ([]word, error) {
 	handler := objc.ID(objc.GetClass("VNImageRequestHandler")).Send(sel("alloc")).Send(sel("initWithData:options:"), data, objc.ID(objc.GetClass("NSDictionary")).Send(sel("dictionary")))
 	defer handler.Send(sel("release"))
 	if !objc.Send[bool](handler, sel("performRequests:error:"), objc.ID(objc.GetClass("NSArray")).Send(sel("arrayWithObject:"), request), uintptr(0)) {
-		return nil, &Error{Code: CodePicture}
+		return nil, nil, &Error{Code: CodePicture}
 	}
 	found := request.Send(sel("results"))
-	var out []word
 	for i := range objc.Send[uint64](found, sel("count")) {
 		one := found.Send(sel("objectAtIndex:"), i)
 		best := one.Send(sel("topCandidates:"), 1).Send(sel("firstObject"))
@@ -82,8 +83,11 @@ func wordsIn(picture []byte) ([]word, error) {
 		}
 		at := objc.Send[rectangle](one, sel("boundingBox"))
 		out = append(out, word{goString(best.Send(sel("string"))), at.X, at.X + at.Width, at.Y, at.Y + at.Height})
+		// The corners are those of the text, not of the picture: the top left one is where the line begins.
+		from, to := objc.Send[corner](one, sel("topLeft")), objc.Send[corner](one, sel("topRight"))
+		ways = append(ways, way{to.X - from.X, to.Y - from.Y})
 	}
-	return out, nil
+	return out, ways, nil
 }
 
 func sel(name string) objc.SEL { return objc.RegisterName(name) }

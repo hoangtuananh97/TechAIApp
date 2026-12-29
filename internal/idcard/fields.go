@@ -49,9 +49,6 @@ type Side struct {
 	Trouble string           `json:"trouble"` // "", NotACard or ManyCards; then Values is empty
 }
 
-// Known says whether a label of a card or its machine lines were seen. If not, the picture may have to be turned.
-func (s Side) Known() bool { return s.Trouble != NotACard }
-
 const (
 	longestLine  = 1000 // letters; no line of a card comes near
 	longestValue = 300

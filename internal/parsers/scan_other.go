@@ -5,4 +5,4 @@ package parsers
 // ReadsScans is false: this system brings no text recognition that knows Vietnamese.
 func ReadsScans() bool { return false }
 
-func wordsIn([]byte) ([]word, error) { return nil, &Error{Code: CodeScanned} }
+func wordsIn([]byte) ([]word, []way, error) { return nil, nil, &Error{Code: CodeScanned} }

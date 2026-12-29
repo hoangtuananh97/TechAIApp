@@ -147,16 +147,13 @@ func read(ctx context.Context, w *parsers.Worker, folder, name string) (p photo)
 		p.code = "file_unreadable"
 		return p
 	}
-	last := 0
-	side, err := idcard.ReadPhoto(func(turn int) ([]parsers.Spot, error) {
-		last = turn
-		return w.Words(ctx, b, turn)
-	})
+	lines, turn, err := w.Words(ctx, b)
 	if err != nil {
 		p.code = code(err)
 		return p
 	}
-	p.side, p.turned = &side, last > 0 && side.Known()
+	side := idcard.Read(lines)
+	p.side, p.turned = &side, turn != 0
 	return p
 }
 

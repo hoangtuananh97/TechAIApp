@@ -17,7 +17,7 @@ func TestLabelsWithReadingMistakes(t *testing.T) {
 }
 
 func TestALabelIsWholeWords(t *testing.T) {
-	if s := Read([]parsers.Spot{at("Sexton Unisex", 0, 0, 500)}); s.Known() {
+	if s := Read([]parsers.Spot{at("Sexton Unisex", 0, 0, 500)}); s.Trouble != NotACard {
 		t.Fatal(s)
 	}
 }

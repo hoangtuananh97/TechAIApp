@@ -14,7 +14,7 @@ scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech"
 open "out/TechAIApp.app"
 ```
 
-`scripts/build-dmg.sh <app> <file.dmg> [file.zip]` signs and packs it for other Macs. That needs a Developer ID certificate.
+`scripts/build-dmg.sh <app> <file.dmg> [file.zip]` signs and packs it for other Macs. With `IDENTITY=-` in front it needs no certificate, but macOS blocks the first start until the person allows the app under System Settings > Privacy & Security. Without it, a Developer ID certificate is needed.
 
 ## Ubuntu
 
@@ -66,12 +66,10 @@ go run ./cmd/localai
 
 A tag such as `v1.2.3` on a commit of `main` starts `.github/workflows/release.yml`. It runs the checks, builds the three packages, tries them, signs the list for updates and publishes the release. Started by hand under "Actions", the same workflow does everything except publish.
 
-It needs these secrets in the environment `release`:
+The Mac package is signed without an Apple certificate, so no paid account is needed. The workflow needs one secret in the environment `release`:
 
 | Secret | What it is |
 |---|---|
-| `MAC_CERTIFICATE`, `MAC_CERTIFICATE_PASSWORD` | The Developer ID Application certificate as a P12 file in base64, and its password |
-| `APPLE_ID`, `APPLE_PASSWORD` | The Apple account and an app-specific password, for Apple's check |
 | `UPDATE_SIGNING_KEY` | The key whose public half is `update_key` in `internal/brand/brand.json`; `go run ./cmd/make-update key <file>` makes a pair |
 
 **Keep a copy of the update key in a safe place.** Without it, installed apps cannot be updated any more.

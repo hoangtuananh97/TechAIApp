@@ -1,4 +1,4 @@
-# Changed for TechAIApp: names of the packages. Original: Emree - Local AI, see NOTICE.
+# Changed for TechAIApp: names of the packages, no Apple certificate. Original: Emree - Local AI, see NOTICE.
 # A tag such as v1.2.3 on main builds, checks and publishes a release. Started by hand, it does everything except publish.
 name: Release
 on:
@@ -40,7 +40,6 @@ jobs:
   mac:
     needs: version
     runs-on: macos-15
-    environment: release
     timeout-minutes: 60
     env:
       VERSION: ${{ needs.version.outputs.version }}
@@ -53,34 +52,16 @@ jobs:
         with: { path: engines, key: "engines-mac-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh mac engines
       - run: scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech"
-      - name: Sign, ask Apple, pack
-        env:
-          CERTIFICATE: ${{ secrets.MAC_CERTIFICATE }}
-          CERTIFICATE_PASSWORD: ${{ secrets.MAC_CERTIFICATE_PASSWORD }}
-          APPLE_ID: ${{ secrets.APPLE_ID }}
-          APPLE_PASSWORD: ${{ secrets.APPLE_PASSWORD }}
+      - name: Sign without a certificate, pack
         run: |
-          [ -n "$CERTIFICATE" ] && [ -n "$APPLE_PASSWORD" ] || { echo "::error::the secrets for signing are missing"; exit 1; }
-          chain="$RUNNER_TEMP/sign.keychain-db" pass=$(uuidgen)
-          security create-keychain -p "$pass" "$chain"
-          security set-keychain-settings -lut 3600 "$chain"
-          security unlock-keychain -p "$pass" "$chain"
-          echo "$CERTIFICATE" | base64 --decode > "$RUNNER_TEMP/sign.p12"
-          security import "$RUNNER_TEMP/sign.p12" -P "$CERTIFICATE_PASSWORD" -T /usr/bin/codesign -k "$chain" > /dev/null
-          rm "$RUNNER_TEMP/sign.p12"
-          security set-key-partition-list -S apple-tool:,apple: -s -k "$pass" "$chain" > /dev/null
-          security list-keychains -d user -s "$chain" login.keychain-db
-          team=$(security find-identity -v -p codesigning "$chain" | sed -n 's/.*Developer ID Application: .*(\([A-Z0-9]*\)).*/\1/p' | head -1)
-          [ -n "$team" ] || { echo "::error::no Developer ID Application certificate in the secret"; exit 1; }
-          xcrun notarytool store-credentials release --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$team" --keychain "$chain"
           mkdir packages
-          NOTARY_PROFILE=release NOTARY_KEYCHAIN="$chain" scripts/build-dmg.sh out/*.app packages/techaiapp-mac-arm64.dmg packages/techaiapp-mac-arm64.zip
+          IDENTITY=- scripts/build-dmg.sh out/*.app packages/techaiapp-mac-arm64.dmg packages/techaiapp-mac-arm64.zip
       - name: Try the packages
         run: |
-          spctl --assess --type open --context context:primary-signature packages/*.dmg
+          codesign --verify packages/*.dmg
           mkdir try && ditto -x -k packages/*.zip try
           app=$(echo try/*.app)
-          spctl --assess --type execute "$app"
+          codesign --verify --deep --strict "$app"
           "$app/Contents/MacOS/engine/llama-server" --version
           [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2

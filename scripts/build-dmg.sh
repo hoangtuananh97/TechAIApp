@@ -2,6 +2,7 @@
 # Packs an app made by build-mac.sh into a DMG for other Macs. The app given is not changed.
 # Usage: [IDENTITY="Developer ID Application: ..."] [NOTARY_PROFILE=name] scripts/build-dmg.sh <app> <output .dmg> [output .zip]
 # The ZIP holds the same app. The app fetches it to update itself.
+# IDENTITY=- signs without a certificate, for free: macOS then blocks the first start until the person allows the app in the system settings.
 # NOTARY_KEYCHAIN names the keychain with the profile when it is not the usual one.
 # Without NOTARY_PROFILE (made once with "xcrun notarytool store-credentials") the DMG is signed but not checked by Apple, and macOS blocks the first start.
 set -eu
@@ -12,6 +13,8 @@ zip="${3:-}"
 [ ! -e "$dmg" ] || { echo "$dmg exists already" >&2; exit 1; }
 identity="${IDENTITY:-Developer ID Application}"
 name=$(basename "$src" .app)
+# Without a certificate there is no time stamp. The hardened runtime has to stay off too, because it refuses libraries that no team has signed.
+if [ "$identity" = - ]; then stamp=--timestamp=none runtime=; else stamp=--timestamp runtime=--options=runtime; fi
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 root="$work/root"
@@ -33,13 +36,13 @@ cat > "$work/rights.plist" <<P
 P
 # The parts are signed first, because the app's signature covers theirs.
 for part in engine speech; do
-  [ ! -d "$app/Contents/MacOS/$part" ] || find "$app/Contents/MacOS/$part" -type f -exec codesign --force --timestamp --options runtime --sign "$identity" {} +
+  [ ! -d "$app/Contents/MacOS/$part" ] || find "$app/Contents/MacOS/$part" -type f -exec codesign --force "$stamp" $runtime --sign "$identity" {} +
 done
-codesign --force --timestamp --options runtime --entitlements "$work/rights.plist" --sign "$identity" "$app"
+codesign --force "$stamp" $runtime --entitlements "$work/rights.plist" --sign "$identity" "$app"
 codesign --verify --deep --strict "$app"
 ln -s /Applications "$root/Applications"
 hdiutil create -quiet -volname "$name" -srcfolder "$root" -fs HFS+ -format UDZO "$dmg"
-codesign --timestamp --sign "$identity" "$dmg"
+codesign "$stamp" --sign "$identity" "$dmg"
 if [ -n "${NOTARY_PROFILE:-}" ]; then
   xcrun notarytool submit "$dmg" --keychain-profile "$NOTARY_PROFILE" ${NOTARY_KEYCHAIN:+--keychain "$NOTARY_KEYCHAIN"} --wait
   xcrun stapler staple "$dmg"

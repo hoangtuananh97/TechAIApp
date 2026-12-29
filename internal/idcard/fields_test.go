@@ -219,3 +219,78 @@ func TestAnyLinesAreSafe(t *testing.T) {
 		t.Fatal(len([]rune(v)))
 	}
 }
+
+func TestAValueInSeveralPieces(t *testing.T) {
+	name := with("NGUYỄN")
+	i := 2 // the line of the Name label
+	for _, pieces := range [][]parsers.Spot{
+		{at("Họ và tên:", 400, 230, 540), at("NGUYỄN THỊ", 550, 230, 720), at("MẪU", 730, 230, 800)},
+		{at("Họ và tên: NGUYỄN", 400, 230, 640), at("THỊ MẪU", 650, 230, 800)},
+	} {
+		same(t, slices.Replace(slices.Clone(name), i, i+1, pieces...), oldValues)
+	}
+	same(t, with("Quốc tịch", at("Quốc tịch / Nationality: Việt", 640, 350, 950), at("Nam", 960, 350, 1050)), oldValues)
+	same(t, with("Nơi thường trú", at("Nơi thường trú / Place of residence: Số 1", 400, 470, 980), at("Tổ 2 Khu 3", 990, 470, 1150)),
+		but(Home, "Số 1 Tổ 2 Khu 3 Đường Mẫu, Phường Thử, Hà Nội"))
+	same(t, with("Xã Mẫu", at("Xã Mẫu,", 400, 430, 520), at("Huyện Thử, Hà Nội", 530, 430, 850)), oldValues)
+	// A tilted card: each piece stands a little higher than the one before it.
+	same(t, with("Xã Mẫu", at("Xã Mẫu,", 400, 436, 520), at("Huyện Thử,", 530, 424, 700), at("Hà Nội", 710, 412, 850)), oldValues)
+	// Tilted the other way, until the last piece is no longer beside the first.
+	same(t, []parsers.Spot{at("Quê quán:", 0, 0, 900), at("Xã Mẫu,", 0, 40, 200), at("Huyện Thử,", 210, 54, 400), at("Tỉnh Mẫu,", 410, 68, 600), at("Hà Nội", 0, 90, 100)}, map[Field]string{Origin: "Xã Mẫu, Huyện Thử, Tỉnh Mẫu, Hà Nội"})
+	// What stands to the left is not part of the address, whatever its pieces are.
+	same(t, with("Có giá trị đến", at("Có giá trị đến:", 40, 505, 220), at("15/01/2030", 230, 505, 360)), oldValues)
+}
+
+func TestAPieceBehindTheNextLabelIsNotTaken(t *testing.T) {
+	for _, label := range []string{"Ngày, tháng, năm cấp:", "Ngàv cẩp / Date of issue:"} {
+		same(t, []parsers.Spot{at("Quốc tịch:", 0, 0, 100), at("Việt Nam", 110, 0, 200), at(label, 210, 0, 400), at("x", 410, 0, 420)}, map[Field]string{Nation: "Việt Nam"})
+	}
+	same(t, []parsers.Spot{at("Nơi cư trú: Số 1", 0, 0, 200), at("Qu0c tjch: Việt Nam", 210, 0, 400)}, map[Field]string{Home: "Số 1"})
+	same(t, []parsers.Spot{at("Quê quán:", 0, 0, 200), at("Hà Nội", 0, 40, 100), at("Qu0c tjch: Việt Nam", 110, 40, 300)}, nil) // the whole row is suspect
+}
+
+func TestOnlyWhatStandsNear(t *testing.T) {
+	stranger := at("CỤC TRƯỞNG CỤC CẢNH SÁT", 1100, 230, 1500)
+	same(t, append(slices.Clone(oldFront), stranger), oldValues)
+	for _, text := range []string{"Nốt ruồi C: 1cm", "Scanned with CamApp"} {
+		same(t, append(slices.Clone(oldFront), at(text, 400, 700, 800)), oldValues)
+	}
+	same(t, []parsers.Spot{at("Quốc tịch / Nationality:", 400, 100, 700), at("x", 400, 650, 500)}, nil)
+	same(t, []parsers.Spot{at("Số định danh cá nhân:", 0, 0, 100), at("000190000018", 300, 0, 500)}, nil)
+
+	// 30 dots high, so 90 to the right and 45 down; the taller of two lines counts.
+	near := func(right, down, high float64) map[Field]string {
+		below := at("Hà Nội", 0, 30+down, 100)
+		below.Bottom = below.Top + high
+		return Read([]parsers.Spot{at("Quê quán: Xã Mẫu,", 0, 0, 100), at("Huyện Thử,", 100+right, 0, 300+right), below}).Values
+	}
+	for _, c := range []struct {
+		right, down, high float64
+		want              string
+	}{
+		{90, 45, 30, "Xã Mẫu, Huyện Thử, Hà Nội"},
+		{91, 45, 30, "Xã Mẫu, Hà Nội"},
+		{90, 46, 30, "Xã Mẫu, Huyện Thử"},
+		{90, 46, 40, "Xã Mẫu, Huyện Thử, Hà Nội"},
+	} {
+		if got := near(c.right, c.down, c.high)[Origin]; got != c.want {
+			t.Fatal(c, got)
+		}
+	}
+}
+
+func TestALabelReadTooBadlyEndsTheValue(t *testing.T) {
+	same(t, with("Ngày sinh", at("Ngàv sjnh / Dote of blrlh: 15/01/1990", 400, 310, 950)), but(Born, ""))
+	same(t, with("Quốc tịch", at("Qu0c tjch: Việt Nam", 640, 350, 1050)), but(Nation, ""))
+}
+
+func TestWhatIsNotAName(t *testing.T) {
+	for _, name := range []string{"NGUYỄN TH1 MẪU", "NGUYỄN/MẪU", "NGUYỄN: MẪU"} {
+		same(t, []parsers.Spot{at("Họ và tên: "+name, 0, 0, 500)}, nil)
+	}
+	same(t, with("Ngày sinh", at("Ngàv sjnh 15/01/1990", 400, 310, 950)), func() map[Field]string {
+		out := but(Born, "")
+		delete(out, Name)
+		return out
+	}())
+}

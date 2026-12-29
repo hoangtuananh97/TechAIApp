@@ -57,9 +57,16 @@ const (
 	longestValue = 300
 )
 
+// How far the next piece of a value may stand, in heights of the taller of the two lines. Real photos will settle both.
+const (
+	farthestRight = 3.0
+	farthestBelow = 1.5
+)
+
 type line struct {
 	parsers.Spot
 	marks []mark
+	right *line // the nearest one to the right in the same row
 }
 
 // page is the lines of a picture in the order one reads them, without the machine lines.
@@ -81,6 +88,9 @@ func Read(lines []parsers.Spot) Side {
 		s.Zone, s.Back = &z, true
 	}
 	seen := s.Back
+	for i := range p {
+		p[i].right = p.right(i)
+	}
 	for i := range p {
 		p[i].marks = p.find(i)
 	}
@@ -147,43 +157,104 @@ func (p page) value(i, k int) string {
 	if !ok {
 		return ""
 	}
-	several := m.field.free() && m.field != Nation
-	if several || trimmed(text) == "" {
-		column := l.column(k)
-		for _, below := range p[i+1:] {
-			if sameRow(below.Spot, column) || !sameColumn(below.Spot, column) {
-				continue
-			}
-			if len(below.marks) > 0 {
-				break
-			}
-			text += " " + below.Text
-			if !several || len(text) > longestValue*utf8.UTFMax {
-				break
-			}
-		}
+	if m.field.free() && m.field != Nation || trimmed(text) == "" {
+		text += p.below(i, k)
 	}
 	return formed(m.field, trimmed(text))
 }
 
-// behind is the text behind a label in its row: in the same line up to a byte, or else in the next line to the right.
+// behind is the text behind a label in its row: in the same line up to a byte, and in the lines to the right.
+// Those are all taken for a free text, else only until something is found.
 // It is not ok when the value belongs to the other half of the label, or cannot be told from it.
 func (p page) behind(i int, m mark, end int) (text string, ok bool) {
 	text = p[i].Text[m.at.to:end]
-	if end == len(p[i].Text) && trimmed(m.withoutHalf(text)) == "" {
-		if r := p.right(i); r != nil {
-			stop := len(r.Text)
-			if len(r.marks) > 0 {
-				stop = r.marks[0].at.from
-				if r.marks[0].field == m.field && trimmed(r.Text[:stop]) == "" {
-					return "", false
-				}
+	if end == len(p[i].Text) {
+		found := false
+		for _, l := range p[i].beside() {
+			piece := l.unlabelled()
+			found = found || trimmed(m.withoutHalf(text)) != ""
+			if found && (!m.field.free() || strings.Contains(piece, ":") || len(text) > longestValue*utf8.UTFMax) {
+				break
 			}
-			text += " " + r.Text[:stop]
+			if !found && len(l.marks) > 0 && l.marks[0].field == m.field && trimmed(piece) == "" {
+				return "", false
+			}
+			text += " " + piece
 		}
 	}
 	text = m.withoutHalf(text)
 	return text, !m.field.free() || !m.halfIn(text) || trimmed(text) == ""
+}
+
+// below is the text in the rows under the k-th label of a line, in its column: one row, or several for a name or an address.
+// It ends at the next label, at a line with a ":", which is a label read too badly to be found, and where a row is far away.
+func (p page) below(i, k int) (text string) {
+	field, column := p[i].marks[k].field, p[i].column(k)
+	above, taken := column, map[*line]bool{}
+	for j := i + 1; j < len(p) && len(text) <= longestValue*utf8.UTFMax; j++ {
+		if taken[&p[j]] || sameRow(p[j].Spot, column) || !sameColumn(p[j].Spot, column) {
+			continue
+		}
+		l := p.leftmost(j, column)
+		if sameRow(l.Spot, above) || !near(l.Top-above.Bottom, farthestBelow, l.Spot, above) || len(l.marks) > 0 {
+			break
+		}
+		row := []*line{l}
+		if field.free() {
+			row = append(row, l.beside()...)
+		}
+		var pieces string
+		for _, l := range row {
+			taken[l] = true
+			pieces += " " + l.unlabelled()
+		}
+		if strings.Contains(pieces, ":") {
+			break
+		}
+		text += pieces
+		if above = l.Spot; !field.free() || field == Nation {
+			break
+		}
+	}
+	return text
+}
+
+// leftmost is where a row begins in a column. Line j is the first of the row, but a tilted card may have others further left.
+func (p page) leftmost(j int, column parsers.Spot) *line {
+	out := &p[j]
+	for i := j + 1; i < len(p); i++ {
+		if l := &p[i]; l.Left < out.Left && sameRow(l.Spot, out.Spot) && sameColumn(l.Spot, column) {
+			out = l
+		}
+	}
+	return out
+}
+
+// beside returns the lines to the right in the same row, each near the one before it. The last one may have a label.
+func (l *line) beside() (out []*line) {
+	for a, b := l, l.right; b != nil && near(b.Left-a.Right, farthestRight, a.Spot, b.Spot); a, b = b, b.right {
+		out = append(out, b)
+		if len(b.marks) > 0 {
+			break
+		}
+	}
+	return out
+}
+
+func near(gap, most float64, a, b parsers.Spot) bool {
+	return gap <= most*max(a.Bottom-a.Top, b.Bottom-b.Top)
+}
+
+// unlabelled is the text up to the first label. When a "/" stands between them it is the other half of that label, read too badly.
+func (l *line) unlabelled() string {
+	if len(l.marks) == 0 {
+		return l.Text
+	}
+	text := l.Text[:l.marks[0].at.from]
+	if strings.HasSuffix(strings.TrimSpace(text), "/") {
+		return ""
+	}
+	return text
 }
 
 // halfIn says whether a text goes on with the other half of the label, read too badly to be found: "Họ và tên" + "/ Fu11 name:".
@@ -199,10 +270,10 @@ func (m mark) withoutHalf(text string) string {
 	return text
 }
 
-// right is the nearest line to the right in the same row.
+// right finds the nearest line to the right in the same row.
 func (p page) right(i int) (out *line) {
 	for j := range p {
-		if j != i && sameRow(p[i].Spot, p[j].Spot) && p[j].Left > (p[i].Left+p[i].Right)/2 && (out == nil || p[j].Left < out.Left) {
+		if sameRow(p[i].Spot, p[j].Spot) && p[j].Left > max(p[i].Left, (p[i].Left+p[i].Right)/2) && (out == nil || p[j].Left < out.Left) {
 			out = &p[j]
 		}
 	}
@@ -245,6 +316,11 @@ func formed(f Field, text string) string {
 				return sex
 			}
 		}
+	case Name:
+		if strings.ContainsAny(text, "0123456789:/") {
+			return ""
+		}
+		fallthrough
 	default:
 		return trimmed(first(text, longestValue))
 	}

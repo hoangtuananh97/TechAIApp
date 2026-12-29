@@ -49,7 +49,7 @@ jobs:
         with: { page: 'false' }
       - name: Format
         if: runner.os == 'Linux'
-        run: test -z "$(gofmt -l cmd internal catalogue | tee /dev/stderr)"
+        run: test -z "$(gofmt -l cmd internal catalogue tests | tee /dev/stderr)"
       - name: Vet
         run: go vet ./...
       - name: Tests

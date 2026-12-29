@@ -32,6 +32,7 @@ Set `LOCALAI_DATA_DIR` to an empty folder to try things without touching your ow
 | `internal/storage` | SQLite and its migrations |
 | `internal/netgate` | The only door to the internet |
 | `catalogue` | The models that the app offers, with sizes, checksums and licences |
+| `tests` | Go tests that need only what a package exports, one folder per module: `tests/idcard` tests `internal/idcard`. A test that needs unexported names stays beside its code |
 | `frontend/src` | The page, in React |
 | `frontend/tools` | Opens the page with invented data, checks layouts and takes pictures |
 
@@ -47,7 +48,7 @@ Set `LOCALAI_DATA_DIR` to an empty folder to try things without touching your ow
 ## Before you open a pull request
 
 ```sh
-gofmt -l cmd internal catalogue && go vet ./... && go test ./...
+gofmt -l cmd internal catalogue tests && go vet ./... && go test ./...
 cd frontend && pnpm run typecheck && pnpm test && pnpm run build
 node tools/check-screens.mjs --only=chat                  # the screens you changed; also with --lang=en
 ```

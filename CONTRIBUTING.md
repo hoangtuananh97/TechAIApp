@@ -1,9 +1,9 @@
-# Contributing to Emree
+# Contributing to TechAIApp
 
 Thank you for helping. Bug reports, translations, workflows, report templates, tests on hardware we do not have, and code are all welcome.
 
 - **A problem?** Read [how to report a problem](docs/reporting-problems.md).
-- **An idea?** Open a [feature request](https://github.com/viettranx/emree-app/issues/new?template=feature.yml) and describe the work you want to get done.
+- **An idea?** Open a [feature request](https://github.com/hoangtuananh97/TechAIApp/issues/new?template=feature.yml) and describe the work you want to get done.
 - **A larger change?** Please open an issue first, so that nobody works for nothing. Small fixes can come as a pull request right away.
 - **A security problem?** Never in a public issue: see [SECURITY.md](SECURITY.md).
 
@@ -62,3 +62,5 @@ node tools/check-screens.mjs --only=chat                  # the screens you chan
 Work made with AI tools is fine. You answer for it: read it, run it and be able to explain it.
 
 By contributing you agree that your work is published under the licence of this project.
+
+<!-- Changed for TechAIApp: names and links. Original: Emree - Local AI, see NOTICE. -->

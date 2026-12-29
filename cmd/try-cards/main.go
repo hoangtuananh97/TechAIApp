@@ -47,7 +47,9 @@ type photo struct {
 	side   *idcard.Side // nil: the picture could not be read
 	code   string       // why
 	turned bool
-	took   time.Duration
+	// machine lines were seen, whether or not they fit the layout
+	machine bool
+	took    time.Duration
 }
 
 // answer is a corrected row. A value the person left empty is not there.
@@ -153,8 +155,16 @@ func read(ctx context.Context, w *parsers.Worker, folder, name string) (p photo)
 		return p
 	}
 	side := idcard.Read(lines)
-	p.side, p.turned = &side, turn != 0
+	p.side, p.turned, p.machine = &side, turn != 0, side.Zone != nil || machineLines(lines)
 	return p
+}
+
+// machineLines says whether a picture has lines with the filler of the machine lines, which the reader may give as "«".
+func machineLines(lines []parsers.Spot) bool {
+	fillers := strings.NewReplacer("«", "<<", "‹", "<")
+	return slices.ContainsFunc(lines, func(l parsers.Spot) bool {
+		return strings.Contains(fillers.Replace(strings.Join(strings.Fields(l.Text), "")), "<<")
+	})
 }
 
 // code is all that is told about an error: its text could hold a name.
@@ -352,7 +362,7 @@ func report(photos []photo, skipped map[string]int, rows []idcard.Row) string {
 	line := func(format string, a ...any) { fmt.Fprintf(&out, format+"\n", a...) }
 	sides := map[string]*idcard.Side{}
 	failed, reasons := map[string]int{}, map[string]int{}
-	var front, back, zones, checked, turned, both, look int
+	var front, back, machine, zones, checked, turned, both, look int
 	var first, longest time.Duration
 	for i, p := range photos {
 		if i == 0 {
@@ -370,6 +380,9 @@ func report(photos []photo, skipped map[string]int, rows []idcard.Row) string {
 		}
 		if p.side.Back {
 			back++
+		}
+		if p.machine {
+			machine++
 		}
 		if z := p.side.Zone; z != nil {
 			zones++
@@ -418,7 +431,7 @@ func report(photos []photo, skipped map[string]int, rows []idcard.Row) string {
 	}
 	line("Số mặt trước: %d", front)
 	line("Số mặt sau: %d", back)
-	line("Ảnh có MRZ: %d, đủ chữ số kiểm tra đúng: %d", zones, checked)
+	line("Ảnh có dòng máy đọc: %d, đúng bố cục: %d, đủ chữ số kiểm tra: %d", machine, zones, checked)
 	line("Ảnh phải xoay: %d", turned)
 	line("Giây cho ảnh đầu: %.1f; ảnh lâu nhất trong số còn lại: %.1f", first.Seconds(), longest.Seconds())
 	line("Dòng: %d", len(rows))
@@ -433,6 +446,7 @@ func report(photos []photo, skipped map[string]int, rows []idcard.Row) string {
 }
 
 // compare counts how often each field is wholly right, and the wrong values that came without a warning.
+// An answer for no photo of the folder says nothing about the reading.
 func compare(rows []idcard.Row, answers []answer) string {
 	var out strings.Builder
 	line := func(format string, a ...any) { fmt.Fprintf(&out, format+"\n", a...) }
@@ -440,11 +454,15 @@ func compare(rows []idcard.Row, answers []answer) string {
 	belongs := func(r idcard.Row, a answer) bool {
 		return slices.ContainsFunc(r.Files, func(n string) bool { return slices.Contains(a.files, n) })
 	}
+	gone := len(answers)
+	answers = slices.DeleteFunc(slices.Clone(answers), func(a answer) bool { return len(a.files) == 0 })
+	gone -= len(answers)
 	for _, f := range idcard.Fields {
-		var all, right, wrong, empty int
+		var all, right, wrong, empty, blank int
 		for _, a := range answers {
 			want := a.values[f]
-			if want == "" {
+			if want == "" { // also a value that was not read and that nobody filled in
+				blank++
 				continue
 			}
 			all++
@@ -463,7 +481,7 @@ func compare(rows []idcard.Row, answers []answer) string {
 				empty++
 			}
 		}
-		line("%s: %d/%d đúng, %d sai, %d trống", idcard.Title(f), right, all, wrong, empty)
+		line("%s: %d/%d đúng, %d sai, %d trống, %d không có đáp án", idcard.Title(f), right, all, wrong, empty, blank)
 	}
 	// A value without a warning is wrong unless every answer for its row says the same.
 	var numbers, others, alone int
@@ -487,6 +505,7 @@ func compare(rows []idcard.Row, answers []answer) string {
 			}
 		}
 	}
+	line("Dòng đáp án không có ảnh: %d", gone)
 	line("Dòng không có trong đáp án: %d", alone)
 	line("SỐ SAI MÀ KHÔNG BÁO: %d", numbers)
 	line("MỤC SAI MÀ KHÔNG BÁO: %d", others)

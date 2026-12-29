@@ -49,7 +49,8 @@ func TestTheReportHoldsNoContent(t *testing.T) {
 	name := "cccd NGUYỄN THỊ MẪU " + fake + ".jpg"
 	side := idcard.Side{Front: true, Back: true, Values: map[idcard.Field]string{idcard.Number: fake, idcard.Name: "NGUYỄN THỊ MẪU"},
 		Zone: &idcard.Zone{Number: fake, Born: "1990-01-15", Expires: "2030-01-15", Name: "NGUYEN THI MAU"}}
-	photos := []photo{{name: name, side: &side, turned: true}, {name: "b " + name, code: parsers.CodePicture}}
+	photos := []photo{{name: name, side: &side, turned: true, machine: true}, {name: "b " + name, code: parsers.CodePicture},
+		{name: "c " + name, side: &idcard.Side{Back: true}, machine: true}}
 	rows := []idcard.Row{row([]string{name}, []string{"Chưa đọc được: Họ tên", "Thiếu mặt trước"}, fake, "NGUYỄN THỊ MẪU")}
 	out := report(photos, map[string]int{".heic": 3, "": 1}, rows)
 	for _, secret := range []string{fake, "NGUYỄN", "NGUYEN", "MẪU", "cccd", ".jpg", "1990"} {
@@ -57,8 +58,8 @@ func TestTheReportHoldsNoContent(t *testing.T) {
 			t.Fatalf("%q is in:\n%s", secret, out)
 		}
 	}
-	want(t, out, "Số ảnh: 2", "Bỏ qua: 3 .heic, 1 đuôi khác", "Không đọc được: 1 picture_unreadable",
-		"Số mặt trước: 1", "Số mặt sau: 1", "Ảnh có MRZ: 1, đủ chữ số kiểm tra đúng: 1", "Ảnh phải xoay: 1",
+	want(t, out, "Số ảnh: 3", "Bỏ qua: 3 .heic, 1 đuôi khác", "Không đọc được: 1 picture_unreadable",
+		"Số mặt trước: 1", "Số mặt sau: 2", "Ảnh có dòng máy đọc: 2, đúng bố cục: 1, đủ chữ số kiểm tra: 1", "Ảnh phải xoay: 1",
 		"Dòng ghép đủ hai mặt: 1", "Dòng cần xem lại: 1", "  1 Chưa đọc được", "  1 Thiếu mặt trước")
 }
 
@@ -208,7 +209,8 @@ func TestComparingWithTheAnswers(t *testing.T) {
 		row([]string{"b.jpg"}, nil, "000190000010", "TRẦN VĂN THỬ"),
 	}
 	out := compare(rows, answers)
-	want(t, out, "Số căn cước: 1/2 đúng, 1 sai, 0 trống", "Họ tên: 1/2 đúng, 1 sai, 0 trống", "Ngày sinh: 0/1 đúng, 0 sai, 1 trống",
+	want(t, out, "Số căn cước: 1/2 đúng, 1 sai, 0 trống, 0 không có đáp án", "Họ tên: 1/2 đúng, 1 sai, 0 trống, 0 không có đáp án",
+		"Ngày sinh: 0/1 đúng, 0 sai, 1 trống, 1 không có đáp án", "Dòng đáp án không có ảnh: 0",
 		"SỐ SAI MÀ KHÔNG BÁO: 1", "MỤC SAI MÀ KHÔNG BÁO: 1", "Dòng không có trong đáp án: 0")
 	for _, secret := range []string{fake, "NGUYỄN", "TRẦN", ".jpg"} {
 		if strings.Contains(out, secret) {
@@ -224,6 +226,39 @@ func TestComparingWithTheAnswers(t *testing.T) {
 		row([]string{"a.jpg"}, []string{"x"}, fake, "NGUYỄN THỊ MẪU"),
 		row([]string{"z.jpg"}, nil, fake, "AI ĐÓ"),
 	}
-	want(t, compare(rows, answers), "Số căn cước: 1/2 đúng, 0 sai, 1 trống", "Họ tên: 1/2 đúng, 0 sai, 1 trống",
+	want(t, compare(rows, answers), "Số căn cước: 1/2 đúng, 0 sai, 1 trống, 0 không có đáp án", "Họ tên: 1/2 đúng, 0 sai, 1 trống, 0 không có đáp án",
 		"SỐ SAI MÀ KHÔNG BÁO: 1", "MỤC SAI MÀ KHÔNG BÁO: 1", "Dòng không có trong đáp án: 1")
+}
+
+// What was not read stays blank in a corrected file unless the person fills it in: that must be seen.
+func TestWhatTheAnswersLeaveBlankIsCounted(t *testing.T) {
+	rows := []idcard.Row{
+		row([]string{"a.jpg"}, nil, fake, "NGUYỄN THỊ MẪU"),
+		row([]string{"b.jpg"}, []string{"Không đọc được ảnh"}),
+		row([]string{"c.jpg"}, []string{"Chưa đọc được: Họ tên"}, "000190000019"),
+	}
+	answers, err := readAnswers(written(t, rows), []string{"a.jpg", "b.jpg", "c.jpg"})
+	if err != nil {
+		t.Fatal(err)
+	}
+	want(t, compare(rows, answers), "Số căn cước: 2/2 đúng, 0 sai, 0 trống, 1 không có đáp án",
+		"Họ tên: 1/1 đúng, 0 sai, 0 trống, 2 không có đáp án", "Dòng đáp án không có ảnh: 0")
+}
+
+// An answer whose photo is not in the folder says nothing about the reading.
+func TestAnswersWithoutAPhotoAreLeftOut(t *testing.T) {
+	answers := []answer{
+		{[]string{"a.jpg"}, map[idcard.Field]string{idcard.Number: fake}},
+		{nil, map[idcard.Field]string{idcard.Number: fake, idcard.Name: "NGUYỄN THỊ MẪU"}},
+	}
+	want(t, compare([]idcard.Row{row([]string{"a.jpg"}, nil, fake)}, answers), "Số căn cước: 1/1 đúng, 0 sai, 0 trống, 0 không có đáp án",
+		"Họ tên: 0/0 đúng, 0 sai, 0 trống, 1 không có đáp án", "Dòng đáp án không có ảnh: 1")
+}
+
+func TestMachineLinesAreSeenWhateverTheirLayout(t *testing.T) {
+	for text, seen := range map[string]bool{"XX<<123": true, "NGUYEN < < MAU": true, "NGUYEN«MAU": true, "‹‹": true, "a < b": false, "Họ và tên": false} {
+		if machineLines([]parsers.Spot{{Text: "CĂN CƯỚC"}, {Text: text}}) != seen {
+			t.Fatal(text)
+		}
+	}
 }

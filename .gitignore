@@ -39,3 +39,6 @@ frontend/page/*
 
 # Test files stay on the computer they were made on; the tests that need them are skipped elsewhere
 **/testdata/
+
+# Designs and plans stay on the computer they were made on
+/docs/superpowers/

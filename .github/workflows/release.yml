@@ -1,3 +1,4 @@
+# Changed for TechAIApp: names of the packages. Original: Emree - Local AI, see NOTICE.
 # A tag such as v1.2.3 on main builds, checks and publishes a release. Started by hand, it does everything except publish.
 name: Release
 on:
@@ -73,7 +74,7 @@ jobs:
           [ -n "$team" ] || { echo "::error::no Developer ID Application certificate in the secret"; exit 1; }
           xcrun notarytool store-credentials release --apple-id "$APPLE_ID" --password "$APPLE_PASSWORD" --team-id "$team" --keychain "$chain"
           mkdir packages
-          NOTARY_PROFILE=release NOTARY_KEYCHAIN="$chain" scripts/build-dmg.sh out/*.app packages/emree-local-ai-mac-arm64.dmg packages/emree-local-ai-mac-arm64.zip
+          NOTARY_PROFILE=release NOTARY_KEYCHAIN="$chain" scripts/build-dmg.sh out/*.app packages/techaiapp-mac-arm64.dmg packages/techaiapp-mac-arm64.zip
       - name: Try the packages
         run: |
           spctl --assess --type open --context context:primary-signature packages/*.dmg
@@ -103,8 +104,8 @@ jobs:
       - name: Try the package
         run: |
           sudo apt-get install -yq --no-install-recommends ./packages/*.deb
-          /usr/lib/emree-local-ai/engine/llama-server --version
-          [ "$(dpkg-query -W -f '${Version}' emree-local-ai)" = "$VERSION" ]
+          /usr/lib/techaiapp/engine/llama-server --version
+          [ "$(dpkg-query -W -f '${Version}' techaiapp)" = "$VERSION" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: ubuntu, path: packages/*.deb, if-no-files-found: error, compression-level: 0, retention-days: 7 }
 
@@ -124,7 +125,7 @@ jobs:
         with: { path: engines, key: "engines-windows-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh windows engines
       - run: scripts/build-windows.sh out
-      - run: scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech packages/emree-local-ai-windows-x64-setup.exe
+      - run: scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech packages/techaiapp-windows-x64-setup.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: windows, path: packages/*.exe, if-no-files-found: error, compression-level: 0, retention-days: 7 }
 
@@ -139,7 +140,7 @@ jobs:
         shell: pwsh
         run: |
           $setup = (Get-Item *-setup.exe).FullName
-          $app = "$env:LOCALAPPDATA\Programs\Emree - Local AI"
+          $app = "$env:LOCALAPPDATA\Programs\TechAIApp"
           function Run($file, $arguments) {
             $p = Start-Process $file -ArgumentList $arguments -PassThru
             if (-not $p.WaitForExit(180000)) { throw "$file did not end" }

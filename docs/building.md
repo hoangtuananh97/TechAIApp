@@ -1,4 +1,4 @@
-# Building Emree
+# Building TechAIApp
 
 You need Go in the version of `go.mod`, Node 22 or newer and pnpm (`corepack enable` brings it). The engines are not in git: `scripts/get-engines.sh <mac|windows|linux> <folder>` fetches the versions named in `scripts/engines.txt` and checks them.
 
@@ -11,7 +11,7 @@ Apple silicon and the command line tools of Xcode (`xcode-select --install`).
 ```sh
 scripts/get-engines.sh mac engines
 scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech"
-open "out/Emree - Local AI.app"
+open "out/TechAIApp.app"
 ```
 
 `scripts/build-dmg.sh <app> <file.dmg> [file.zip]` signs and packs it for other Macs. That needs a Developer ID certificate.
@@ -22,12 +22,12 @@ open "out/Emree - Local AI.app"
 sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
 scripts/get-engines.sh linux engines
 scripts/build-deb.sh out "$PWD/engines/engine" "$PWD/engines/speech"
-sudo apt install ./out/emree-local-ai-ubuntu-amd64.deb
+sudo apt install ./out/techaiapp-ubuntu-amd64.deb
 ```
 
 - Build on the oldest Ubuntu that should run the package: it asks for the libraries it was built with.
 - `scripts/build-linux.sh out` makes a plain folder instead of a package. Put the engines into its `engine/` and `speech/`.
-- Remove the app with `sudo apt remove emree-local-ai`. Models and data stay in `~/.local/share/local.localai.desktop`.
+- Remove the app with `sudo apt remove techaiapp`. Models and data stay in `~/.local/share/local.techaiapp.desktop`.
 - FFmpeg reads recordings, Google Chrome or Chromium makes PDF files, and GNOME Keyring keeps the keys of search services.
 
 ## Windows
@@ -44,7 +44,7 @@ To run it without the installer, put the engines into `out/LocalAI-windows/engin
 
 ## NVIDIA cards
 
-The packages hold the Vulkan engine, which is small and runs on cards of every maker. Emree prefers CUDA when the engine folder has it. To build with CUDA, unpack the CUDA files of the same [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13368) (`…-cuda-13.5-x64` and `cudart-…`) into one folder and give it to the build script instead. The package then has about 660 MB.
+The packages hold the Vulkan engine, which is small and runs on cards of every maker. TechAIApp prefers CUDA when the engine folder has it. To build with CUDA, unpack the CUDA files of the same [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13368) (`…-cuda-13.5-x64` and `cudart-…`) into one folder and give it to the build script instead. The package then has about 660 MB.
 
 ## While you work
 
@@ -77,3 +77,5 @@ It needs these secrets in the environment `release`:
 **Keep a copy of the update key in a safe place.** Without it, installed apps cannot be updated any more.
 
 A fork has to change `id`, `home` and `update_key` in `internal/brand/brand.json`, and the addresses in `scripts/install.sh` and `install.ps1`.
+
+<!-- Changed for TechAIApp: names and folders. Original: Emree - Local AI, see NOTICE. -->

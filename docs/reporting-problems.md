@@ -29,9 +29,9 @@ If the app does not start at all, attach `logs/app.log` from the data folder:
 
 | System | Data folder |
 |---|---|
-| macOS | `~/Library/Application Support/local.localai.desktop` |
-| Windows | `%LOCALAPPDATA%\local.localai.desktop` |
-| Ubuntu | `~/.local/share/local.localai.desktop` |
+| macOS | `~/Library/Application Support/local.techaiapp.desktop` |
+| Windows | `%LOCALAPPDATA%\local.techaiapp.desktop` |
+| Ubuntu | `~/.local/share/local.techaiapp.desktop` |
 
 **Never attach the whole data folder.** It holds your chats and documents.
 
@@ -42,3 +42,5 @@ Models make mistakes, small ones more often. It is a problem of the app when a n
 ## Security
 
 Do not open an issue for a security problem. [SECURITY.md](../SECURITY.md) says how to report it privately.
+
+<!-- Changed for TechAIApp: names and folders. Original: Emree - Local AI, see NOTICE. -->

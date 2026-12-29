@@ -23,6 +23,7 @@ var later = []string{"cmd/try-engine/"}
 var words = map[string]string{
 	"internal/lang/lang.go":                           "the letters of Vietnamese",
 	"internal/grounding/":                             "number words and dates in texts of the person",
+	"internal/idcard/zone.go: zoneOf":                 "the sex as a card says it",
 	"internal/parsers/cell_kinds.go":                  "ways to write money in a cell",
 	"internal/parsers/fold.go":                        "letters without their marks",
 	"internal/settings/keys.go":                       "the name of a voice",

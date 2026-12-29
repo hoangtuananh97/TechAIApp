@@ -1,0 +1,16 @@
+Emree - Local AI
+Copyright 2026 The Emree contributors
+
+--------------------------------------------------------------------------
+
+TechAIApp is a derivative work of "Emree - Local AI", which is licensed
+under the Apache License, Version 2.0 (see the LICENSE file). The notice
+above is the original NOTICE of that work and must be kept.
+
+Original work: https://github.com/viettranx/emree-app
+Commit:        2e30a9d2af5f052b255e0b0441ed90ce91fdcbf1
+Copied on:     2026-12-29
+
+Files changed after that commit are modifications made for TechAIApp and
+are not part of the original work. The licences of third-party components
+are listed in docs/licences.md.

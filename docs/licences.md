@@ -35,8 +35,8 @@ Every row needs its copyright and licence text in the app's licence page and in 
 | github.com/xuri/excelize/v2 | v2.11.1 | BSD-3-Clause | `LICENSE` |
 | github.com/xuri/nfp | v0.0.2-0.20250530014748-2ddeb826f9a9 | BSD-3-Clause | `LICENSE` |
 | github.com/zalando/go-keyring | v0.2.9 | MIT | `LICENSE` |
-| golang.org/x/crypto | v0.59.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |
-| golang.org/x/net | v0.63.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |
+| golang.org/x/crypto | v0.60.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |
+| golang.org/x/net | v0.64.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |
 | golang.org/x/image | v0.46.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |
 | golang.org/x/sys | v0.51.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |
 | golang.org/x/term | v0.48.0 | BSD-3-Clause | `LICENSE`, `PATENTS` |

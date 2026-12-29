@@ -34,7 +34,9 @@ type request struct {
 	Changes []Change `json:"changes,omitempty"`
 	Mark    string   `json:"mark,omitempty"`
 	Cache   string   `json:"cache,omitempty"`
-	Lang    string   `json:"lang,omitempty"` // of the app, for the notes that go into a text
+	Lang    string   `json:"lang,omitempty"`  // of the app, for the notes that go into a text
+	Words   bool     `json:"words,omitempty"` // of a Picture: its lines with their places
+	Turn    int      `json:"turn,omitempty"`  // with Words: quarters to turn it clockwise first
 }
 
 type response struct {
@@ -45,6 +47,7 @@ type response struct {
 	Lines    []Line    `json:"lines,omitempty"`
 	Sheets   []Sheet   `json:"sheets,omitempty"`
 	Page     *WebPage  `json:"page,omitempty"`
+	Spots    []Spot    `json:"spots,omitempty"`
 	Error    *Error    `json:"error,omitempty"`
 }
 
@@ -83,7 +86,7 @@ func RunWorker(stdin io.Reader, stdout io.Writer) error {
 		a.Error = e
 	} else if q.Plain && !q.Draw {
 		a.Text, out = string(out), nil
-	} else if q.Write == "" && !q.Lines && !q.Sheets && q.Page == "" {
+	} else if q.Write == "" && !q.Lines && !q.Sheets && !q.Words && q.Page == "" {
 		a.Document = &doc
 	}
 	w := bufio.NewWriter(stdout)
@@ -100,6 +103,11 @@ func handle(q request, file []byte, a *response) (Document, []byte, error) {
 	l := q.Limits
 	if int64(len(file)) > l.File {
 		return Document{}, nil, &Error{Code: CodeTooBig, Value: l.File}
+	}
+	if q.Format == Picture && q.Words {
+		var err error
+		a.Spots, err = readSpots(file, q.Turn)
+		return Document{}, nil, err
 	}
 	if q.Format == Picture && q.Draw {
 		p, err := openScan(file)

@@ -198,6 +198,24 @@ func TestTheFullerPhotoIsUsed(t *testing.T) {
 	looks(t, one(t, Shot{"a.jpg", both()}, Shot{"b.jpg", back()}), "Có ảnh trùng")
 }
 
+func TestTheTwoSidesReadDifferently(t *testing.T) {
+	other := altered(back(), Home, "Thôn Khác, Hà Nội")
+	r := one(t, Shot{"a.jpg", other}, Shot{"b.jpg", front()})
+	looks(t, r, "Các ảnh trùng khác nhau: Nơi thường trú / Nơi cư trú")
+	if r.Values[Home] != front().Values[Home] {
+		t.Fatalf("%q", r)
+	}
+	// Named once, however many pictures differ, and also when the pictures of each side agree.
+	for _, shots := range [][]Shot{
+		{{"a.jpg", front()}, {"b.jpg", other}, {"c.jpg", altered(back(), Home, "Thôn Lạ")}},
+		{{"a.jpg", front()}, {"b.jpg", other}, {"c.jpg", other}},
+	} {
+		looks(t, one(t, shots...), "Các ảnh trùng khác nhau: Nơi thường trú / Nơi cư trú")
+	}
+	// The same reading written another way is not a difference.
+	looks(t, one(t, Shot{"a.jpg", front()}, Shot{"b.jpg", altered(back(), Home, "SỐ 1 ĐƯỜNG MẪU HÀ NỘI")}))
+}
+
 func TestTwoCardsOfOnePerson(t *testing.T) {
 	old, fresh := both(), altered(both(), Home, "Thôn Mới, Hà Nội")
 	fresh.New = true

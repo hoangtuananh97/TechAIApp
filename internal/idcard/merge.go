@@ -227,18 +227,22 @@ func rowOf(shots []Shot) Row {
 			look(lang.T("Chưa đọc được: %s", strings.Join(empty, ", ")))
 		}
 	}
-	if len(fronts) > 1 || len(backs) > 1 {
-		var unlikes []string
-		for _, f := range Fields {
-			if unlike(fronts, f) || unlike(backs, f) {
-				unlikes = append(unlikes, Title(f))
-			}
+	// All pictures of the row, so also the two sides against each other. The value of the front stays.
+	var all []*Side
+	for _, s := range shots {
+		all = append(all, s.Side)
+	}
+	var unlikes []string
+	for _, f := range Fields {
+		if unlike(all, f) {
+			unlikes = append(unlikes, Title(f))
 		}
-		if len(unlikes) > 0 {
-			look(lang.T("Các ảnh trùng khác nhau: %s", strings.Join(unlikes, ", ")))
-		} else {
-			look(lang.T("Có ảnh trùng"))
-		}
+	}
+	switch {
+	case len(unlikes) > 0:
+		look(lang.T("Các ảnh trùng khác nhau: %s", strings.Join(unlikes, ", ")))
+	case len(fronts) > 1 || len(backs) > 1:
+		look(lang.T("Có ảnh trùng"))
 	}
 	return row
 }
@@ -309,7 +313,7 @@ func agree(f Field, print, zone string) bool {
 	return a == b || len(zone) >= cutName && strings.HasPrefix(a, b)
 }
 
-// unlike says whether pictures of the same side read a field in different ways.
+// unlike says whether pictures read a field in different ways: print against print, zone against zone.
 func unlike(sides []*Side, f Field) bool {
 	for _, read := range []func(*Side, Field) string{(*Side).printed, (*Side).zoned} {
 		one := letters(found(sides, f, read))

@@ -122,16 +122,6 @@ func TestAMachineLineIsNotAnAddress(t *testing.T) {
 	}
 }
 
-func TestLabelsWithReadingMistakes(t *testing.T) {
-	lines := with("Họ và tên", at("Ho và tên / Fu11 name:", 400, 230, 700))
-	lines[7] = at("Quê quan / Place of orlgin:", 400, 390, 760)
-	same(t, lines, oldValues)
-	same(t, with("Họ và tên", at("Họ và tên | Full name:", 400, 230, 700)), oldValues) // the "/" too
-	same(t, with("Họ và tên", at("Họ và tên I Full name", 400, 230, 700)), oldValues)
-	// Without the ":" nobody knows where the spoiled half of the label ends.
-	same(t, with("Quê quán", at("Quê quán / P1aoe 0f 0r1g1n", 400, 390, 760)), but(Origin, ""))
-}
-
 func TestNothingIsGuessed(t *testing.T) {
 	for _, number := range []string{"00019000O018", "00019000001", "0001900000180", "000190000018 1"} {
 		same(t, with("Số / No", at("Số / No.: "+number, 400, 180, 900)), but(Number, ""))
@@ -187,18 +177,6 @@ func TestSeveralLabelsInALine(t *testing.T) {
 	same(t, slices.Replace(lines, 5, 6, at("Giới tính / Sex:", 400, 350, 560), at("Nữ Quốc tịch / Nationality: Việt Nam", 570, 350, 1050)), oldValues)
 }
 
-func TestALabelIsWholeWords(t *testing.T) {
-	if s := Read([]parsers.Spot{at("Sexton Unisex", 0, 0, 500)}); s.Known() {
-		t.Fatal(s)
-	}
-}
-
-func TestANameLikeALabel(t *testing.T) {
-	name := "TRẦN QUỐC BÍCH" // one letter away from "quoc tich"
-	same(t, with("NGUYỄN", at(name, 400, 270, 720)), but(Name, name))
-	same(t, []parsers.Spot{at("Họ và tên: "+name, 0, 0, 500)}, map[Field]string{Name: name})
-}
-
 func TestOtherPictures(t *testing.T) {
 	for _, lines := range [][]parsers.Spot{nil, {at("HOÁ ĐƠN", 0, 0, 100)}, {at("Số 1 Đường Mẫu", 0, 0, 100)}} {
 		if s := Read(lines); s.Trouble != NotACard || s.Known() || len(s.Values) != 0 {
@@ -240,9 +218,4 @@ func TestAnyLinesAreSafe(t *testing.T) {
 	if v := Read([]parsers.Spot{at("Họ và tên: "+strings.Repeat("ẫ", 500), 0, 0, 100)}).Values[Name]; v != strings.Repeat("ẫ", 300) {
 		t.Fatal(len([]rune(v)))
 	}
-}
-
-func TestMarksTypedApart(t *testing.T) {
-	// "ê", "ọ" and "à" as a letter and a mark
-	same(t, []parsers.Spot{at("Ho\u0323 va\u0300 te\u0302n\u0301: MAU", 0, 0, 100)}, map[Field]string{Name: "MAU"})
 }

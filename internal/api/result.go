@@ -158,6 +158,7 @@ var known = []struct {
 	{reports.ErrNoBase, "report_no_base", "Mẫu này không được tạo từ mẫu có sẵn nên không khôi phục được."},
 	{reports.ErrName, "report_name", "Bạn hãy đặt một tên ngắn gọn cho mẫu."},
 	{reports.ErrMany, "report_many", "Bạn đã có 200 mẫu riêng. Bạn xoá bớt mẫu cũ rồi thử lại nhé."},
+	{reports.ErrMoved, "report_moved", "Không thấy tệp của báo cáo này. Có thể tệp đã được chuyển chỗ, đổi tên hoặc xoá."},
 	{reports.ErrClosed, "report_closed", "Tệp này không còn mở nữa. Bạn hãy chọn lại tệp nhé."},
 	{reports.ErrNoDraft, "report_draft_gone", "Bản đang sửa không còn nữa. Bạn mở lại mẫu để sửa nhé."},
 	{reports.ErrSample, "report_sample", "Đây là số liệu mẫu, chỉ dùng cho mẫu báo cáo này. Bạn hãy chọn tệp của mình nhé."},

@@ -29,12 +29,12 @@ import { Unfinished } from './unfinished';
 import { JobCard, type JobModel } from './job-card';
 import { JOB_GROUPS, jobOn, LOOKS, needsNvidia, type Job, type Look, type Opens } from './jobs';
 
-type Props = { os: string; onNewChat: () => void; onReports: () => void; onPapers: () => void; onChat: () => void; onBots: () => void; onKnowledge: () => void; onSet: (set: string) => void; onTranslate: (tab: Tab) => void; onTranscribe: () => void; onMeeting: () => void; onFashion: () => void; onPictures: (work: Work) => void; onSpeak: () => void; onWorkflow: (view: WorkflowsView) => void };
+type Props = { os: string; onNewChat: () => void; onReports: () => void; onReport: () => void; onPapers: () => void; onChat: () => void; onBots: () => void; onKnowledge: () => void; onSet: (set: string) => void; onTranslate: (tab: Tab) => void; onTranscribe: () => void; onMeeting: () => void; onFashion: () => void; onPictures: (work: Work) => void; onSpeak: () => void; onWorkflow: (view: WorkflowsView) => void };
 
 /** Workflows that a job on this page opens: a search shows them once. */
 const BEHIND_JOBS = [CARDS_WORKFLOW, MEETING_WORKFLOW, PAPERS_WORKFLOW];
 
-export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots, onKnowledge, onSet, onTranslate, onTranscribe, onMeeting, onFashion, onPictures, onSpeak, onWorkflow }: Props) {
+export function StartScreen({ os, onNewChat, onReports, onReport, onPapers, onChat, onBots, onKnowledge, onSet, onTranslate, onTranscribe, onMeeting, onFashion, onPictures, onSpeak, onWorkflow }: Props) {
   const store = useModelsStore();
   const chat = useChatStore();
   const view = useModels((state) => state.view);
@@ -79,7 +79,7 @@ export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots
         {unused && <StateIcon icon={TriangleAlert} tone="slow" label={`${unused.title}. ${unused.text}`} />}
       </div>
       <SearchField label={t('start.search')} value={query} onChange={setQuery} />
-      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} onText={() => onTranslate('text')} onSet={onSet} onSpeak={onSpeak} />}
+      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} onText={() => onTranslate('text')} onSet={onSet} onSpeak={onSpeak} onReport={onReport} />}
       {searching && foundJobs.length + foundWorkflows.length === 0 && <NothingFound query={query} />}
       {searching && foundJobs.length > 0 && (
         <section aria-labelledby="found-jobs" className="flex flex-col gap-2.5">

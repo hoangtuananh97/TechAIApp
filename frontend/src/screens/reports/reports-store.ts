@@ -1,18 +1,18 @@
 import * as ReportsService from '../../api/localai/internal/api/reportsservice';
-import { messageOf, unwrap } from '../../lib/call';
+import { CallError, messageOf, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';
 import type { ReportAssistant } from '../../lib/use-app-event';
 import type { CallState } from '../../lib/use-call';
 import { must } from '../workflows/workflows-store';
 import { DraftStore } from './editor/draft-store';
-import type { Card, Library, Opened } from './report-api';
+import type { Card, Library, Opened, Reopened, Seen } from './report-api';
 import { SessionStore } from './session-store';
 
 /** Where the person is within the reports. */
 export type ReportsView = { name: 'library' } | { name: 'file'; template: Card } | { name: 'report' } | { name: 'edit'; editing: DraftStore };
 export const REPORTS_LIBRARY: ReportsView = { name: 'library' };
 export type LibraryTab = 'ready' | 'mine';
-export type ReportsState = { view: ReportsView; tab: LibraryTab; library: CallState<Library> };
+export type ReportsState = { view: ReportsView; tab: LibraryTab; library: CallState<Library>; /** Reports that were looked at, the last one first; empty while they are not known. */ seen: Seen[] };
 
 const NOTHING: Library = { areas: [], mine: [] };
 
@@ -22,7 +22,7 @@ export class ReportsStore extends Store<ReportsState> {
   private newest = 0;
 
   constructor() {
-    super({ view: REPORTS_LIBRARY, tab: 'ready', library: { status: 'loading' } });
+    super({ view: REPORTS_LIBRARY, tab: 'ready', library: { status: 'loading' }, seen: [] });
   }
 
   load = async () => {
@@ -34,6 +34,41 @@ export class ReportsStore extends Store<ReportsState> {
       library = { status: 'failed', message: messageOf(error) };
     }
     if (mine === this.newest) this.set({ library });
+  };
+
+  /** The list is an extra on its page: when it cannot be read, everything else goes on without it. */
+  loadSeen = async () => {
+    try {
+      this.set({ seen: await unwrap(ReportsService.ListSeen(), []) });
+    } catch {
+      this.set({ seen: [] });
+    }
+  };
+  /** False: its file is not where it was. */
+  openSeen = async (id: string): Promise<boolean> => {
+    try {
+      return this.reopened(await unwrap(ReportsService.OpenSeen(id), null));
+    } catch (error) {
+      if (error instanceof CallError && error.code === 'report_moved') return false;
+      throw error;
+    }
+  };
+  /** Lets the person show where the file is now. False: the person cancelled. */
+  findSeen = async (id: string) => this.reopened(await unwrap(ReportsService.FindSeen(id), null));
+  private reopened(earlier: Reopened | null): boolean {
+    if (!earlier) return false;
+    this.dropDraft();
+    this.session.reopen(earlier);
+    if (earlier.opened.ready) this.toReport();
+    else this.toFile(earlier.opened.template); // the file has other columns now
+    return true;
+  }
+  forget = async (ids: string[]) => {
+    try {
+      for (const id of ids) await unwrap(ReportsService.DeleteSeen(id), false);
+    } finally {
+      await this.loadSeen();
+    }
   };
 
   showTab = (tab: LibraryTab) => this.set({ tab });

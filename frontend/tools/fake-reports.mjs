@@ -79,8 +79,11 @@ function page({ remark, marks, sample = SAMPLE }) {
   return remark ? html : html.replace(/<section data-b="b\d+" class="block card full"><h2>Nhận xét<\/h2>.*?<\/section>/s, '');
 }
 
+/** Reports that were looked at: a common one, one of a deleted template and one with a long name. */
+export const SEEN = [['s-1', SALES.name, 'Bán hàng 2026.xlsx', '2026-12-28T15:20:00+07:00'], ['s-2', MINE[0].name, 'So chi tieu.csv', '2026-12-20T09:00:00+07:00', true], ['s-3', 'Công nợ phải thu, phải trả', 'Tổng hợp công nợ khách hàng và nhà cung cấp các chi nhánh miền Bắc quý 4 năm 2026.xlsx', '2026-12-11T18:42:00+07:00'], ['s-4', 'Tồn kho', 'Kho.xlsx', '2026-11-30T08:05:00+07:00']].map(([id, template, file, seen_at, gone = false]) => ({ id, template, file, seen_at, gone }));
+
 /** Made anew for every page, since the calls change it. */
-export const fakeReports = (more = {}) => structuredClone({ library: { areas: AREAS, mine: MINE }, picked: opened(), imported: MINE[2], saved: 'Báo cáo kết quả kinh doanh.html', remark: true, large: false, draft: draft(), queries: [], changes: [], ...more });
+export const fakeReports = (more = {}) => structuredClone({ library: { areas: AREAS, mine: MINE }, seen: [], since: {}, picked: opened(), imported: MINE[2], saved: 'Báo cáo kết quả kinh doanh.html', remark: true, large: false, draft: draft(), queries: [], changes: [], ...more });
 
 export function reportCalls(state) {
   const { reports } = state;
@@ -96,6 +99,9 @@ export function reportCalls(state) {
     'ReportsService.Import': () => reports.imported,
     'ReportsService.Pick': () => (reports.picked = withMain(reports.picked)),
     'ReportsService.Take': () => (reports.picked = withMain(reports.picked)),
+    'ReportsService.ListSeen': () => reports.seen,
+    'ReportsService.OpenSeen': () => ({ opened: (reports.picked = withMain(reports.picked)), query: { period: 'last_month', from: '', to: '', compare: '', where: { channel: ['Zalo'] }, detail: true, dark: false, draft: '' }, changed: false, lost: [], ...reports.since }),
+    'ReportsService.DeleteSeen': (id) => ((reports.seen = reports.seen.filter((one) => one.id !== id)), true),
     'ReportsService.Sample': () => (reports.picked = opened({ sample: true, file: '' })),
     'ReportsService.Assign': (_session, _table, said) => (reports.picked = withMain({ ...reports.picked, ask: [], missing: [], instead: [], roles: ROLES.map((one) => (said[one.id] ? { ...one, column: said[one.id] } : one)), ready: true })),
     'ReportsService.Guess': () => reports.guessed ?? [],

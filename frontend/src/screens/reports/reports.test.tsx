@@ -103,6 +103,45 @@ it('only the newest page counts', async () => {
   expect(session.state.page?.html).toBe('new');
 });
 
+describe('an earlier report', () => {
+  const query = { period: 'last_month', from: '', to: '', compare: 'none', where: { channel: ['Zalo'] }, detail: false, dark: true, draft: '' };
+  const earlier = (more = {}) => ({ opened: opened(), query, changed: false, lost: [], ...more });
+
+  it('opens with what was chosen then', async () => {
+    go.OpenSeen.mockImplementation(() => answer(earlier()));
+    const store = new ReportsStore();
+    expect(await store.openSeen('a')).toBe(true);
+    expect(store.state.view.name).toBe('report');
+    await store.session.show(false);
+    expect(lastQuery()).toEqual({ ...query, dark: false });
+    expect(store.session.state.since).toBeNull();
+  });
+
+  it('tells what changed, and asks for the columns when they are others', async () => {
+    go.OpenSeen.mockImplementation(() => answer(earlier({ opened: opened({ ready: false }), changed: true, lost: ['Kỳ trước'] })));
+    const store = new ReportsStore();
+    await store.openSeen('a');
+    expect(store.state.view).toEqual({ name: 'file', template: card });
+    expect(store.session.state.since).toEqual({ changed: true, lost: ['Kỳ trước'] });
+  });
+
+  it('whose file was moved is found by the person', async () => {
+    go.OpenSeen.mockImplementation(() => Promise.resolve({ ok: false, data: null, error: { code: 'report_moved', message_vi: 'Không thấy' } }) as never);
+    go.FindSeen.mockImplementationOnce(() => answer(null)).mockImplementation(() => answer(earlier()));
+    const store = new ReportsStore();
+    expect(await store.openSeen('a')).toBe(false);
+    expect(await store.findSeen('a')).toBe(false);
+    expect(store.state.view.name).toBe('library');
+    expect(await store.findSeen('a')).toBe(true);
+    expect(store.state.view.name).toBe('report');
+  });
+
+  it('that cannot be opened for another reason says why', async () => {
+    go.OpenSeen.mockImplementation(() => Promise.resolve({ ok: false, data: null, error: { code: 'report_gone', message_vi: 'Mẫu không còn' } }) as never);
+    await expect(new ReportsStore().openSeen('a')).rejects.toThrow('Mẫu không còn');
+  });
+});
+
 it('a cancelled dialog leaves everything as it was', async () => {
   const store = new ReportsStore();
   store.use(card);

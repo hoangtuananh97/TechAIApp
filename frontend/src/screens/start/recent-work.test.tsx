@@ -1,6 +1,6 @@
 import { fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AppInfo, ChatService, ModelsService, PicturesService, PicturesView, SettingsService, SystemService, TranscriptService, TranslateService, WorkflowService } from '../../api/localai/internal/api';
+import { AppInfo, ChatService, ModelsService, KnowledgeService, PicturesService, PicturesView, ReportsService, SettingsService, SpeakService, SpeakView, SystemService, TranscriptService, TranslateService, WorkflowService } from '../../api/localai/internal/api';
 import { Drawing } from '../../api/localai/internal/fashion';
 import { Info, RunInfo, RunView } from '../../api/localai/internal/flow';
 import { View } from '../../api/localai/internal/models';
@@ -15,6 +15,9 @@ vi.mock('../../api/localai/internal/api/translateservice');
 vi.mock('../../api/localai/internal/api/transcriptservice');
 vi.mock('../../api/localai/internal/api/picturesservice');
 vi.mock('../../api/localai/internal/api/workflowservice');
+vi.mock('../../api/localai/internal/api/speakservice');
+vi.mock('../../api/localai/internal/api/reportsservice');
+vi.mock('../../api/localai/internal/api/knowledgeservice');
 
 const answer = (data: unknown) => Promise.resolve({ ok: true, data, error: null }) as never;
 const PHOTO = { id: 'a'.repeat(64), name: 'a.jpg', size: 9 };
@@ -22,6 +25,9 @@ const ran = (id: string, state: string, at: string) => ({ id, workflow: 'w', rev
 const document = (id: string, state: string, at: string) => ({ id, name: `${id}.docx`, size: 9, source: 'en', target: 'vi', state, code: '', progress: 1, created_at: at });
 const recording = { id: 'r', name: 'hop.mp3', state: 'done', code: '', language: 'vi', words: [], model: '', length_ms: 9000, done_ms: 9000, created_at: Date.parse('2026-12-03T00:00:00Z'), lines: 1, doubts: 0 };
 const picture = new Drawing({ id: 'p', batch: 'b', kind: 'make', words: 'Ly cà phê', state: 'done', created_at: Date.parse('2026-12-02T00:00:00Z') * 1000 });
+const text = { id: 't', source: 'vi', target: 'en', text: 'Chào bạn', state: 'done', created_at: '2026-11-20T00:00:00Z' };
+const reading = (id: string, state: string, at: string) => ({ id, title: `Bài ${id}`, voice: 'Hải Đăng', state, code: '', saved: false, passing: false, lines: 2, read: 1, ms: 5000, created_at: at });
+const report = { id: 's', template: 'Tồn kho', file: 'kho.xlsx', gone: false, seen_at: '2026-11-10T00:00:00Z' };
 let runs: ReturnType<typeof ran>[] = [];
 
 beforeEach(() => {
@@ -34,6 +40,11 @@ beforeEach(() => {
   vi.mocked(SettingsService.GetAll).mockImplementation(() => answer({ 'app.welcomed': true, 'ui.theme': 'light', 'network.offline_mode': false }));
   vi.mocked(TranslateService.ListDocuments).mockImplementation(() => answer([document('xong', 'done', '2026-12-04T00:00:00Z'), document('dung', 'paused', '2026-12-07T00:00:00Z')]));
   vi.mocked(TranscriptService.List).mockImplementation(() => answer([recording]));
+  vi.mocked(TranslateService.ListTexts).mockImplementation(() => answer([text]));
+  vi.mocked(KnowledgeService.List).mockImplementation(() => answer([{ id: 'k', name: 'Nội quy', about: '', asked: 2, asked_at: '2026-11-15T00:00:00Z' }]));
+  vi.mocked(SpeakService.View).mockImplementation(() => answer(new SpeakView()));
+  vi.mocked(SpeakService.List).mockImplementation(() => answer([reading('đang đọc', 'running', '2026-12-08T00:00:00Z'), reading('dở', 'stopped', '2026-11-12T00:00:00Z')]));
+  vi.mocked(ReportsService.ListSeen).mockImplementation(() => answer([report]));
   vi.mocked(PicturesService.View).mockImplementation(() => answer(PicturesView.createFrom({ make: { drawings: [picture] }, edit: { drawings: [] } })));
   vi.mocked(WorkflowService.ListNodes).mockImplementation(() => answer([{ type: 'in.files', version: 1, title: 'Tệp', about: '', group: '', inputs: [], outputs: [], settings: [], can: { form: true } }]));
   vi.mocked(WorkflowService.List).mockImplementation(() => answer([Info.createFrom({ id: 'w', name: 'Quy trình ảnh', about: '', icon: '', source: 'builtin', group: '', nodes: 1, types: [] })]));
@@ -51,7 +62,7 @@ beforeEach(() => {
 });
 
 const recent = async () => (await screen.findByText('Đã làm gần đây')).closest('section') as HTMLElement;
-const names = (box: HTMLElement) => within(box).getAllByRole('listitem').map((row) => row.querySelector('b')?.textContent + ' ' + row.textContent).map((text) => ['Quy trình ảnh', 'xong.docx', 'dung.docx', 'hop.mp3', 'Ly cà phê'].find((one) => text.includes(one)));
+const names = (box: HTMLElement) => within(box).getAllByRole('listitem').map((row) => row.querySelector('b')?.textContent + ' ' + row.textContent).map((text) => ['Quy trình ảnh', 'xong.docx', 'dung.docx', 'hop.mp3', 'Ly cà phê', 'Chào bạn', 'Nội quy', 'Bài đang đọc', 'Bài dở', 'Tồn kho'].find((one) => text.includes(one)));
 /** The page with the questions; while a run works the app shows that one instead. */
 const openWorkflow = async () => {
   runs = runs.filter(({ state }) => state !== 'running');
@@ -65,25 +76,30 @@ test('Home lists finished work of all features, the newest first, and nothing th
   render(<App />);
   const box = await recent();
   await waitFor(() => expect(names(box)).toEqual(['Quy trình ảnh', 'xong.docx', 'hop.mp3']));
-  fireEvent.click(within(box).getByRole('button', { name: 'Xem tất cả 5' }));
-  expect(names(box)).toEqual(['Quy trình ảnh', 'xong.docx', 'hop.mp3', 'Ly cà phê', 'Quy trình ảnh']);
+  fireEvent.click(within(box).getByRole('button', { name: 'Xem tất cả 9' }));
+  expect(names(box)).toEqual(['Quy trình ảnh', 'xong.docx', 'hop.mp3', 'Ly cà phê', 'Quy trình ảnh', 'Chào bạn', 'Nội quy', 'Bài dở', 'Tồn kho']);
   expect(within(box).queryByText('dung.docx')).toBeNull();
   expect(screen.getByText('dung.docx')).toBeTruthy();
+  expect(screen.getByText('Bài đang đọc')).toBeTruthy();
 });
 
 test('deleting all on Home takes the finished work of every feature and leaves the rest', async () => {
-  for (const remove of [TranslateService.Delete, TranscriptService.Delete, PicturesService.Remove]) vi.mocked(remove).mockImplementation(() => answer(true));
+  for (const remove of [TranslateService.Delete, TranscriptService.Delete, PicturesService.Remove, TranslateService.DeleteText, KnowledgeService.ForgetAll, SpeakService.Delete, ReportsService.DeleteSeen]) vi.mocked(remove).mockImplementation(() => answer(true));
   render(<App />);
   const box = await recent();
   await waitFor(() => expect(names(box)).toEqual(['Quy trình ảnh', 'xong.docx', 'hop.mp3']));
   fireEvent.click(within(box).getByRole('button', { name: 'Xoá tất cả' }));
   const dialog = await screen.findByRole('alertdialog');
-  expect(dialog.textContent).toContain('Xoá 5 việc');
+  expect(dialog.textContent).toContain('Xoá 9 việc');
   fireEvent.click(within(dialog).getByRole('button', { name: 'Xoá tất cả' }));
   await waitFor(() => expect(runs.map(({ id }) => id)).toEqual(['dang']));
   expect(vi.mocked(TranslateService.Delete).mock.calls.map(([id]) => id)).toEqual(['xong']);
   expect(vi.mocked(TranscriptService.Delete).mock.calls.map(([id]) => id)).toEqual(['r']);
+  await waitFor(() => expect(vi.mocked(ReportsService.DeleteSeen).mock.calls.map(([id]) => id)).toEqual(['s']));
   expect(PicturesService.Remove).toHaveBeenCalledTimes(1);
+  expect(vi.mocked(TranslateService.DeleteText).mock.calls.map(([id]) => id)).toEqual(['t']);
+  expect(vi.mocked(KnowledgeService.ForgetAll).mock.calls.map(([id]) => id)).toEqual(['k']);
+  expect(vi.mocked(SpeakService.Delete).mock.calls.map(([id]) => id)).toEqual(['dở']);
 });
 
 test('files are added to an earlier run, and files that were not run yet are only replaced after a yes', async () => {

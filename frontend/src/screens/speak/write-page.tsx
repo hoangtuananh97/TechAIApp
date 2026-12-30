@@ -50,7 +50,7 @@ export function WritePage({ view, player, playing, onBack }: { view: SpeakView; 
       title={t('job.voice')}
       subtitle={t('speak.subtitle')}
       onBack={onBack}
-      say={busyWith && t('speak.stops_other', { name: busyWith.title })}
+      say={view.keeps && busyWith ? t('speak.stops_other', { name: busyWith.title }) : undefined}
       buttons={<Button variant="primary" icon={Volume2} loading={busy} disabled={picking.busy || !pack?.ready || !letters || lettersOver(order.text, view.most) > 0} onClick={start}>{t('speak.start')}</Button>}
     >
       {pack && <VoicesNote pack={pack} />}

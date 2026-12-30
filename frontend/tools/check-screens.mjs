@@ -23,7 +23,10 @@ import { WORKFLOW_VIEWS } from './workflow-views.mjs';
 import { ALL_READY, fakeWorkflows, run, RUNS } from './fake-workflows.mjs';
 import { coffees, fakePictures, GREEN, OLD } from './fake-pictures.mjs';
 import { fakeTranscripts, RECORDINGS } from './fake-transcripts.mjs';
-import { DOCUMENTS, failed, fakeTranslations } from './fake-translate.mjs';
+import { DOCUMENTS, failed, fakeTranslations, TEXTS } from './fake-translate.mjs';
+import { ASKED, fakeKnowledge } from './fake-knowledge.mjs';
+import { fakeSpeak, READINGS } from './fake-speak.mjs';
+import { SEEN } from './fake-reports.mjs';
 import { WELCOME_VIEWS } from './welcome-views.mjs';
 import { checkWelcome } from './check-welcome.mjs';
 import { checkWorkflows } from './check-workflows.mjs';
@@ -65,11 +68,14 @@ const CARD = (n) => ({ id: `card-${n}`, name: `can-cuoc-${n}-mat-truoc.jpg`, siz
 /** Work of all kinds: some is over, some is not. */
 const WORKED = {
   workflows: fakeWorkflows({ graphs: ALL_READY, runs: [past('cards', 'id-cards-to-table', '2026-12-29T16:40:00+07:00', Array.from({ length: 24 }, (_, i) => CARD(i + 1))), past('papers', 'documents-to-table', '2026-12-21T08:10:00+07:00', [CARD(1)], { state: 'cancelled' }), { ...RUNS.interrupted }] }),
-  translate: fakeTranslations({ documents: [DOCUMENTS.done, DOCUMENTS.paused, ...failed('no_model')] }),
+  translate: fakeTranslations({ documents: [DOCUMENTS.done, DOCUMENTS.paused, ...failed('no_model')], texts: TEXTS }),
   transcripts: fakeTranscripts({ list: [RECORDINGS.done] }),
+  reports: { seen: SEEN },
+  speak: fakeSpeak({ list: READINGS }),
+  knowledge: fakeKnowledge({ answers: { kho: ASKED } }),
   pictures: fakePictures({ make: { drawings: [...coffees(), ...OLD] }, edit: { drawings: [GREEN] } }),
 };
-const allRecent = (page) => page.getByRole('button', { name: 'Xem tất cả 8' }).click();
+const allRecent = (page) => page.getByRole('button', { name: 'Xem tất cả 20' }).click();
 
 /** name, what differs on the Go side, how to get there */
 const VIEWS = [

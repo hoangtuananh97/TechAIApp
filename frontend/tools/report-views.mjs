@@ -1,7 +1,7 @@
 // The states of the reports for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { sendEvent } from './fake-chats.mjs';
 import { modelsView } from './fake-models.mjs';
-import { draft, fakeReports, GUESSED, LACKS, LAST_LACKS, MINE, ODD, ODD_NAMES, opened, PROPOSAL, TWO_SUMS } from './fake-reports.mjs';
+import { draft, fakeReports, GUESSED, LACKS, LAST_LACKS, MINE, ODD, ODD_NAMES, opened, PROPOSAL, SEEN, TWO_SUMS } from './fake-reports.mjs';
 
 const models = modelsView({ machine: 'rtx5070', usable: 11 * 1024 ** 3, best: ['gemma-4-e2b-q4', 'whisper-large-v3-q8'], changes: { 'gemma-4-e2b-q4': { installed: true, used_for: ['chat'] } } });
 const reports = (more) => ({ os: 'windows', models, reports: more });
@@ -78,6 +78,11 @@ export const REPORT_VIEWS = [
   ['start-proofread', reports(), async (page) => { await page.getByRole('button', { name: /Soát/ }).first().click(); await page.getByText('Soát lỗi chính tả và dấu câu', { exact: false }).waitFor(); }],
   ['start-scan', {}, async (page) => { await page.getByRole('button', { name: /bản scan thành bảng/ }).click(); await page.getByRole('heading', { level: 1 }).waitFor(); }],
   ['report-library', reports(), open],
+  ['report-seen', reports({ seen: SEEN }), open],
+  ['report-seen-all', reports({ seen: SEEN }), async (page) => { await open(page); await button(page, 'Xem tất cả 4').click(); }],
+  ['report-seen-delete', reports({ seen: SEEN }), async (page) => { await open(page); await button(page, /^Xoá khỏi danh sách/).first().click(); }],
+  ['report-seen-moved', { ...reports({ seen: SEEN }), refuse: { 'ReportsService.OpenSeen': { code: 'report_moved', message_vi: 'Không thấy tệp của báo cáo này.' } } }, async (page) => { await open(page); await button(page, /^Mở báo cáo/).first().click(); await page.getByRole('dialog').waitFor(); }],
+  ['report-seen-changed', reports({ seen: SEEN, since: { changed: true, lost: ['Bảng bán hàng kỳ trước'] } }), async (page) => { await open(page); await button(page, /^Mở báo cáo/).first().click(); await framed(page); }],
   ['report-library-failed', { ...reports(), refuse: { 'ReportsService.Templates': 'Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.' } }, open],
   ['report-library-menu', reports(), async (page) => { await open(page); await more('Kết quả kinh doanh')(page); }],
   ['report-library-end', reports(), async (page) => { await open(page); await page.getByRole('heading', { name: 'Bảng bất kỳ' }).scrollIntoViewIfNeeded(); }],

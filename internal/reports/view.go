@@ -96,6 +96,9 @@ func (d *Desk) View(ctx context.Context, id string, q Query) (Page, error) {
 	if q.Draft == "" {
 		t = s.tpl.Template
 	}
+	if err := d.note(ctx, s, q); err != nil && d.o.Lost != nil {
+		d.o.Lost(err) // the person sees the report all the same
+	}
 	l := s.look(t, q, d.today())
 	k := l.book.Look(l.Template, l.in)
 	p := Page{File: s.file, Period: k.Period, Compare: k.Compare, Periods: []Period{}, Compares: []Compare{}, Dimensions: []Dimension{}, Notes: []Note{}, Remark: "none"}

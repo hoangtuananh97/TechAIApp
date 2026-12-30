@@ -26,6 +26,7 @@ var (
 	ErrWaiting  = errors.New("a proposal waits for the decision of the person")
 	ErrNoWords  = errors.New("nothing of what the model wrote can be used")
 	ErrNoRemark = errors.New("the template has no place for a remark")
+	ErrMoved    = errors.New("the file of the report is not where it was")
 	ErrMany     = errors.New("too many own templates")
 )
 
@@ -40,6 +41,9 @@ type Options struct {
 	Chat llm.Source
 	Emit func(name string, data any)
 	Now  func() time.Time // clock.Now when nil
+	// Keep says whether reports that were looked at can be opened again; nil: they cannot. Lost hears why one could not be noted, and may be nil.
+	Keep func() bool
+	Lost func(err error)
 }
 
 // Desk holds what is open: tables, drafts and the work of the model on them.

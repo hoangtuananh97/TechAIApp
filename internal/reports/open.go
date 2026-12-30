@@ -35,8 +35,9 @@ type session struct {
 	mu      sync.Mutex // for all below
 	lang    string     // in which all that was found, and invented data, is written
 	sheets  []Sheet
-	own     int            // sheets of the first file; those of other files come behind them
-	more    map[int]string // the file of each sheet that was added
+	from    map[string]Origin // by table; the main one has no name
+	own     int               // sheets of the first file; those of other files come behind them
+	more    map[int]string    // the file of each sheet that was added
 	tpl     kept
 	at      map[string]int               // the table of the template to its sheet
 	said    map[string]map[string]string // by table: role to column as the person said; an empty column is not to be used
@@ -152,6 +153,7 @@ func (d *Desk) Switch(ctx context.Context, id, template string) (Opened, error) 
 	s.job.end()
 	s.tpl, s.remarks = k, nil
 	s.sheets, s.more = s.sheets[:s.own], nil // what was added was for the other template
+	maps.DeleteFunc(s.from, func(table string, _ Origin) bool { return table != "" })
 	s.place()
 	if err := d.recall(ctx, s); err != nil {
 		return Opened{}, err
@@ -368,6 +370,7 @@ func (s *session) remove(table string) {
 	}
 	delete(s.at, table)
 	delete(s.said, table)
+	delete(s.from, table)
 }
 
 func (d *Desk) recall(ctx context.Context, s *session, tables ...string) error {

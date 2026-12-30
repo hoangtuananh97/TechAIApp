@@ -2,13 +2,11 @@ package api
 
 import (
 	"context"
-	"path/filepath"
 	"time"
 
 	"localai/internal/engines"
 	"localai/internal/knowledge"
 	"localai/internal/llm"
-	"localai/internal/storage"
 	"localai/internal/vectors"
 )
 
@@ -35,7 +33,7 @@ func (c *Core) openMeaning() error {
 	idle := func() time.Duration { return time.Duration(c.settings.Int("engine.idle_unload_minutes")) * time.Minute }
 	c.finders = engines.New(engines.Config{Resolve: c.models.Resolve, Idle: idle, OnState: c.models.Engine, OnSpeed: c.models.Speed, Log: c.log})
 	c.index = vectors.New(vectors.Options{
-		Library: c.Vectors, Dir: filepath.Join(storage.CacheDir(c.store.Dir), "vectors"), Program: program, Idle: idle,
+		Library: c.Vectors, Dir: c.store.VectorCache(), Program: program, Idle: idle,
 		Most: func() int { return c.settings.Int("knowledge.vectors") },
 	})
 	p := knowledge.NewPreparer(knowledge.Finder{

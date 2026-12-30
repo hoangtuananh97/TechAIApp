@@ -2,21 +2,20 @@ package vectors
 
 import (
 	"context"
-	"crypto/rand"
 	"crypto/sha256"
 	"encoding/hex"
 	"errors"
-	"os"
-	"path/filepath"
 	"slices"
 	"sync"
 	"time"
+
+	"localai/internal/storage"
 )
 
 // Options of an Index.
 type Options struct {
-	Library string // the folder with the library of Chroma
-	Dir     string // a folder of its own. Everything in it is removed
+	Library string              // the folder with the library of Chroma
+	Dir     storage.VectorCache // everything in it is removed
 	Program Program
 	Most    func() int           // vectors that are held at once
 	Idle    func() time.Duration // how long the process stays after the last question
@@ -181,9 +180,8 @@ func (x *Index) start() error {
 	if closed {
 		return ErrMissing
 	}
-	_ = os.RemoveAll(x.o.Dir) // what cannot be removed now goes the next time
-	dir := filepath.Join(x.o.Dir, rand.Text())
-	if err := os.MkdirAll(dir, 0o700); err != nil {
+	dir, err := x.o.Dir.Fresh()
+	if err != nil {
 		return err
 	}
 	e, err := start(x.o.Program, x.o.Library, dir)
@@ -209,7 +207,7 @@ func (x *Index) stop() {
 	x.engine, x.running = nil, nil
 	x.mu.Unlock()
 	x.spaces = map[string]*space{}
-	_ = os.RemoveAll(x.o.Dir)
+	x.o.Dir.Clear()
 }
 
 // later ends the process when nobody asks for a while.

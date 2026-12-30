@@ -14,6 +14,8 @@ import (
 	"strings"
 	"testing"
 	"time"
+
+	"localai/internal/storage"
 )
 
 // The test binary also plays the process with the library. A file beside the library says how it behaves.
@@ -129,7 +131,7 @@ func newBench(t *testing.T, most int) *bench {
 		t.Fatal(err)
 	}
 	b := &bench{t: t, log: filepath.Join(library, "log"), all: map[int64][]float32{}}
-	b.Index = New(Options{Library: library, Dir: filepath.Join(t.TempDir(), "vectors"), Program: Program{self, []string{"fake"}}, Most: func() int { return most }, Idle: func() time.Duration { return time.Hour }})
+	b.Index = New(Options{Library: library, Dir: storage.VectorCache(filepath.Join(t.TempDir(), "vectors")), Program: Program{self, []string{"fake"}}, Most: func() int { return most }, Idle: func() time.Duration { return time.Hour }})
 	t.Cleanup(b.Close)
 	return b
 }
@@ -247,10 +249,10 @@ func TestWhatIsWrongIsSaid(t *testing.T) {
 	if _, err := b.Find(t.Context(), "a", ids(0, 3), b.load, at(1), 1); !errors.Is(err, ErrMissing) {
 		t.Error("after closing:", err)
 	}
-	if left, _ := os.ReadDir(b.o.Dir); len(left) > 0 {
+	if left, _ := os.ReadDir(string(b.o.Dir)); len(left) > 0 {
 		t.Error("left behind:", left)
 	}
-	none := New(Options{Library: t.TempDir(), Dir: t.TempDir(), Most: b.o.Most, Idle: b.o.Idle})
+	none := New(Options{Library: t.TempDir(), Dir: storage.VectorCache(t.TempDir()), Most: b.o.Most, Idle: b.o.Idle})
 	defer none.Close()
 	if _, err := none.Find(t.Context(), "a", ids(0, 3), b.load, at(1), 1); !errors.Is(err, ErrMissing) {
 		t.Error(err)
@@ -314,7 +316,7 @@ func TestChroma(t *testing.T) {
 		}
 	}
 	dir := filepath.Join(t.TempDir(), "vectors")
-	x := New(Options{Library: library, Dir: dir, Program: Program{self, []string{"real"}}, Most: func() int { return 20_000 }, Idle: func() time.Duration { return time.Hour }})
+	x := New(Options{Library: library, Dir: storage.VectorCache(dir), Program: Program{self, []string{"real"}}, Most: func() int { return 20_000 }, Idle: func() time.Duration { return time.Hour }})
 	defer x.Close()
 	load := func(_ context.Context, ids []int64) (out []byte, _ error) {
 		for _, id := range ids {

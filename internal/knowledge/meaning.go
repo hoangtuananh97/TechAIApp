@@ -5,7 +5,9 @@ import (
 	"context"
 	"database/sql"
 	"encoding/json"
+	"path"
 	"slices"
+	"strings"
 )
 
 const (
@@ -76,12 +78,13 @@ func (l *Library) hits(ctx context.Context, set string, vectors []int64) ([]Hit,
 type unread struct {
 	id     int64
 	source string
+	about  string // the document and the place, which the piece itself may not say
 	text   string
 }
 
 // unprepared returns the next pieces that need a vector, as long as there is room for more.
 func (l *Library) unprepared(ctx context.Context, most int) ([]unread, error) {
-	rows, err := l.db.QueryContext(ctx, `SELECT p.id, p.source_id, p.text FROM knowledge_piece p
+	rows, err := l.db.QueryContext(ctx, `SELECT p.id, p.source_id, s.name, p.place, p.text FROM knowledge_piece p JOIN knowledge_source s ON s.id = p.source_id
 		WHERE NOT EXISTS (SELECT 1 FROM knowledge_vector WHERE piece_id = p.id)
 		ORDER BY p.id LIMIT max(0, min(?, ? - (SELECT count(*) FROM knowledge_vector)))`, most, l.Limits().Vectors)
 	if err != nil {
@@ -91,8 +94,13 @@ func (l *Library) unprepared(ctx context.Context, most int) ([]unread, error) {
 	var out []unread
 	for rows.Next() {
 		var u unread
-		if err := rows.Scan(&u.id, &u.source, &u.text); err != nil {
+		var name, place string
+		if err := rows.Scan(&u.id, &u.source, &name, &place, &u.text); err != nil {
 			return nil, err
+		}
+		u.about = strings.TrimSuffix(name, path.Ext(name)) + "\n"
+		if place != "" {
+			u.about += place + "\n"
 		}
 		out = append(out, u)
 	}

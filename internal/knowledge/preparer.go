@@ -181,14 +181,14 @@ func (p *Preparer) some(ctx context.Context, model string, pieces []unread) erro
 	_, front := p.f.Prefix(model)
 	texts := make([]string, len(pieces))
 	for i, u := range pieces {
-		texts[i] = front + u.text
+		texts[i] = front + u.about + u.text
 	}
 	packed := make([][]byte, len(pieces))
 	got, err := e.Embed(ctx, texts)
 	switch {
 	case errors.Is(err, llm.ErrTooLong):
 		for i, u := range pieces {
-			if packed[i], err = fitting(ctx, e, front, u.text); err != nil {
+			if packed[i], err = fitting(ctx, e, front+u.about, u.text); err != nil {
 				return err
 			}
 		}

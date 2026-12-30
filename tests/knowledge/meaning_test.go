@@ -205,11 +205,30 @@ func TestOtherWordsForTheSameThingAreFound(t *testing.T) {
 	if got := r.given("DH-0042"); len(got) == 0 || !strings.HasPrefix(got[0], "kho.txt") {
 		t.Error("by its words:", got)
 	}
-	if !slices.Contains(r.model.read, "hỏi: Vắng mặt?") || !slices.Contains(r.model.read, "đoạn: Thưởng trả vào tháng 1.") {
+	if !slices.Contains(r.model.read, "hỏi: Vắng mặt?") || !slices.Contains(r.model.read, "đoạn: luong\nThưởng trả vào tháng 1.") {
 		t.Errorf("%q", r.model.read)
 	}
 	if hits := must[[]knowledge.Hit](t)(r.Search(t.Context(), r.set, "vắng mặt", 9)); len(hits) != 0 {
 		t.Error("looking for words found", hits)
+	}
+}
+
+func TestAPieceIsReadWithItsDocumentAndHeading(t *testing.T) {
+	r := newRoom(t, func(r *room) {
+		r.add("noi-quy.docx", "# Nghỉ thai sản\n"+strings.Repeat("Hồ sơ nộp cho phòng nhân sự, có xác nhận của trưởng nhóm.\n", 30))
+		r.add("kho.txt", "Hồ sơ vận chuyển nộp cho phòng kho.")
+	})
+	pieces := must[[]knowledge.Source](t)(r.Sources(t.Context(), r.set))
+	r.ready(pieces[0].Pieces + pieces[1].Pieces)
+	r.model.mu.Lock()
+	defer r.model.mu.Unlock()
+	for _, text := range r.model.read {
+		if strings.Contains(text, "trưởng nhóm") && !strings.HasPrefix(text, "đoạn: noi-quy\nNghỉ thai sản\n") {
+			t.Errorf("%.80q", text)
+		}
+	}
+	if len(r.model.read) < 4 {
+		t.Error(len(r.model.read))
 	}
 }
 
@@ -298,7 +317,7 @@ func TestADocumentThatLeavesInTheMeantimeGetsNoVector(t *testing.T) {
 	r.ready(1)
 	r.model.mu.Lock()
 	defer r.model.mu.Unlock()
-	if last := r.model.read[len(r.model.read)-1]; last != "đoạn: Vận chuyển trong ngày." {
+	if last := r.model.read[len(r.model.read)-1]; last != "đoạn: moi\nVận chuyển trong ngày." {
 		t.Error("the new document has the vector of the old one:", r.model.read)
 	}
 }

@@ -5,6 +5,8 @@ import { ListRow } from '../../components/list-row';
 import { t } from '../../lib/translate';
 import { useFashion } from '../fashion/fashion-context';
 import { clipsOf, isWaiting, looksOf } from '../fashion/fashion-store';
+import { ReadingRow } from '../speak/reading-row';
+import { useSpeak } from '../speak/speak-context';
 import { RecordingRow } from '../transcribe/recording-row';
 import { useTranscripts } from '../transcribe/transcripts-context';
 import { DocumentRow } from '../translate/document-row';
@@ -17,10 +19,10 @@ import type { WorkflowsView } from '../workflows/workflows-view';
 const UNFINISHED = ['running', 'queued', 'paused', 'interrupted', 'waiting_confirm'];
 export const isUnfinished = (state: string) => UNFINISHED.includes(state);
 
-type Props = { onWorkflow: (view: WorkflowsView) => void; onTranscribe: () => void; onFashion: () => void };
+type Props = { onWorkflow: (view: WorkflowsView) => void; onTranscribe: () => void; onFashion: () => void; onSpeak: () => void };
 
 /** What the app works on, or was stopped at. */
-export function Unfinished({ onWorkflow, onTranscribe, onFashion }: Props) {
+export function Unfinished({ onWorkflow, onTranscribe, onFashion, onSpeak }: Props) {
   const looks = useFashion(looksOf);
   const dressing = looks.some(isWaiting);
   const clips = useFashion(clipsOf);
@@ -31,7 +33,8 @@ export function Unfinished({ onWorkflow, onTranscribe, onFashion }: Props) {
   const recordings = sounds.status === 'ready' ? sounds.data.filter(({ state }) => isUnfinished(state)) : [];
   const flows = useWorkflows((state) => state.runs);
   const working = Object.values(flows).flat().filter(({ state }) => isUnfinished(state));
-  if (items.length + recordings.length + working.length === 0 && !dressing && !filming) return null;
+  const readings = useSpeak().list.filter(({ state }) => isUnfinished(state));
+  if (items.length + recordings.length + working.length + readings.length === 0 && !dressing && !filming) return null;
   return (
     <Card title={t('start.unfinished')} icon={Activity}>
       <ul>
@@ -50,6 +53,7 @@ export function Unfinished({ onWorkflow, onTranscribe, onFashion }: Props) {
           </li>
         )}
         <WorkflowRuns runs={working} onOpen={(id, run) => onWorkflow({ name: 'use', id, run })} />
+        {readings.map((item) => <ReadingRow key={item.id} item={item} kind={t('job.voice')} onShown={onSpeak} />)}
         {recordings.map((item) => <RecordingRow key={item.id} item={item} onShown={onTranscribe} />)}
         {items.map((item) => <DocumentRow key={item.id} item={item} />)}
       </ul>

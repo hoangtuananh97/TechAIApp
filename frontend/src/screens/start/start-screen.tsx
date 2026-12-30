@@ -73,13 +73,13 @@ export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots
       {view.status === 'failed' && <LoadFailed message={view.message} onRetry={() => void store.load()} />}
       {view.status === 'ready' && !view.data.engine_ready && <Note tone="muted" icon={Info} title={t('models.no_engine_title')}>{t('start.no_engine_text')}</Note>}
       {models && !models.some((model) => model.installed && model.roles.includes('chat')) && <FirstStep model={models.find((model) => model.best_for.includes('chat'))} />}
-      <Unfinished onWorkflow={onWorkflow} onTranscribe={onTranscribe} onFashion={onFashion} />
+      <Unfinished onWorkflow={onWorkflow} onTranscribe={onTranscribe} onFashion={onFashion} onSpeak={onSpeak} />
       <div className="mt-1 flex items-center gap-2.5">
         <h2 className="text-[20px] font-semibold leading-7 tracking-tight">{t('start.ask')}</h2>
         {unused && <StateIcon icon={TriangleAlert} tone="slow" label={`${unused.title}. ${unused.text}`} />}
       </div>
       <SearchField label={t('start.search')} value={query} onChange={setQuery} />
-      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} onText={() => onTranslate('text')} onSet={onSet} />}
+      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} onText={() => onTranslate('text')} onSet={onSet} onSpeak={onSpeak} />}
       {searching && foundJobs.length + foundWorkflows.length === 0 && <NothingFound query={query} />}
       {searching && foundJobs.length > 0 && (
         <section aria-labelledby="found-jobs" className="flex flex-col gap-2.5">

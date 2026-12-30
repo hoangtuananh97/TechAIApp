@@ -1,4 +1,4 @@
-import { CircleAlert, CircleCheck, Download, Ear, LoaderCircle, Pause, Pencil, Play, RefreshCw, RotateCcw, Square } from 'lucide-react';
+import { CircleAlert, CircleCheck, Download, Ear, LoaderCircle, Pause, Pencil, Play, RefreshCw, RotateCcw, Square, VolumeX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { SpeakView } from '../../api/localai/internal/api';
 import type { Line, Reading } from '../../api/localai/internal/speak';
@@ -56,14 +56,14 @@ export function ReadingPage({ view, reading, player, playing, onBack }: { view: 
       subtitle={reading.title}
       onBack={onBack}
       say={t(working ? 'speak.say_working' : 'speak.say_label')}
-      buttons={working ? (
-        <Button icon={Square} disabled={busy} onClick={() => void run(store.stop)}>{t('fashion.stop')}</Button>
-      ) : (
+      buttons={
         <>
           <Button variant="ghost" onClick={() => store.compose(true)}>{t('speak.another')}</Button>
-          <Button variant="primary" icon={Download} loading={busy} disabled={!lines.some(isThere)} onClick={() => setOpen('save')}>{t('speak.save')}</Button>
+          {working
+            ? <Button icon={Square} disabled={busy} onClick={() => void run(store.stop)}>{t('fashion.stop')}</Button>
+            : <Button variant="primary" icon={Download} loading={busy} disabled={!lines.some(isThere)} onClick={() => setOpen('save')}>{t('speak.save')}</Button>}
         </>
-      )}
+      }
     >
       <State view={view} reading={reading} lines={lines} doubts={doubts} busy={busy} onRedo={redo} onGoOn={() => void run(store.goOn)} />
       {needsFFmpeg && <FFmpegCard onReady={() => { setNeedsFFmpeg(false); save('m4a'); }} />}
@@ -105,6 +105,7 @@ function State({ view, reading, lines, doubts, busy, onRedo, onGoOn }: { view: S
     );
   }
   if (reading.state === 'failed') return <Note tone="err" icon={CircleAlert} title={t('speak.failed')} action={again(t('common.retry'))}>{t(reading.code === 'disk_full' ? 'speak.failed_disk' : 'speak.failed_text')}</Note>;
+  if (reading.code === 'cleared') return <Note tone="muted" icon={VolumeX} title={t('speak.cleared')} action={again(t('speak.redo_yes'))}>{t('speak.cleared_text')}</Note>;
   if (reading.state === 'stopped' && read < lines.length) return <Note tone="muted" icon={Square} title={t('speak.stopped', { n: String(read), total })} action={again(t('speak.go_on'))}>{t('speak.stopped_text')}</Note>;
   const broken = lines.filter(({ state }) => state === 'failed').length;
   if (broken) return <Note tone="warn" icon={CircleAlert} title={t('speak.broken', { n: String(broken) })} action={again(t('common.retry'))}>{t('speak.broken_text')}</Note>;

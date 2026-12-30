@@ -9,6 +9,8 @@ import { useKnowledge, useKnowledgeStore } from '../knowledge/knowledge-context'
 import { useRemoveOrder } from '../pictures/older-orders';
 import { usePictures, usePicturesStore } from '../pictures/pictures-context';
 import { isMade, ordersOf, type Work } from '../pictures/pictures-store';
+import { ReadingRow } from '../speak/reading-row';
+import { useSpeak, useSpeakStore } from '../speak/speak-context';
 import { RecordingRow } from '../transcribe/recording-row';
 import { useTranscripts, useTranscriptsStore } from '../transcribe/transcripts-context';
 import { DocumentRow } from '../translate/document-row';
@@ -21,10 +23,10 @@ import { isUnfinished } from './unfinished';
 
 const WORKS = ['make', 'edit'] as const;
 
-type Props = { onWorkflow: (view: WorkflowsView) => void; onTranscribe: () => void; onPictures: (work: Work) => void; onText: () => void; onSet: (set: string) => void };
+type Props = { onWorkflow: (view: WorkflowsView) => void; onTranscribe: () => void; onPictures: (work: Work) => void; onText: () => void; onSet: (set: string) => void; onSpeak: () => void };
 
 /** What was done with all features, the newest first. Chats have their own list in the sidebar, and work that is not over stands above. */
-export function RecentWork({ onWorkflow, onTranscribe, onPictures, onText, onSet }: Props) {
+export function RecentWork({ onWorkflow, onTranscribe, onPictures, onText, onSet, onSpeak }: Props) {
   const list = useWorkflows((state) => state.list);
   const runs = useWorkflows((state) => state.runs);
   const documents = useDocuments((state) => state.list);
@@ -38,6 +40,8 @@ export function RecentWork({ onWorkflow, onTranscribe, onPictures, onText, onSet
   const picturesStore = usePicturesStore();
   const textStore = useTextStore();
   const knowledgeStore = useKnowledgeStore();
+  const readings = useSpeak().list;
+  const speakStore = useSpeakStore();
   const rows: { at: number; row: ReactElement; remove: () => Promise<unknown> }[] = [];
   if (list.status === 'ready') {
     for (const { id: workflow, name } of list.data)
@@ -48,6 +52,7 @@ export function RecentWork({ onWorkflow, onTranscribe, onPictures, onText, onSet
   if (recordings.status === 'ready') for (const item of recordings.data) if (!isUnfinished(item.state)) rows.push({ at: item.created_at, row: <RecordingRow key={item.id} item={item} kind={t('job.transcribe')} onShown={onTranscribe} />, remove: () => transcriptsStore.remove(item.id) });
   for (const work of WORKS) for (const order of ordersOf(pictures, work).filter(isMade)) rows.push({ at: madeAt(order), row: <OrderRow key={order[0]?.batch} work={work} order={order} onOpen={() => onPictures(work)} />, remove: () => picturesStore.remove(order) });
   for (const item of texts) rows.push({ at: Date.parse(item.created_at), row: <KeptTextRow key={item.id} item={item} kind={t('job.text')} onShown={onText} />, remove: () => textStore.remove(item.id) });
+  for (const item of readings) if (!isUnfinished(item.state)) rows.push({ at: Date.parse(item.created_at), row: <ReadingRow key={item.id} item={item} kind={t('job.voice')} onShown={onSpeak} />, remove: () => speakStore.remove(item.id) });
   if (sets.status === 'ready') for (const set of sets.data) if (set.asked > 0) rows.push({ at: Date.parse(set.asked_at ?? ''), row: <AskedRow key={set.id} set={set} onOpen={() => onSet(set.id)} />, remove: () => knowledgeStore.forgetAll(set.id) });
   rows.sort((a, b) => b.at - a.at);
   const clear = async () => {

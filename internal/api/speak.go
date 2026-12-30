@@ -22,6 +22,7 @@ type SpeakView struct {
 	Voices  []speak.Voice  `json:"voices"`
 	Reading *speak.Reading `json:"reading"`
 	Listens bool           `json:"listens"` // a speech model is here, so every sentence is listened to again
+	Keeps   bool           `json:"keeps"`   // a new reading leaves the one before
 	Most    int            `json:"most"`    // letters
 }
 
@@ -32,7 +33,7 @@ type SpokenText struct {
 	Cut  bool   `json:"cut"` // it had more than can be read
 }
 
-// SpeakService reads texts aloud. When something changed comes the event speak.changed.
+// SpeakService reads texts aloud. When something changed comes the event speak.changed, and speak.list when the list of readings is another one.
 type SpeakService struct{ core *Core }
 
 func NewSpeakService(c *Core) *SpeakService { return &SpeakService{c} }
@@ -46,6 +47,8 @@ func (c *Core) openReader(ctx context.Context) (err error) {
 		Store:  c.store,
 		Emit:   c.emit,
 		FFmpeg: func() string { return c.ffmpeg.Path() },
+		Keep:   c.keepsHistory,
+		Room:   func() int64 { return int64(c.settings.Int("speak.keep_gb")) * 1e9 },
 		Open: func(ctx context.Context) (speak.Engine, error) {
 			for _, m := range c.voices() {
 				if !c.voice.Ready(m) {
@@ -98,6 +101,7 @@ func (s *SpeakService) View(ctx context.Context) Result[SpeakView] {
 		}
 		_, hears := s.core.models.Listener(ctx)
 		v.Listens = hears == nil
+		v.Keeps = s.core.keepsHistory()
 		v.Reading, err = s.core.reader.Current(ctx)
 		return v, err
 	})
@@ -146,7 +150,17 @@ func (s *SpeakService) PickText(ctx context.Context) Result[*SpokenText] {
 	})
 }
 
-// Start reads a text in place of the one before.
+// List returns the readings, the newest first.
+func (s *SpeakService) List(ctx context.Context) Result[[]speak.Kept] {
+	return with(s.core, "ListReadings", func() ([]speak.Kept, error) { return s.core.reader.List(ctx) })
+}
+
+// OpenReading brings an earlier reading to the page.
+func (s *SpeakService) OpenReading(ctx context.Context, id string) Result[bool] {
+	return s.do("OpenReading", func() error { return s.core.reader.Open(ctx, id) })
+}
+
+// Start reads a text. Work on another one ends.
 func (s *SpeakService) Start(ctx context.Context, order speak.Order) Result[bool] {
 	return s.do("StartReading", func() error { return s.core.reader.Start(ctx, order) })
 }
@@ -161,9 +175,9 @@ func (s *SpeakService) Go(ctx context.Context) Result[bool] {
 	return s.do("GoOnReading", func() error { return s.core.reader.Go(ctx) })
 }
 
-// Clear deletes the reading.
-func (s *SpeakService) Clear(ctx context.Context) Result[bool] {
-	return s.do("ClearReading", func() error { return s.core.reader.Clear(ctx) })
+// Delete forgets a reading with its sound.
+func (s *SpeakService) Delete(ctx context.Context, id string) Result[bool] {
+	return s.do("DeleteReading", func() error { return s.core.reader.Delete(ctx, id) })
 }
 
 // Voice reads everything again with another voice.

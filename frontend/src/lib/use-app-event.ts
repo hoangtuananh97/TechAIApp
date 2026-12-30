@@ -77,6 +77,7 @@ type AppEvents = {
   'fashion.step': Moved;
   'fashion.changed': null;
   'speak.changed': null;
+  'speak.list': null;
   'workflow.run': WorkflowRunMoved;
   'workflow.node': WorkflowNodeMoved;
   'workflow.asking': WorkflowAsking;

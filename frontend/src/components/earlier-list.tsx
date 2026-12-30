@@ -38,7 +38,8 @@ type RowProps = {
   openLabel: string;
   removeLabel: string;
   onOpen: () => void;
-  onRemove: () => void;
+  /** Missing while it is in work. */
+  onRemove?: () => void;
   busy: boolean;
   /** Why it cannot be opened now. */
   closed?: string;
@@ -54,7 +55,7 @@ export function EarlierRow({ icon: Icon, title, facts, openLabel, removeLabel, o
         <span className="block text-caption text-text-muted">{facts.filter(Boolean).join(' · ')}</span>
       </div>
       <Button size="sm" aria-label={openLabel} data-tip={closed} disabled={busy || !!closed} onClick={onOpen}>{t('flow.open')}</Button>
-      <IconButton size="sm" icon={Trash2} label={removeLabel} disabled={busy} onClick={onRemove} />
+      {onRemove && <IconButton size="sm" icon={Trash2} label={removeLabel} disabled={busy} onClick={onRemove} />}
     </li>
   );
 }

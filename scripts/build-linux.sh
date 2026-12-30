@@ -11,7 +11,7 @@ case " ${TAGS:-} " in *" gtk3 "*) need="gtk+-3.0 webkit2gtk-4.1" ;; *) need="gtk
 pkg-config --exists $need || { echo "missing packages for: $need" >&2; exit 1; }
 scripts/make-bindings.sh
 (cd frontend && pnpm install --frozen-lockfile && pnpm run build)
-mkdir -p "$out/engine" "$out/speech"
+mkdir -p "$out/engine" "$out/speech" "$out/vectors"
 version=${VERSION:-0.0.0-dev} # without a version the app never updates itself
 go build -tags "production ${TAGS:-}" -trimpath -ldflags "-s -w -X localai/internal/brand.Version=$version" -o "$out/localai" ./cmd/localai
 go build -trimpath -ldflags "-s -w" -o "$out/try-engine" ./cmd/try-engine

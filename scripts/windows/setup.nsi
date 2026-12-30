@@ -155,6 +155,7 @@ Section Uninstall
   Delete "$INSTDIR\uninstall.exe"
   RMDir /r "$INSTDIR\engine"
   RMDir /r "$INSTDIR\speech"
+  RMDir /r "$INSTDIR\vectors"
   RMDir /r "$INSTDIR\licences"
   RMDir "$INSTDIR"
   Delete "$SMPROGRAMS\${NAME}.lnk"

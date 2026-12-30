@@ -1,11 +1,12 @@
 #!/bin/sh
-# Builds a DEB package for Ubuntu on the Linux machine itself. Usage: [TAGS=gtk3] [VERSION=0.0.0] scripts/build-deb.sh <output folder> [unpacked llama.cpp folder] [unpacked transcribe.cpp folder]
+# Builds a DEB package for Ubuntu on the Linux machine itself. Usage: [TAGS=gtk3] [VERSION=0.0.0] scripts/build-deb.sh <output folder> [unpacked llama.cpp folder] [unpacked transcribe.cpp folder] [folder with the library of Chroma]
 # The package fits this release of Ubuntu and newer ones, because it asks for the libraries it was built with: build on the oldest one that should run it.
 set -eu
 cd "$(dirname "$0")/.."
 out="${1:?give an output folder}"
 [ -z "${2:-}" ] || [ -f "$2/llama-server" ] || { echo "no llama-server in $2" >&2; exit 1; }
 [ -z "${3:-}" ] || [ -f "$3/libtranscribe.so" ] || { echo "no libtranscribe.so in $3" >&2; exit 1; }
+[ -z "${4:-}" ] || [ -f "$4/libchroma_shim.so" ] || { echo "no libchroma_shim.so in $4" >&2; exit 1; }
 mkdir -p "$out" && out=$(cd "$out" && pwd)
 name=$(sed -n 's/.*"name": *"\([^"]*\)".*/\1/p' internal/brand/brand.json)
 id=$(sed -n 's/.*"id": *"\([^"]*\)".*/\1/p' internal/brand/brand.json)
@@ -39,7 +40,7 @@ Icon=$id
 Categories=Office;
 StartupWMClass=$id
 D
-set -- "${2:-}" "${3:-}"
+set -- "${2:-}" "${3:-}" "${4:-}"
 if [ -n "$1" ]; then
   # Only the server and its libraries go in. The part that shares a model over the network stays out: it has a known flaw, and the app does not use it.
   mkdir -p "$app/engine"
@@ -60,6 +61,11 @@ if [ -n "$2" ]; then
   find "$2/licenses" -type f | sort | while read -r f; do echo "== ${f#"$2/licenses/"}"; cat "$f"; echo; done > "$doc/transcribe.cpp-LICENSE.txt"
   [ -s "$doc/transcribe.cpp-LICENSE.txt" ] || { echo "no licences in $2" >&2; exit 1; }
 fi
+if [ -n "$3" ]; then
+  mkdir -p "$app/vectors"
+  install -m 644 "$3/libchroma_shim.so" "$app/vectors/"
+  install -m 644 scripts/chroma-LICENSE.txt "$doc/"
+fi
 
 # The system's own tool names the packages of the libraries. It wants a source package around it, so it gets an empty one.
 # The graphics driver is not named: its package has a number in its name, and the app also works without a card.
@@ -68,6 +74,7 @@ printf 'Source: %s\n\nPackage: %s\nArchitecture: any\n' "$package" "$package" > 
 set -- "$app/localai"
 [ ! -d "$app/engine" ] || set -- "$@" "$app/engine/llama-server" "$app"/engine/libllama-*.so "$app"/engine/libggml-cpu*.so
 [ ! -d "$app/speech" ] || set -- "$@" "$app/speech/libtranscribe.so" "$app"/speech/libggml-*.so
+[ ! -d "$app/vectors" ] || set -- "$@" "$app/vectors/libchroma_shim.so"
 depends=$(cd "$work" && dpkg-shlibdeps -O --ignore-missing-info -l"$app/engine" -l"$app/speech" "$@" 2>"$work/shlibdeps.log" | sed -n 's/^shlibs:Depends=//p') || { cat "$work/shlibdeps.log" >&2; exit 1; }
 [ -n "$depends" ] || { cat "$work/shlibdeps.log" >&2; echo "the needed libraries are not known" >&2; exit 1; }
 cat > "$root/DEBIAN/control" <<C

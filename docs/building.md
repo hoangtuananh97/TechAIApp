@@ -10,7 +10,7 @@ Apple silicon and the command line tools of Xcode (`xcode-select --install`).
 
 ```sh
 scripts/get-engines.sh mac engines
-scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech"
+scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
 open "out/TechAIApp.app"
 ```
 
@@ -21,12 +21,12 @@ open "out/TechAIApp.app"
 ```sh
 sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
 scripts/get-engines.sh linux engines
-scripts/build-deb.sh out "$PWD/engines/engine" "$PWD/engines/speech"
+scripts/build-deb.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
 sudo apt install ./out/techaiapp-ubuntu-amd64.deb
 ```
 
 - Build on the oldest Ubuntu that should run the package: it asks for the libraries it was built with.
-- `scripts/build-linux.sh out` makes a plain folder instead of a package. Put the engines into its `engine/` and `speech/`.
+- `scripts/build-linux.sh out` makes a plain folder instead of a package. Put the engines into its `engine/`, `speech/` and `vectors/`.
 - Remove the app with `sudo apt remove techaiapp`. Models and data stay in `~/.local/share/local.techaiapp.desktop`.
 - FFmpeg reads recordings, Google Chrome or Chromium makes PDF files, and GNOME Keyring keeps the keys of search services.
 
@@ -37,10 +37,10 @@ The program is built without a C compiler, on any system. The installer needs [N
 ```sh
 scripts/get-engines.sh windows engines
 scripts/build-windows.sh out
-VERSION=1.2.3 scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech out/setup.exe
+VERSION=1.2.3 scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech engines/vectors out/setup.exe
 ```
 
-To run it without the installer, put the engines into `out/LocalAI-windows/engine` and `speech`. Windows needs the WebView2 runtime, which Windows 11 has, and the Visual C++ Redistributable (x64), which the app offers to install when it is missing.
+To run it without the installer, put the engines into `out/LocalAI-windows/engine`, `speech` and `vectors`. Windows needs the WebView2 runtime, which Windows 11 has, and the Visual C++ Redistributable (x64), which the app offers to install when it is missing.
 
 ## NVIDIA cards
 
@@ -59,6 +59,7 @@ go run ./cmd/localai
 | `LOCALAI_DATA_DIR` | Uses this folder for chats, settings and models |
 | `LOCALAI_ENGINE` | Full path of a `llama-server` |
 | `LOCALAI_SPEECH_ENGINE` | Folder with the library of transcribe.cpp |
+| `LOCALAI_VECTORS` | Folder with the library of Chroma. Without it documents are only searched by their words. The tests that need the library are left out unless this is set |
 
 `go run ./cmd/try-engine -engine <llama-server> -model <file.gguf> -id <id from the catalogue>` loads a model, prints its speed and asks it a few questions, without the window.
 

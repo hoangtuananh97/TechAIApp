@@ -35,7 +35,7 @@ cat > "$work/rights.plist" <<P
 </dict></plist>
 P
 # The parts are signed first, because the app's signature covers theirs.
-for part in engine speech; do
+for part in engine speech vectors; do
   [ ! -d "$app/Contents/MacOS/$part" ] || find "$app/Contents/MacOS/$part" -type f -exec codesign --force "$stamp" $runtime --sign "$identity" {} +
 done
 codesign --force "$stamp" $runtime --entitlements "$work/rights.plist" --sign "$identity" "$app"

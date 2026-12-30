@@ -127,7 +127,7 @@ TechAIApp is written in Go with [Wails](https://wails.io), React and Tailwind. I
 ```sh
 git clone https://github.com/hoangtuananh97/TechAIApp && cd TechAIApp
 scripts/get-engines.sh mac engines
-scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech"
+scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
 ```
 
 [docs/building.md](docs/building.md) has the steps for every system, [CONTRIBUTING.md](CONTRIBUTING.md) how to take part.

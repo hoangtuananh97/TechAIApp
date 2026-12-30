@@ -87,7 +87,7 @@ Copy a workflow and change it by dragging its steps, or tell the assistant what 
 ### Also in the app
 
 - **Translate** texts and whole Word documents, keeping their layout.
-- **Knowledge bases** made from your documents, as plain Markdown pages with search.
+- **Knowledge bases** made from your documents, as plain Markdown pages with search. Questions find documents by their words and, with a small model, by their meaning.
 - **Pictures**: create them from a description, or edit them with everyday words.
 - **Outfits**: show the clothes of a shop on an AI model, as pictures and short clips.
 
@@ -103,6 +103,7 @@ Making pictures and clips needs an NVIDIA card. The app shows which jobs your co
 | Translation | Hy-MT3 |
 | Speech to text | Whisper large-v3 and large-v3 Turbo |
 | Text from scans | PaddleOCR-VL, and Apple's own recognition on a Mac |
+| Finding documents by meaning | EmbeddingGemma 300M, Multilingual E5 Small, BGE-M3 |
 | Reading aloud | VieNeu-TTS v3 Turbo |
 | Pictures and clips | Z-Image Turbo, MiniMax H3 |
 

@@ -5,6 +5,7 @@ import (
 	"errors"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"localai/internal/basalt"
@@ -34,6 +35,7 @@ import (
 	"localai/internal/storage"
 	"localai/internal/update"
 	"localai/internal/vcruntime"
+	"localai/internal/vectors"
 	"localai/internal/web"
 	"localai/internal/workflows/chat"
 	"localai/internal/workflows/dictate"
@@ -66,6 +68,8 @@ type Core struct {
 	Engine string
 	// SpeechEngine is the folder of the engine for recordings. Set it before Open.
 	SpeechEngine string
+	// Vectors is the folder of the library that finds documents by their meaning. Set it before Open.
+	Vectors string
 	// OnLanguage runs once the language of the app is known, and after each change. It may be nil. Set it before Open.
 	OnLanguage func()
 	// Models replaces the source of language models. Leave it empty to use the installed ones with Engine.
@@ -114,7 +118,10 @@ type Core struct {
 	breath   *scheduler.Breath // the same, for its rests
 
 	engines   *engines.Manager
-	ear       *dictate.Ear // hears for a chat model that cannot
+	ear       *dictate.Ear     // hears for a chat model that cannot
+	finders   *engines.Manager // for the model that finds by meaning
+	index     *vectors.Index
+	preparer  atomic.Pointer[knowledge.Preparer] // nil when this build cannot find by meaning
 	models    *models.Hub
 	downloads *downloads.Manager
 	// listening ends when speech must no longer be worked on.
@@ -289,6 +296,7 @@ func (c *Core) release() {
 	if c.ear != nil {
 		c.ear.Close()
 	}
+	c.closeMeaning()
 	if c.engines != nil {
 		c.engines.Close()
 	}

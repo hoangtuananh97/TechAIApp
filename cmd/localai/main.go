@@ -23,6 +23,7 @@ import (
 	"localai/internal/platform"
 	"localai/internal/speech"
 	"localai/internal/storage"
+	"localai/internal/vectors"
 )
 
 func main() {
@@ -31,11 +32,12 @@ func main() {
 	// And it starts to hold a speech model, whose engine is a library that must not be able to end the app.
 	// And once for each document, to read an untrusted file apart from the app.
 	// The same for each recording, where the decoder of the system is a library.
+	// And to look through vectors, where the library may end its process.
 	// And for each PDF it makes, because WebKit has to run on the first thread of a process.
 	// And to remove the files of the window once the window is gone, after the person deleted all data.
 	// It also starts apart from the app to ask the graphics drivers about this machine: they may crash.
 	if len(os.Args) == 3 && os.Args[1] == "worker" {
-		run := map[string]func(io.Reader, io.Writer) error{"parse": parsers.RunWorker, "hardware": hardware.RunChild, "speech": speech.RunChild, "sound": media.RunChild, "pdf": pdf.RunChild, "forget": forget}[os.Args[2]]
+		run := map[string]func(io.Reader, io.Writer) error{"parse": parsers.RunWorker, "hardware": hardware.RunChild, "speech": speech.RunChild, "vectors": vectors.RunChild, "sound": media.RunChild, "pdf": pdf.RunChild, "forget": forget}[os.Args[2]]
 		if run == nil || run(os.Stdin, os.Stdout) != nil {
 			os.Exit(1)
 		}
@@ -93,6 +95,10 @@ func main() {
 	core.SpeechEngine = filepath.Join(filepath.Dir(filepath.Dir(core.Engine)), "speech")
 	if p := os.Getenv("LOCALAI_SPEECH_ENGINE"); p != "" {
 		core.SpeechEngine = p
+	}
+	core.Vectors = filepath.Join(filepath.Dir(filepath.Dir(core.Engine)), "vectors")
+	if p := os.Getenv("LOCALAI_VECTORS"); p != "" {
+		core.Vectors = p
 	}
 	// Only now: a second copy of the app has ended inside platform.New, so it can never touch the data.
 	core.Open(context.Background())

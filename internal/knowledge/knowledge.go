@@ -77,6 +77,8 @@ type Library struct {
 	reader Reader
 	// Limits is asked each time, so that a changed setting counts at once.
 	Limits func() Limits
+	// Near returns the vectors of a set whose meaning is nearest to a text, the nearest first, or none. It may be nil. A Preparer has one.
+	Near func(ctx context.Context, set, text string, most int) []int64
 }
 
 func New(db *sql.DB, r Reader) *Library {

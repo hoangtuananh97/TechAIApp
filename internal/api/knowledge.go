@@ -48,11 +48,12 @@ func (c *Core) openKnowledge() error {
 			SetPieces: c.settings.Int("knowledge.set_pieces"), Vectors: c.settings.Int("knowledge.vectors"),
 		}
 	}
-	return nil
+	return c.openMeaning()
 }
 
 func moved[T any](c *Core, set string, r Result[T]) Result[T] {
 	if r.OK {
+		c.preparer.Load().Wake() // a document that left makes room for others
 		c.emit("knowledge.changed", map[string]string{"set": set})
 	}
 	return r
@@ -142,6 +143,7 @@ func (s *KnowledgeService) AddFiles(ctx context.Context, set string) Result[*Add
 			default:
 				c.explain(&one)
 				out.Sources = append(out.Sources, one)
+				c.preparer.Load().Wake()
 			}
 		}
 		return out, nil

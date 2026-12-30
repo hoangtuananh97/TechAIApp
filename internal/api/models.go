@@ -57,6 +57,9 @@ func (c *Core) openModels(ctx context.Context) error {
 		Emit: func(p downloads.Progress) {
 			c.emit("download.progress", p)
 			c.packMoved(p)
+			if p.State == downloads.Done {
+				c.preparer.Load().Wake()
+			}
 			if p.State == downloads.Done && c.models.OwnEngine(p.ID) {
 				c.trying.Go(func() { c.tryOwnEngine(life) })
 			}
@@ -234,7 +237,8 @@ func (s *ModelsService) Remove(ctx context.Context, id string) Result[bool] {
 		if u, m := s.core.packOf(id); m != nil {
 			return u.remove(ctx, m)
 		}
-		if s.core.engines != nil && !(s.core.engines.Unload(id) && s.core.ear.Unload(id)) {
+		defer s.core.preparer.Load().Hold()()
+		if s.core.engines != nil && !(s.core.engines.Unload(id) && s.core.ear.Unload(id)) || s.core.finders != nil && !s.core.finders.Unload(id) {
 			return errInUse
 		}
 		if err := s.core.downloads.Remove(ctx, id); err != nil || !s.core.models.OwnEngine(id) {
@@ -271,6 +275,7 @@ func (s *ModelsService) PickAndImport(ctx context.Context) Result[*downloads.Imp
 		}
 		defer done()
 		got, err := s.core.downloads.ImportFolder(ctx, path)
+		s.core.preparer.Load().Wake()
 		return &got, err
 	})
 }

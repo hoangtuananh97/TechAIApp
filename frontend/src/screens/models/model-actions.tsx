@@ -10,7 +10,7 @@ import { useAction } from '../../lib/use-action';
 import { useModelsStore } from './models-context';
 
 /** The kinds of work this version has models for. */
-export type Role = 'chat' | 'translate' | 'speech' | 'ocr';
+export type Role = 'chat' | 'translate' | 'speech' | 'ocr' | 'embed';
 
 type Props = { model: Model; role: Role; /** The one the app suggests gets the big button. */ prominent?: boolean };
 

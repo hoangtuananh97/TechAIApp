@@ -40,6 +40,7 @@ function Content({ view: { machine, engine_ready, models } }: { view: View }) {
       <RoleGroup models={models} role="translate" />
       <RoleGroup models={models} role="speech" />
       <RoleGroup models={models} role="ocr" />
+      <RoleGroup models={models} role="embed" />
     </>
   );
 }

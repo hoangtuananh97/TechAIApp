@@ -89,6 +89,8 @@ type AppEvents = {
   'knowledge.adding': KnowledgeAdding;
   /** set is empty for a new one. */
   'knowledge.changed': { set: string };
+  /** Documents are prepared for being found by their meaning, or that is over. */
+  'knowledge.meaning': null;
 };
 
 /** useAppEvent runs `handle` when Go sends the event. `handle` must keep its identity between renders. */

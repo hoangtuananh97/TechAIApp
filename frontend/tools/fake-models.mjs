@@ -34,10 +34,10 @@ function fitOf(id, need, usable, status) {
   return base;
 }
 
-const ROLES = ['chat', 'translate', 'speech', 'ocr'];
+const ROLES = ['chat', 'translate', 'speech', 'ocr', 'embed'];
 
 /** changes: model id -> fields that differ. */
-export function modelsView({ machine = 'mac', usable = 10.7 * GiB, slow = false, fast = false, best = ['sea-lion-v5-9b-q4', 'hy-mt3-7b-q4', 'whisper-large-v3-q8', 'paddleocr-vl-1.8'], changes = {}, ...view } = {}) {
+export function modelsView({ machine = 'mac', usable = 10.7 * GiB, slow = false, fast = false, best = ['sea-lion-v5-9b-q4', 'hy-mt3-7b-q4', 'whisper-large-v3-q8', 'paddleocr-vl-1.8', 'embeddinggemma-300m-q8'], changes = {}, ...view } = {}) {
   const packs = Object.fromEntries(catalogue.engines.map(({ id, files }) => [id, files]));
   const models = catalogue.models
     .filter(({ engine }) => !engine || fast)

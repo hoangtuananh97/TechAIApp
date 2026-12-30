@@ -1,4 +1,4 @@
-import { BookOpen, FileText, LibraryBig, Plus } from 'lucide-react';
+import { BookOpen, FileText, LibraryBig, Plus, TextSearch } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Set as KnowledgeSet } from '../../api/localai/internal/knowledge';
 import { Button } from '../../components/button';
@@ -13,12 +13,15 @@ import { t } from '../../lib/translate';
 import { LOOKS } from '../start/jobs';
 import { changedDay } from './changed-day';
 import { useKnowledge, useKnowledgeStore } from './knowledge-context';
+import { MeaningDialog } from './meaning-dialog';
 import { SetDialog } from './set-dialog';
 
 export function KnowledgeList({ onOpen }: { onOpen: (set: string) => void }) {
   const store = useKnowledgeStore();
   const list = useKnowledge((state) => state.list);
   const [creating, setCreating] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const canChoose = useKnowledge((state) => state.meaning?.available === true);
   const toast = useToast();
   /** The new set is opened. It is empty, so the person is told that it was made. */
   const create = async (name: string, about: string) => {
@@ -32,7 +35,12 @@ export function KnowledgeList({ onOpen }: { onOpen: (set: string) => void }) {
       focusTitle
       title={t('nav.knowledge')}
       subtitle={t('knowledge.subtitle')}
-      actions={list.status === 'ready' && !none && <Button size="sm" variant="primary" icon={Plus} onClick={() => setCreating(true)}>{t('knowledge.create')}</Button>}
+      actions={list.status === 'ready' && !none && (
+        <>
+          {canChoose && <Button size="sm" icon={TextSearch} onClick={() => setChoosing(true)}>{t('meaning.open')}</Button>}
+          <Button size="sm" variant="primary" icon={Plus} onClick={() => setCreating(true)}>{t('knowledge.create')}</Button>
+        </>
+      )}
     >
       {list.status === 'loading' && <Loading />}
       {list.status === 'failed' && <LoadFailed message={list.message} onRetry={() => void store.load()} />}
@@ -43,6 +51,7 @@ export function KnowledgeList({ onOpen }: { onOpen: (set: string) => void }) {
         </ul>
       )}
       {creating && <SetDialog title={t('knowledge.create_title')} confirm={t('knowledge.create_ok')} onClose={() => setCreating(false)} onDone={create} />}
+      {choosing && <MeaningDialog onClose={() => setChoosing(false)} />}
     </PagePanel>
   );
 }

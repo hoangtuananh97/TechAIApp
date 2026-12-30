@@ -1,4 +1,4 @@
-import { BookOpen, FolderPlus, MessageSquare, Pencil, Plus, Search, Trash2 } from 'lucide-react';
+import { BookOpen, FolderPlus, MessageSquare, Pencil, Plus, Search, TextSearch, Trash2 } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import type { Hit, Set as KnowledgeSet, Source } from '../../api/localai/internal/knowledge';
 import { Button } from '../../components/button';
@@ -18,6 +18,8 @@ import { DocumentList } from './document-list';
 import { ExchangeCard } from './exchange-card';
 import { useKnowledge, useKnowledgeStore } from './knowledge-context';
 import { isRunning, type Exchange } from './knowledge-store';
+import { MeaningDialog } from './meaning-dialog';
+import { MeaningProgress } from './meaning-progress';
 import { PieceDialog } from './piece-dialog';
 import { SearchView } from './search-view';
 import { SetDialog } from './set-dialog';
@@ -39,6 +41,9 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
   const [mode, setMode] = useState<'start' | 'search' | 'back'>('start'); // back: what had the focus is gone, so the keyboard goes on in the question
   const [shown, setShown] = useState<{ hit: Hit; search?: string } | null>(null);
   const [renaming, setRenaming] = useState(false);
+  const [choosing, setChoosing] = useState(false);
+  const canChoose = useKnowledge((state) => state.meaning?.available === true);
+  const prepared = useKnowledge((state) => state.meaning?.sets.find((one) => one.set === id));
   const field = useRef<HTMLTextAreaElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
   const confirm = useConfirm();
@@ -85,6 +90,7 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
         label={t('common.more', { name })}
         items={[
           { label: t('knowledge.rename'), icon: Pencil, onSelect: () => setRenaming(true) },
+          ...(canChoose ? [{ label: t('meaning.title'), icon: TextSearch, onSelect: () => setChoosing(true) }] : []),
           { label: t('knowledge.delete'), icon: Trash2, onSelect: () => void remove(), separated: true },
         ]}
       />
@@ -106,6 +112,7 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
                 onStop={thenType(() => store.stop(id))}
               />
             )}
+            {canAsk && prepared && <MeaningProgress {...prepared} />}
             {unread && <LoadFailed message={unread} onRetry={() => void store.loadAnswers(id)} />}
             {exchanges.length > 0 && (
               <section aria-label={t('knowledge.answers')} aria-live="polite" className="flex flex-col gap-3">
@@ -128,6 +135,7 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
       </div>
       {shown && <PieceDialog {...shown} onClose={() => setShown(null)} />}
       {renaming && <SetDialog title={t('knowledge.rename_title')} confirm={t('knowledge.rename_ok')} start={{ name, about }} onClose={() => setRenaming(false)} onDone={(to, why) => store.rename(id, to, why)} />}
+      {choosing && <MeaningDialog onClose={() => setChoosing(false)} />}
     </PagePanel>
   );
 }

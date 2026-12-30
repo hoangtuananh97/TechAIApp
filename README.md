@@ -12,6 +12,7 @@ TechAIApp is made for people who want to get office work done with AI and do not
 | System | Needs | Download |
 |---|---|---|
 | Windows | Windows 10 or 11, 64-bit (x64) | [Setup (.exe)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-windows-x64-setup.exe) |
+| Windows on ARM | NVIDIA RTX Spark, Windows 11 | [Setup (.exe)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-windows-arm64-setup.exe), from version 0.1.7 |
 | macOS | Apple silicon (M1 or newer), macOS 13.3 or later | [Disk image (.dmg)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-mac-arm64.dmg) |
 | Linux | Ubuntu 24.04 or later, 64-bit (x64) | [Package (.deb)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-ubuntu-amd64.deb) |
 

@@ -1,5 +1,5 @@
 # Changed for TechAIApp: names and addresses. Original: Emree - Local AI, see NOTICE.
-# Installs the newest TechAIApp on Windows x64:  irm https://raw.githubusercontent.com/hoangtuananh97/TechAIApp/main/scripts/install.ps1 | iex
+# Installs the newest TechAIApp on Windows:  irm https://raw.githubusercontent.com/hoangtuananh97/TechAIApp/main/scripts/install.ps1 | iex
 # It fetches the installer from GitHub, checks it and starts it. No administrator is needed. Chats, settings and models are not touched.
 & {
   $ErrorActionPreference = 'Stop'
@@ -8,6 +8,9 @@
   $vi = (Get-UICulture).Name -like 'vi*'
   function Say($a, $b) { if ($vi) { Write-Host $a } else { Write-Host $b } }
   $file = 'techaiapp-windows-x64-setup.exe'
+  # On ARM the package is made for NVIDIA cards (RTX Spark). Other ARM computers run the x64 one.
+  $arm = 'ARM64' -in $env:PROCESSOR_ARCHITECTURE, $env:PROCESSOR_ARCHITEW6432
+  if ($arm -and (Test-Path "$env:SystemRoot\System32\nvml.dll")) { $file = 'techaiapp-windows-arm64-setup.exe' }
   $from = 'https://github.com/hoangtuananh97/TechAIApp/releases/latest/download'
   if (-not [Environment]::Is64BitOperatingSystem) { Say 'TechAIApp cần Windows 64-bit.' 'TechAIApp needs 64-bit Windows.'; return }
   $work = Join-Path ([IO.Path]::GetTempPath()) ([Guid]::NewGuid())

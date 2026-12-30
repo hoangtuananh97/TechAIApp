@@ -25,6 +25,7 @@ import { ResultCard } from './result-card';
 import { goalsOf } from './result-sources';
 import { hasOutput, lookOfRun } from './run-look';
 import { canResume, isActive } from './run-states';
+import { RunPhotos } from './run-photos';
 import { RunErrors, RunSteps } from './run-steps';
 import { UseColumn } from './use-workflow';
 import { useWorkflows, useWorkflowsStore } from './workflows-context';
@@ -96,6 +97,7 @@ function Shown({ workflow, view, manifests, onNew }: { workflow: string; view: R
       <ReadingCard graph={graph} view={view} />
       {state === 'failed' && (view.code === 'sound_no_decoder' ? <FFmpegCard onReady={goOn} /> : <FailureCard code={view.code ?? ''} again={t('flow.retry')} other={{ title: t('flow.run_failed'), text: view.message_vi ?? t('error.unexpected') }} />)}
       {goals.map((node) => <ResultCard key={node} run={id} node={node} graph={graph} manifests={manifests} name={version.data.results?.find((one) => one.node === node)?.name || nameOf(node)} state={stateOf(node)} active={active} />)}
+      {!active && <RunPhotos graph={graph} view={view} />}
       {view.errors.length > 0 && <RunErrors errors={view.errors} nameOf={nameOf} />}
     </UseColumn>
   );

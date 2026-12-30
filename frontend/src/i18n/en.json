@@ -1175,6 +1175,7 @@
   "reader.wait_moving": "You can run it once the download is done. Keep filling in the rest",
   "reader.now": "Pictures being read",
   "reader.now_text": "The app straightens tilted photos and rebuilds the rows of tables.",
+  "reader.photos": "Chosen photos ({n})",
   "reader.read": "{n} {n|file was|files were} read from pictures",
   "reader.check": "Text and numbers can be wrong. Compare the amounts with the paper before you use them.",
   "reader.check_cards": "Names and addresses can have wrong accents. Look at the column “To check” and compare with the cards before you use them.",

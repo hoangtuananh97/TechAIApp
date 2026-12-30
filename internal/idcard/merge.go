@@ -25,7 +25,19 @@ type Row struct {
 	Checked []string // what the print and the zone agree on
 	Look    []string // why a person should look at the row
 	Files   []string
+	Sure    int // how far the values can be trusted, in percent
 }
+
+// How often a value is right, in percent. The reader of macOS calls nearly every line certain, wrong ones too, so these come from
+// readings of cards with known values: free texts were right in 83 of 90 when the letters were large and in a third when they were small.
+// What has a form of its own was never wrong, only missing.
+const (
+	sureZone  = 100 // the machine lines say the same
+	sureForm  = 95
+	sureText  = 90
+	sureSmall = 35
+	sureHalf  = 50 // two places say different things
+)
 
 // The zone holds only so many letters of a name. One this long may have been cut.
 const cutName = 28
@@ -163,6 +175,7 @@ func rowOf(shots []Shot) Row {
 
 	number := numberOf(first)
 	var differ []string
+	doubtful := map[Field]bool{}
 	confirmed := false
 	for _, f := range Fields {
 		print, zone := found(used, f, (*Side).printed), found(used, f, (*Side).zoned)
@@ -176,6 +189,7 @@ func rowOf(shots []Shot) Row {
 		switch {
 		case different:
 			differ = append(differ, Title(f))
+			doubtful[f] = true
 			if f != Name {
 				print = zone
 			}
@@ -211,10 +225,15 @@ func rowOf(shots []Shot) Row {
 		yearFits, sexFits := suits(number, row.Values[Born], row.Values[Sex])
 		if !yearFits {
 			look(lang.T("Năm sinh không khớp số căn cước"))
+			doubtful[Number], doubtful[Born] = true, true
 		}
 		if !sexFits {
 			look(lang.T("Giới tính không khớp số căn cước"))
+			doubtful[Number], doubtful[Sex] = true, true
 		}
+	}
+	if slices.ContainsFunc(used, func(s *Side) bool { return s.Small && s.printed(Name)+s.printed(Origin)+s.printed(Home) != "" }) {
+		look(lang.T("Chữ trên ảnh nhỏ, xem lại tên và địa chỉ"))
 	}
 	if len(differ) > 0 {
 		look(lang.T("Chữ in và dòng máy đọc khác nhau: %s", strings.Join(differ, ", ")))
@@ -239,6 +258,7 @@ func rowOf(shots []Shot) Row {
 	for _, f := range Fields {
 		if unlike(all, f) {
 			unlikes = append(unlikes, Title(f))
+			doubtful[f] = true
 		}
 	}
 	switch {
@@ -247,7 +267,48 @@ func rowOf(shots []Shot) Row {
 	case len(fronts) > 1 || len(backs) > 1:
 		look(lang.T("Có ảnh trùng"))
 	}
+	row.Sure = sure(row, used, doubtful)
 	return row
+}
+
+// sure is the mean over the fields that stand on the photographed sides. One that was not read counts as nothing.
+func sure(row Row, used []*Side, doubtful map[Field]bool) int {
+	sum, count := 0, 0
+	for _, f := range Fields {
+		if row.Values[f] == "" && !slices.ContainsFunc(used, func(s *Side) bool { return s.holds(f) }) {
+			continue
+		}
+		count++
+		free := f == Name || f == Origin || f == Home
+		switch {
+		case row.Values[f] == "":
+		case doubtful[f]:
+			sum += sureHalf
+		case free && slices.ContainsFunc(used, func(s *Side) bool { return s.Small && s.printed(f) != "" }):
+			sum += sureSmall
+		case free: // the zone has no marks, so it never confirms a name in full
+			sum += sureText
+		case slices.Contains(row.Checked, checkedAs(f)):
+			sum += sureZone
+		default:
+			sum += sureForm
+		}
+	}
+	return (sum + count/2) / max(count, 1)
+}
+
+// holds says whether a field is printed on this side of the card. The number is on both, on the back in the machine lines.
+func (s *Side) holds(f Field) bool {
+	front := s.Front || !s.Back // as in rowOf
+	switch f {
+	case Number:
+		return true
+	case Name, Born, Sex, Nation:
+		return front
+	case Origin, Home, Expires:
+		return s.New && s.Back || !s.New && front
+	}
+	return s.Back
 }
 
 // printed is what the print of a picture says about a field.

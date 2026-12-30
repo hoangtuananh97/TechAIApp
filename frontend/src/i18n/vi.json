@@ -1175,6 +1175,7 @@
   "reader.wait_moving": "Tải xong là chạy được, bạn cứ điền tiếp",
   "reader.now": "Ảnh đang đọc",
   "reader.now_text": "App tự xoay thẳng ảnh chụp nghiêng và xếp lại từng hàng trong bảng.",
+  "reader.photos": "Ảnh đã chọn ({n})",
   "reader.read": "{n} tệp được đọc từ ảnh",
   "reader.check": "Chữ và số có thể sai, bạn so lại số tiền với giấy trước khi dùng.",
   "reader.check_cards": "Tên và địa chỉ có thể sai dấu. Bạn xem cột “Cần xem lại” và so với thẻ trước khi dùng.",

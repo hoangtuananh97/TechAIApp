@@ -2,6 +2,8 @@ package idcard
 
 import (
 	"cmp"
+	"math"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -47,6 +49,7 @@ type Side struct {
 	New     bool             `json:"new"`    // the card in use since 1/7/2024
 	Values  map[Field]string `json:"values"` // only what was found; days as 2006-01-02
 	Zone    *Zone            `json:"zone"`
+	Small   bool             `json:"small"`   // the letters are so small that marks are easily read wrong
 	Trouble string           `json:"trouble"` // "", or why there are no values; then Values is empty
 }
 
@@ -72,6 +75,13 @@ const (
 	farthestBelow = 1.5
 )
 
+// longestHalf is how many letters may stand between a label and its number or day: "Date, month, year" and a little more.
+const longestHalf = 16
+
+// smallLetters is the height of the middle line, in the dots the reader saw, below which the marks of Vietnamese go wrong.
+// With made-up cards one name or address in two was wrong below it, and nearly none above. Real photos may move it.
+const smallLetters = 30.0
+
 type line struct {
 	parsers.Spot
 	marks []mark
@@ -83,10 +93,10 @@ type page []line
 
 // Read finds the fields of a card in the lines of one picture. What cannot be read for sure is left out.
 func Read(lines []parsers.Spot) Side {
-	s := Side{Values: map[Field]string{}}
+	s := Side{Values: map[Field]string{}, Small: small(lines)}
 	var p page
 	var texts []string
-	for _, l := range ordered(lines) {
+	for _, l := range ordered(parted(lines)) {
 		texts = append(texts, l.Text)
 		if !inZone(l.Text) {
 			l.Text = first(l.Text, longestLine)
@@ -125,10 +135,69 @@ func Read(lines []parsers.Spot) Side {
 		s.Trouble = ManyCards
 		clear(s.Values)
 	}
+	if s.Front && s.Trouble == "" && s.Values[Number] == "" {
+		if n := p.lone(); suited(n, s.Values[Born], s.Values[Sex]) && !unsure[Born] && !unsure[Sex] {
+			s.Values[Number] = n
+		}
+	}
 	for f := range unsure { // two different answers, and nothing tells which is right
 		delete(s.Values, f)
 	}
 	return s
+}
+
+var twelve = regexp.MustCompile(`(?:^|[^\d\s])\s*(\d(?:\s*\d){11})[\s.,]*$`)
+
+// lone is the only number of 12 digits at the end of a line, whatever stands in front of it; "" when there is none or another one.
+func (p page) lone() (out string) {
+	for _, l := range p {
+		m := twelve.FindStringSubmatch(l.Text)
+		if m == nil {
+			continue
+		}
+		n := formed(Number, m[1])
+		if out != "" && n != out {
+			return ""
+		}
+		out = n
+	}
+	return out
+}
+
+// suited says whether the birth year and the sex on the card confirm a number that no label tells. Each has to be there.
+func suited(number, born, sex string) bool {
+	if number == "" || born == "" || sex == "" {
+		return false
+	}
+	yearFits, sexFits := suits(number, born, sex)
+	return yearFits && sexFits
+}
+
+func small(lines []parsers.Spot) bool {
+	var heights []float64
+	for _, l := range lines {
+		heights = append(heights, l.Bottom-l.Top)
+	}
+	slices.Sort(heights)
+	return len(heights) > 0 && heights[len(heights)/2] < smallLetters
+}
+
+var behindDay = regexp.MustCompile(`^(.*?\d[\d/]{5,})\s+\pL{2}`)
+
+// parted cuts a line behind a day in it. The day a card ends stands left of the address, and the reader may take both for one line.
+// Pieces that belong together still stand beside each other and are joined again. The place of the cut goes by the share of the letters.
+func parted(lines []parsers.Spot) (out []parsers.Spot) {
+	for _, l := range lines {
+		if m := behindDay.FindStringSubmatch(l.Text); m != nil && !inZone(l.Text) {
+			day := l
+			day.Text = m[1]
+			day.Right = l.Left + (l.Right-l.Left)*float64(utf8.RuneCountInString(m[1]))/float64(utf8.RuneCountInString(l.Text))
+			l.Text, l.Left = strings.TrimSpace(l.Text[len(m[1]):]), day.Right
+			out = append(out, day)
+		}
+		out = append(out, l)
+	}
+	return out
 }
 
 // ordered puts lines in the order one reads them: row by row, and each row from the left.
@@ -143,7 +212,10 @@ func ordered(lines []parsers.Spot) []parsers.Spot {
 	return out
 }
 
-func sameRow(a, b parsers.Spot) bool { return share(a.Top, a.Bottom, b.Top, b.Bottom) }
+// sameRow also looks at the middles: on a small card the box of a line reaches far into the next row.
+func sameRow(a, b parsers.Spot) bool {
+	return share(a.Top, a.Bottom, b.Top, b.Bottom) && math.Abs(a.Top+a.Bottom-b.Top-b.Bottom) <= min(a.Bottom-a.Top, b.Bottom-b.Top)
+}
 
 func sameColumn(a, b parsers.Spot) bool { return share(a.Left, a.Right, b.Left, b.Right) }
 
@@ -166,8 +238,11 @@ func (p page) value(i, k int) string {
 	if !ok {
 		return ""
 	}
-	if m.field.free() && m.field != Nation || trimmed(text) == "" {
+	if m.field.free() && m.field != Nation || trimmed(text) == "" || m.halfIn(text) {
 		text += p.below(i, k)
+	}
+	if !m.field.free() {
+		text = m.withoutHalf(text)
 	}
 	return formed(m.field, trimmed(text))
 }
@@ -179,7 +254,8 @@ func (p page) behind(i int, m mark, end int) (text string, ok bool) {
 	text = p[i].Text[m.at.to:end]
 	if end == len(p[i].Text) {
 		for _, l := range p[i].beside() {
-			piece, found := l.unlabelled(), trimmed(m.withoutHalf(text)) != ""
+			piece, rest := l.unlabelled(), m.withoutHalf(text)
+			found := trimmed(rest) != "" && (m.field.free() || !m.halfIn(rest))
 			if !found && len(l.marks) > 0 && l.marks[0].field == m.field && trimmed(piece) == "" {
 				return "", false
 			}
@@ -272,17 +348,73 @@ func (l *line) unlabelled() string {
 	return text
 }
 
-// halfIn says whether a text goes on with the other half of the label, read too badly to be found: "Họ và tên" + "/ Fu11 name:".
-func (m mark) halfIn(text string) bool {
-	return len(m.texts) == 1 && strings.HasPrefix(strings.TrimSpace(text), "/")
-}
+// slash is what stands between the two halves of a label. On a small photo it is read as a letter.
+var slash = regexp.MustCompile(`^\s*(/|[Il|!i]\s)`)
 
-// withoutHalf takes that half away. Without a ":" nobody knows where it ends, and the text stays.
+// halfIn says whether a text goes on with the other half of the label, read too badly to be found: "Họ và tên" + "/ Fu11 name:".
+func (m mark) halfIn(text string) bool { return len(m.texts) == 1 && slash.MatchString(text) }
+
+// withoutHalf takes that half away. It ends at the ":", behind the words that are nearest to it, or where a number or a day begins.
+// Else nobody knows, and the text stays.
 func (m mark) withoutHalf(text string) string {
-	if _, rest, found := strings.Cut(text, ":"); found && m.halfIn(text) {
+	if !m.halfIn(text) {
+		return text
+	}
+	if _, rest, found := strings.Cut(text, ":"); found {
 		return rest
 	}
+	half := slash.FindString(text)
+	rest := text[len(half):]
+	letters, words := split(rest)
+	end, best := -1, 1.0
+	for _, l := range labels {
+		if !l.english || l.field != m.field {
+			continue
+		}
+		most := len(l.letters)/5 + 1 // more than elsewhere: the label and the "/" in front say what these words are
+		for _, w := range words {
+			wrong := parsers.Distance(l.letters, letters[:w.letters.to])
+			if part := float64(wrong) / float64(len(l.letters)); wrong <= most && part < best {
+				end, best = w.bytes.to, part
+			}
+		}
+	}
+	if end >= 0 {
+		return rest[end:]
+	}
+	if rest, ok := m.behindPlace(rest, letters, words); ok {
+		return rest
+	}
+	if at := strings.IndexAny(rest, "0123456789"); at >= 0 && !m.field.free() && utf8.RuneCountInString(trimmed(rest[:at])) <= longestHalf {
+		return rest[at:]
+	}
+	if m.field == Name && !slices.ContainsFunc(strings.Fields(rest), capitals) && utf8.RuneCountInString(rest) <= longestHalf {
+		return "" // a card prints names in capitals, so this is still the label
+	}
 	return text
+}
+
+const placeOf = "place of"
+
+// behindPlace cuts a text behind "Place of" and one more word, when that word is about as long as the one of the label.
+func (m mark) behindPlace(text string, letters []rune, words []word) (string, bool) {
+	if len(words) < 3 || parsers.Distance([]rune(placeOf), letters[:words[1].letters.to]) > 2 {
+		return "", false
+	}
+	third := words[2]
+	for _, l := range labels {
+		if l.field != m.field || !strings.HasPrefix(l.text, placeOf) {
+			continue
+		}
+		if d := len(l.letters) - len(placeOf) - 1 - (third.letters.to - third.letters.from); -2 <= d && d <= 2 {
+			return text[third.bytes.to:], true
+		}
+	}
+	return "", false
+}
+
+func capitals(word string) bool {
+	return utf8.RuneCountInString(word) > 1 && word == strings.ToUpper(word)
 }
 
 // right finds the nearest line to the right in the same row.

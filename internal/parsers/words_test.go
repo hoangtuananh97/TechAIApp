@@ -6,6 +6,7 @@ import (
 	"image/color"
 	"image/draw"
 	"image/png"
+	"math"
 	"slices"
 	"testing"
 	"time"
@@ -126,9 +127,42 @@ func TestATurnedPictureIsReadUpright(t *testing.T) {
 }
 
 func TestSpotsGrowDownwards(t *testing.T) {
-	got := spots([]word{{"a", 0.1, 0.5, 0.8, 0.9}}, 1000, 500)
+	got := spots([]word{{"a", 0.1, 0.5, 0.8, 0.9}}, []way{{0.4, 0}}, 1000, 500)
 	if want := []Spot{{"a", 100, 50, 500, 100}}; !slices.Equal(got, want) {
 		t.Fatal(got)
+	}
+}
+
+// A card held at a slant gives boxes that lie over each other. Turned back, each line has its own row and its own height again.
+func TestALineOfASlantedCardIsStraightened(t *testing.T) {
+	const w, h = 2000.0, 1500.0
+	flat := []Spot{{"label", 600, 600, 900, 630}, {"a long value that runs far", 600, 640, 1400, 680}, {"next", 1000, 700, 1300, 730}}
+	for _, degrees := range []float64{-40, -12, -3, 0, 3, 12, 40} {
+		sin, cos := math.Sincos(degrees * math.Pi / 180)
+		var list []word
+		var ways []way
+		for _, s := range flat {
+			x, y := (s.Left+s.Right)/2-w/2, (s.Top+s.Bottom)/2-h/2
+			x, y = x*cos-y*sin+w/2, x*sin+y*cos+h/2 // y grows downwards here
+			long, high := s.Right-s.Left, s.Bottom-s.Top
+			wide, tall := (long*cos+high*math.Abs(sin))/2, (long*math.Abs(sin)+high*cos)/2
+			list = append(list, word{s.Text, (x - wide) / w, (x + wide) / w, 1 - (y+tall)/h, 1 - (y-tall)/h})
+			ways = append(ways, way{long * cos / w, -long * sin / h})
+		}
+		for i, got := range spots(list, ways, w, h) {
+			for _, d := range []float64{got.Left - flat[i].Left, got.Right - flat[i].Right, got.Top - flat[i].Top, got.Bottom - flat[i].Bottom} {
+				if math.Abs(d) > 0.01 {
+					t.Fatal(degrees, got, flat[i])
+				}
+			}
+		}
+	}
+	// A line that runs another way than the others keeps its size, and nothing breaks without a length.
+	for _, odd := range []way{{0, 0.3}, {}} {
+		got := spots([]word{{"most of the letters", 0.1, 0.5, 0.8, 0.9}, {"x", 0.6, 0.7, 0.2, 0.6}}, []way{{0.4, 0}, odd}, 1000, 1000)
+		if want := (Spot{"x", 600, 400, 700, 800}); got[1] != want {
+			t.Fatal(got[1])
+		}
 	}
 }
 

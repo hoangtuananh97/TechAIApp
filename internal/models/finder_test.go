@@ -2,6 +2,7 @@ package models
 
 import (
 	"errors"
+	"slices"
 	"testing"
 
 	bundled "localai/catalogue"
@@ -72,5 +73,22 @@ func TestTheFinderStaysBesideTheChat(t *testing.T) {
 	defer w.mu.Unlock()
 	if got := w.freeNow(w.o.Probe(t.Context()), true); got.RAM.Free != 0 {
 		t.Error("the chat model stays, so its memory is not free for the finder:", got.RAM)
+	}
+}
+
+func TestABuildWithoutTheLibraryOffersNoFinder(t *testing.T) {
+	w := mac(t, append(finders(), entry("chat", "chat", 1, 6))...)
+	w.o.NoFinder = true
+	w.install("small") // it came with another build, and can still be removed
+	v, err := w.View(t.Context())
+	if err != nil {
+		t.Fatal(err)
+	}
+	var ids []string
+	for _, m := range v.Models {
+		ids = append(ids, m.ID)
+	}
+	if !slices.Equal(ids, []string{"small", "chat"}) {
+		t.Error(ids)
 	}
 }

@@ -46,8 +46,10 @@ type Options struct {
 	OnBroken func(id string)
 	// SystemReads is true where the system itself reads the words in pictures, so that no model is needed for it.
 	SystemReads bool
-	DB          *sql.DB
-	Version     string // of the app, which brings the engine
+	// NoFinder is true for a build that cannot use a model that finds text by its meaning.
+	NoFinder bool
+	DB       *sql.DB
+	Version  string // of the app, which brings the engine
 }
 
 // Hub is safe for use from several goroutines.

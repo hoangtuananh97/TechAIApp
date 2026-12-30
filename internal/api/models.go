@@ -23,6 +23,7 @@ import (
 	"localai/internal/speak"
 	"localai/internal/storage"
 	"localai/internal/vcruntime"
+	"localai/internal/vectors"
 )
 
 // EngineState is the event engine.state: what happens to a language model that is being opened or closed.
@@ -85,7 +86,7 @@ func (c *Core) openModels(ctx context.Context) error {
 				c.trying.Go(func() { c.fallBack(life, id) })
 			}
 		},
-		DB: c.store.DB, Version: brand.Version, SystemReads: parsers.ReadsScans(),
+		DB: c.store.DB, Version: brand.Version, SystemReads: parsers.ReadsScans(), NoFinder: !vectors.Installed(c.Vectors),
 		Probe: func(ctx context.Context) hardware.Profile {
 			p := machine.Probe(ctx, hardware.Options{Folder: c.store.Dir, System: storage.MachineFacts()})
 			drivers := strconv.FormatBool(c.vc.Missing()) + "|" // the engine answers only with these libraries

@@ -89,7 +89,7 @@ func (h *Hub) View(ctx context.Context) (View, error) {
 	for i := range list.Models {
 		md := &list.Models[i]
 		installed := files[md.ID] != ""
-		if h.o.SystemReads && serves(md, llm.Read) || !slices.ContainsFunc(Roles, func(r llm.Role) bool { return serves(md, r) }) || md.Status == catalogue.Withdrawn && !installed || md.Engine != "" && !installed && !h.suits(p, md) {
+		if h.o.SystemReads && serves(md, llm.Read) || h.o.NoFinder && serves(md, llm.Embed) && !installed || !slices.ContainsFunc(Roles, func(r llm.Role) bool { return serves(md, r) }) || md.Status == catalogue.Withdrawn && !installed || md.Engine != "" && !installed && !h.suits(p, md) {
 			continue
 		}
 		v := Model{

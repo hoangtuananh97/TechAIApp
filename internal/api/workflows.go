@@ -50,6 +50,9 @@ func (c *Core) openWorkflows(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
+	if !parsers.ReadsScans() { // nothing else here tells where the words of a card stand
+		ready = slices.DeleteFunc(ready, func(w *flow.Workflow) bool { return w.ID == "id-cards-to-table" })
+	}
 	c.flows, err = flow.Open(ctx, flow.Options{
 		Store: c.store, Nodes: c.nodes, Heavy: c.heavy, Emit: c.emit,
 		KeepBytes: func() int64 { return int64(c.settings.Int("workflows.keep_gb")) * 1e9 },

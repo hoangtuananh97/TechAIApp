@@ -25,6 +25,7 @@ func TestMain(m *testing.M) {
 	os.Exit(m.Run())
 }
 
+// registry has the nodes that need no model, and more. One of more stands in for the node of the same kind.
 func registry(t *testing.T, more ...flow.Definition) *flow.Registry {
 	t.Helper()
 	fake := flow.Definition{Manifest: flow.Manifest{Type: "fake.table", Version: 1, Title: "x", Outputs: []flow.Output{{ID: "b", Title: "Bảng", Kind: flow.Table}}}, Run: func(context.Context, *flow.Call) (map[string]flow.Value, error) {
@@ -32,7 +33,10 @@ func registry(t *testing.T, more ...flow.Definition) *flow.Registry {
 		return out("b", v), nil
 	}}
 	w := &parsers.Worker{Program: os.Args[0], Args: []string{"worker"}, Limits: parsers.DefaultLimits}
-	r, err := flow.NewRegistry(slices.Concat(Basic(), WithFiles(w), Tables(), more, []flow.Definition{fake})...)
+	usual := slices.DeleteFunc(slices.Concat(Basic(), WithFiles(w), Tables()), func(d flow.Definition) bool {
+		return slices.ContainsFunc(more, func(m flow.Definition) bool { return m.Type == d.Type })
+	})
+	r, err := flow.NewRegistry(slices.Concat(usual, more, []flow.Definition{fake})...)
 	if err != nil {
 		t.Fatal(err)
 	}

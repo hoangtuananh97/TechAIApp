@@ -23,6 +23,15 @@ var cardPhotos = map[string][]string{
 	"back":    {"Ngày, tháng, năm / Date, month, year: 01/06/2021", "IDVNM1900000185000190000018<<0", "9001158F3001156VNM<<<<<<<<<<<1", "NGUYEN<<THI<MAU<<<<<<<<<<<<<<<"},
 	"blank":   {},
 	"formula": {"Số / No.: 000190000018", "Họ và tên / Full name: =SUM(A)", "Nơi thường trú / Place of residence: =1+1"},
+
+	"new front": {"Số định danh cá nhân / Personal identification number: 000205000018", "Họ, chữ đệm và tên khai sinh / Full name: TRẦN VĂN THỬ", "Ngày, tháng, năm sinh / Date of birth: 20/02/2005",
+		"Giới tính / Sex: Nam", "Quốc tịch / Nationality: Việt Nam"},
+	"new back": {"Nơi cư trú / Place of residence: Số 2 Đường Mẫu, Hà Nội", "Nơi đăng ký khai sinh / Place of birth: Phường Thử, Hà Nội", "Ngày, tháng, năm cấp / Date of issue: 01/08/2024",
+		"Ngày, tháng, năm hết hạn / Date of expiry: 20/02/2045", "IDVNM2050000180000205000018<<0", "0502205M4502203VNM<<<<<<<<<<<0", "TRAN<<VAN<THU<<<<<<<<<<<<<<<<<"},
+	// A card with a barcode has no machine lines.
+	"barcode front": {"Số: 000088000018", "Họ và tên: LÊ VĂN MẪU", "Ngày, tháng, năm sinh: 10/10/1988", "Giới tính: Nam", "Quốc tịch: Việt Nam", "Quê quán: Xã Thử, Hà Nội", "Nơi thường trú: Số 3 Đường Mẫu, Hà Nội",
+		"Có giá trị đến: 10/10/2028"},
+	"barcode back": {"Đặc điểm nhân dạng: Nốt ruồi cách 1 cm", "Ngày, tháng, năm / Date, month, year: 05/03/2019"},
 }
 
 // cardReader reads those photos. Any other file fails with the code that is in it.
@@ -52,16 +61,14 @@ func (r *busyReader) Words(ctx context.Context, file []byte) ([]parsers.Spot, in
 	return r.cardReader.Words(ctx, file)
 }
 
-const cardNodes = `{"id":"f","type":"in.files@1","params":{"types":["picture"]}},{"id":"r","type":"read.card@1"},{"id":"t","type":"id.table@1"},{"id":"w","type":"table.write@1"},` + showZ
+const cardNodes = `{"id":"f","type":"in.files@1","params":{"types":["picture"]}},{"id":"r","type":"id.read@1"},{"id":"t","type":"id.table@1"},{"id":"w","type":"table.write@1"},` + showZ
 
 var cardWires = []string{"f.f>r.f", "r.d>t.r", "f.f>t.f", "t.b>w.b_1", "w.f>z.v"}
 
-// cardBench has the step that reads cards with a made-up reader, as read.card.
+// cardBench reads cards with a made-up reader.
 func cardBench(t *testing.T, r Reader) bench {
 	t.Helper()
-	d := idRead(r)
-	d.Type = "read.card"
-	return start(t, d)
+	return start(t, idRead(r))
 }
 
 // readCards runs the photos through the steps. They come in pairs: a name and what is in the file.

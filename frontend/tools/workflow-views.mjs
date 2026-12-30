@@ -147,6 +147,7 @@ export const WORKFLOW_VIEWS = [
   ['canvas-pictures-film', FILMING, async (page) => { await edit(CLIPS)(page); await settle(page); }],
   ['canvas', flows(), edit(MINE)],
   ['canvas-ready', flows(), edit(READY)],
+  ['canvas-cards', cards(), edit(CARDS.name)],
   ['canvas-empty', flows({ graphs: [{ format: 1, id: 'mine', rev: 1, name: MINE, nodes: [], edges: [] }] }), async (page) => { await open(page); await button(page, `Mở các ô của ${MINE}`).click(); await page.waitForTimeout(300); }],
   ['canvas-adder', flows(), async (page) => { await edit(MINE)(page); await page.locator('.react-flow__pane').dblclick({ position: { x: 420, y: 60 } }); await page.waitForTimeout(100); }],
   ['canvas-prompt', flows(), pick('sum')],

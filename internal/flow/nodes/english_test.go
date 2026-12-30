@@ -106,3 +106,18 @@ func TestCustomerFeedbackInEnglish(t *testing.T) {
 	}
 	noVietnamese(t)
 }
+
+func TestIDCardsToTableInEnglish(t *testing.T) {
+	useEnglish(t)
+	b := readyBench(t, idRead(cardReader{}))
+	w, err := b.Get(t.Context(), "id-cards-to-table", 0)
+	if err != nil || w.Name != "Turn ID cards into an Excel table" {
+		t.Fatal(w, err)
+	}
+	run := b.runs(w.ID, `{"files":[`+b.file("a.jpg", []byte("front"))+`]}`)
+	b.until(run, "done")
+	if got := b.sheets(run, "show")[0]; !strings.HasPrefix(got, "ID cards: ID number,Full name,") || !strings.Contains(got, ",The back is missing; The ID number is not confirmed,a.jpg;") {
+		t.Error(got)
+	}
+	noVietnamese(t)
+}

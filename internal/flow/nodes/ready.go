@@ -14,7 +14,7 @@ var readyFiles embed.FS
 func Ready() ([]*flow.Workflow, error) {
 	var out []*flow.Workflow
 	for _, id := range []string{
-		"meeting-minutes", "summarize-documents", "translate-documents", "compare-documents", "cv-to-table", "files-to-pdf",
+		"meeting-minutes", "summarize-documents", "translate-documents", "compare-documents", "cv-to-table", "id-cards-to-table", "files-to-pdf",
 		"sales-report", "debt-report", "cash-report", "work-report", "documents-to-table", "match-two-tables",
 		"customer-feedback", "post-for-channels", "post-with-picture", "edit-many-pictures", "outfit-clips", "video-subtitles",
 	} {

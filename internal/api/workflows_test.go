@@ -14,6 +14,7 @@ import (
 	"localai/internal/flow"
 	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
+	"localai/internal/parsers"
 )
 
 func TestAWorkflowFromTheDialogToTheSavedFile(t *testing.T) {
@@ -29,7 +30,11 @@ func TestAWorkflowFromTheDialogToTheSavedFile(t *testing.T) {
 	defer c.Close()
 	s := NewWorkflowService(c)
 	list := s.List(t.Context())
-	if !list.OK || len(list.Data) != 18 || list.Data[0].Group == "" || list.Data[0].Source != flow.BuiltIn {
+	want := 18
+	if parsers.ReadsScans() { // the workflow for ID cards needs that
+		want = 19
+	}
+	if !list.OK || len(list.Data) != want || list.Data[0].Group == "" || list.Data[0].Source != flow.BuiltIn {
 		t.Fatalf("%+v %+v", list.Data, list.Error)
 	}
 	for _, i := range list.Data {

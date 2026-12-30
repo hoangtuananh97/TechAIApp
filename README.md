@@ -67,14 +67,14 @@ At the first start TechAIApp finds the processor, memory, graphics card and free
 
 Choose an Excel or CSV file and get a finished report with charts, tables and filters: sales, best sellers, customers, debts, cash and profit, stock, advertising, budget, work progress, attendance and pay, or any other table. The model matches the columns; the numbers are calculated by code, not by the model. Save it as a web page or a PDF.
 
-### 18 ready-made workflows
+### 19 ready-made workflows
 
 ![The list of workflows](docs/images/workflows.webp)
 
 | | |
 |---|---|
 | **Meetings and sound** | Meeting minutes, subtitles for a video |
-| **Documents** | Summarize several documents, translate several documents, compare two versions, turn papers into a table, turn applications into a table, convert documents to PDF |
+| **Documents** | Summarize several documents, translate several documents, compare two versions, turn papers into a table, turn applications into a table, turn ID cards into an Excel table (only on the Mac for now), convert documents to PDF |
 | **Numbers** | Sales report, cash report, receivables and payables report, work report, compare two tables |
 | **Marketing** | One idea as posts for several channels, a post with a picture, edit many pictures the same way, outfits and clips, sort customer feedback |
 

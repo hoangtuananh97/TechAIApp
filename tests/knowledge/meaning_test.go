@@ -232,6 +232,34 @@ func TestAPieceIsReadWithItsDocumentAndHeading(t *testing.T) {
 	}
 }
 
+func TestSeveralSetsAreSearchedTogether(t *testing.T) {
+	r := newRoom(t, documents)
+	second, third := must[knowledge.Set](t)(r.Create(t.Context(), "Kho", "")).ID, must[knowledge.Set](t)(r.Create(t.Context(), "Riêng", "")).ID
+	for name, text := range map[string]string{"nghi.txt": "Nghỉ phép, vắng mặt, nghỉ bù.", "xe.txt": "Vận chuyển DH-0077."} {
+		must[knowledge.Source](t)(r.Add(t.Context(), second, name, "/x/"+name, []byte(text)))
+	}
+	must[knowledge.Source](t)(r.Add(t.Context(), third, "mat.txt", "/x/mat.txt", []byte("Nghỉ phép vắng mặt của ban giám đốc.")))
+	r.ready(6)
+	names := func(question string, sets ...string) (names []string) {
+		for _, h := range must[[]knowledge.Hit](t)(r.Find(t.Context(), sets, question)) {
+			names = append(names, h.Name)
+		}
+		return names
+	}
+	if got := names("Vắng mặt?", r.set, second); len(got) != 5 || got[0] != "nghi.txt" || got[1] != "phep.txt" {
+		t.Error("by meaning, over both:", got)
+	}
+	for _, sets := range [][]string{{r.set, second}, {r.set}, {}, {"gone"}} {
+		if got := names("Nghỉ phép vắng mặt của ban giám đốc", sets...); slices.Contains(got, "mat.txt") || len(sets) == 0 && got != nil {
+			t.Error(sets, "found what was not asked for:", got)
+		}
+	}
+	r.index.err = errors.New("no index")
+	if got := names("DH-0077", r.set, second); len(got) != 2 || got[0] != "xe.txt" { // the other one has only DH
+		t.Error("by words, over both:", got)
+	}
+}
+
 func TestWordsDoWhenTheRestFails(t *testing.T) {
 	r := newRoom(t, documents)
 	r.ready(3)

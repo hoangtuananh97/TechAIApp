@@ -61,7 +61,8 @@ func Pack(v []float32) []byte {
 	return out
 }
 
-func unpack(b []byte, size int) [][]float32 {
+// Unpack reads vectors of one size that stand one after the other.
+func Unpack(b []byte, size int) [][]float32 {
 	var out [][]float32
 	for ; size > 0 && len(b) >= 4*size; b = b[4*size:] {
 		v := make([]float32, size)

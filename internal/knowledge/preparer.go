@@ -232,24 +232,33 @@ func (p *Preparer) open(ctx context.Context) (e llm.Embedder, id string, done fu
 }
 
 // Near is meant for Library.Near.
-func (p *Preparer) Near(ctx context.Context, set, text string, most int) []int64 {
+func (p *Preparer) Near(ctx context.Context, sets []string, text string, most int) []int64 {
 	limited, stop := context.WithTimeout(ctx, mostNear)
 	defer stop()
-	got, err := p.near(limited, set, text, most)
+	got, err := p.near(limited, sets, text, most)
 	if err != nil && ctx.Err() == nil {
 		p.f.Fail("knowledge.only_words", err)
 	}
 	return got
 }
 
-func (p *Preparer) near(ctx context.Context, set, text string, most int) ([]int64, error) {
+func (p *Preparer) near(ctx context.Context, sets []string, text string, most int) ([]int64, error) {
 	model := p.f.Model(ctx)
 	if model == "" {
 		return nil, nil
 	}
-	ids, err := p.f.Library.prepared(ctx, set, model)
-	if err != nil || len(ids) == 0 {
-		return nil, err // no model is loaded for nothing
+	ready := map[string][]int64{}
+	for _, set := range sets {
+		ids, err := p.f.Library.prepared(ctx, set, model)
+		if err != nil {
+			return nil, err
+		}
+		if len(ids) > 0 {
+			ready[set] = ids
+		}
+	}
+	if len(ready) == 0 {
+		return nil, nil // no model is loaded for nothing
 	}
 	e, id, done, err := p.open(ctx)
 	if err != nil {
@@ -271,5 +280,18 @@ func (p *Preparer) near(ctx context.Context, set, text string, most int) ([]int6
 	if err != nil {
 		return nil, err
 	}
-	return p.f.Index.Find(ctx, set+"|"+model, ids, p.f.Library.packed, v[0], most)
+	var near []int64
+	for set, ids := range ready { // every set has an index of its own, which stays when the sets of an assistant change
+		some, err := p.f.Index.Find(ctx, set+"|"+model, ids, p.f.Library.packed, v[0], most)
+		if err != nil {
+			return nil, err
+		}
+		near = append(near, some...)
+	}
+	if len(ready) > 1 {
+		if near, err = p.f.Library.nearest(ctx, near, v[0]); err != nil {
+			return nil, err
+		}
+	}
+	return near[:min(most, len(near))], nil
 }

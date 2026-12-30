@@ -47,6 +47,11 @@ func question(text string) string {
 
 // Search returns the pieces of a set that fit best, the best first. Accents do not have to be typed.
 func (l *Library) Search(ctx context.Context, set, text string, most int) ([]Hit, error) {
+	return l.words(ctx, []string{set}, text, most)
+}
+
+// words looks through several sets at once, so that their pieces are compared with each other.
+func (l *Library) words(ctx context.Context, sets []string, text string, most int) ([]Hit, error) {
 	q := question(text)
 	out := []Hit{}
 	if q == "" {
@@ -54,7 +59,7 @@ func (l *Library) Search(ctx context.Context, set, text string, most int) ([]Hit
 	}
 	rows, err := l.db.QueryContext(ctx, `SELECT p.id, s.id, s.name, p.place, p.text
 		FROM knowledge_words w JOIN knowledge_piece p ON p.id = w.rowid JOIN knowledge_source s ON s.id = p.source_id
-		WHERE knowledge_words MATCH ? AND s.set_id = ? ORDER BY bm25(knowledge_words), p.id LIMIT ?`, q, set, most)
+		WHERE knowledge_words MATCH ? AND s.set_id IN (SELECT value FROM json_each(?)) ORDER BY bm25(knowledge_words), p.id LIMIT ?`, q, list(sets), most)
 	if err != nil {
 		return nil, err
 	}

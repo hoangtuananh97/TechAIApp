@@ -69,13 +69,13 @@ func serve(stdin io.Reader, stdout io.Writer, open func(library, dir string) (sh
 		case "open":
 			s, err = open(q.Library, q.Dir)
 		case "put":
-			err = s.put(q.Space, q.IDs, unpack(body, q.Size))
+			err = s.put(q.Space, q.IDs, Unpack(body, q.Size))
 		case "drop":
 			err = s.drop(q.Space, q.IDs)
 		case "forget":
 			err = s.forget(q.Space)
 		case "find":
-			if v := unpack(body, q.Size); len(v) == 1 {
+			if v := Unpack(body, q.Size); len(v) == 1 {
 				a.IDs, err = s.find(q.Space, v[0], q.Most)
 			}
 		default:

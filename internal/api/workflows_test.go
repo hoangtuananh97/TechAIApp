@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -174,6 +175,72 @@ func TestARecordingWithoutASpeechEngine(t *testing.T) {
 			break
 		} else if time.Now().After(end) {
 			t.Fatalf("%+v %+v", v.Data, v.Error)
+		}
+	}
+}
+
+func TestAFolderIsPicked(t *testing.T) {
+	base := t.TempDir()
+	d := &desktop{}
+	c := New(filepath.Join(base, "LocalAI"))
+	c.System, c.Models = d, &llmtest.Model{Size: 8192}
+	c.Open(t.Context())
+	defer c.Close()
+	s := NewWorkflowService(c)
+	v := s.Create(t.Context(), "Ảnh")
+	if !v.OK {
+		t.Fatal(v.Error)
+	}
+	g := *v.Data.Graph
+	params := func(folder string) map[string]json.RawMessage {
+		return map[string]json.RawMessage{"types": json.RawMessage(`["picture"]`), "folder": json.RawMessage(folder), "max": json.RawMessage(`2`), "max_mb": json.RawMessage(`1`)}
+	}
+	g.Nodes = []flow.Node{{ID: "on", Type: "in.files@1", Params: params(`true`)}, {ID: "off", Type: "in.files@1", Params: params(`false`)}, {ID: "one", Type: "in.file@1"}}
+	if r := s.Save(t.Context(), g); !r.OK {
+		t.Fatal(r.Error)
+	}
+	folder := func(sizes map[string]int) string {
+		dir := t.TempDir()
+		for name, size := range sizes {
+			if err := os.WriteFile(filepath.Join(dir, name), make([]byte, size), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+
+	d.pick = folder(map[string]int{"a.jpg": 1, "b.HEIC": 1})
+	r := s.PickFolderFiles(t.Context(), g.ID, "on")
+	if !r.OK || r.Data == nil || len(r.Data.Files) != 1 || r.Data.Files[0].Name != "a.jpg" || !slices.Equal(r.Data.Skipped, []string{"b.HEIC"}) {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	if n := strings.Count(strings.Join(d.events, " "), "workflow.copying"); n != 2 {
+		t.Error("the page was told about the copy", n, "times")
+	}
+	// What is too large is left out too, and does not count against the most.
+	d.pick = folder(map[string]int{"10.jpg": 1, "2.jpg": 1, "3.jpg": 1<<20 + 1, "b.HEIC": 1})
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || len(r.Data.Files) != 2 || r.Data.Files[0].Name != "2.jpg" || r.Data.Files[1].Name != "10.jpg" || !slices.Equal(r.Data.Skipped, []string{"3.jpg", "b.HEIC"}) {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.events, d.pick = nil, folder(map[string]int{"a.jpg": 1, "b.jpg": 1, "c.jpg": 1})
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); r.OK || r.Error.Code != "files_many" || !strings.Contains(r.Error.Message, "2") || len(d.events) != 0 {
+		t.Fatalf("%+v %+v %v", r.Data, r.Error, d.events)
+	}
+	d.pick = folder(map[string]int{"b.HEIC": 1})
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || r.Data == nil || r.Data.Files == nil || len(r.Data.Files) != 0 || len(r.Data.Skipped) != 1 {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.pick = folder(nil)
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || r.Data == nil || r.Data.Files == nil || r.Data.Skipped == nil {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.pick = ""
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || r.Data != nil {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	for _, node := range []string{"off", "one", "none"} {
+		if r := s.PickFolderFiles(t.Context(), g.ID, node); r.OK || r.Error.Code != "workflow_node_gone" {
+			t.Fatalf("%s %+v %+v", node, r.Data, r.Error)
 		}
 	}
 }

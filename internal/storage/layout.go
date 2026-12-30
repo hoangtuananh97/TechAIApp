@@ -51,7 +51,7 @@ var layout = map[string]struct {
 	"support/":          {Logs, regexp.MustCompile(`^support-[0-9-]+\.zip$`)},
 	"engines/":          {Others, regexp.MustCompile(`^[^/]+/[^/]+/.+`)},
 	"bots/":             {Others, regexp.MustCompile(`^[^/]+/avatar\.png$`)},
-	cacheName + "/":     {Others, regexp.MustCompile(`^(wazero-[^/]+/[0-9a-f]+|sound-[0-9A-Za-z]+\.wav)$`)},
+	cacheName + "/":     {Others, regexp.MustCompile(`^(wazero-[^/]+/[0-9a-f]+|sound-[0-9A-Za-z]+\.wav|vectors/.+)$`)},
 	"catalogue/":        {Others, regexp.MustCompile(`.`)},
 	"lan/":              {Others, regexp.MustCompile(`.`)},
 }

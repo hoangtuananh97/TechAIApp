@@ -4,6 +4,7 @@ import { Fragment, memo, useMemo, type ReactNode } from 'react';
 import { Caret } from '../../components/caret';
 import { withCitations } from './cite';
 import { CodeBlock } from './code-block';
+import { spreadMarks, withLoose } from './loose';
 import { decoded, readMarkdown } from './read-markdown';
 
 /*
@@ -13,7 +14,7 @@ import { decoded, readMarkdown } from './read-markdown';
  */
 
 export function Markdown({ text, writing = false }: { text: string; writing?: boolean }) {
-  const blocks = useMemo(() => readMarkdown(text), [text]);
+  const blocks = useMemo(() => spreadMarks(readMarkdown(text)), [text]);
   if (!blocks) return <p className="whitespace-pre-wrap [overflow-wrap:anywhere]">{text}</p>;
   if (blocks.length === 0) return writing ? <Caret /> : null;
   return (
@@ -121,7 +122,7 @@ function Table({ table, tail }: { table: Tokens.Table; tail: boolean }) {
 function inline(from: { tokens?: Token[]; text?: string }, tail = false): ReactNode {
   return (
     <>
-      {from.tokens ? from.tokens.map((token, i) => <Fragment key={i}>{piece(token)}</Fragment>) : withCitations(decoded(from.text ?? ''))}
+      {from.tokens ? from.tokens.map((token, i) => <Fragment key={i}>{piece(token)}</Fragment>) : withLoose(decoded(from.text ?? ''), withCitations)}
       {tail && <Caret />}
     </>
   );

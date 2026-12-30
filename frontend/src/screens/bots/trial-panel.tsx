@@ -72,6 +72,7 @@ export function TrialPanel({ bot }: { bot: Bot }) {
                   steps={answer?.steps}
                   sources={answer?.sources}
                   doubts={answer?.doubts}
+                  loose={answer?.loose}
                   writing={!answer}
                   live={answer ? undefined : live}
                   onAllow={(...said) => {

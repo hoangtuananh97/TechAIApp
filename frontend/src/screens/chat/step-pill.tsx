@@ -79,11 +79,20 @@ function Unfold({ face, box, beside, start, children }: { face: ReactNode; box: 
 }
 
 function Details({ step }: { step: Step }) {
-  const { tool, state, path, from, to, total, detail, before, after } = step;
+  const { tool, state, path, from, to, total, detail, before, after, numbers } = step;
   const { name, place } = splitPath(path);
   const where = tool === 'search_files' || tool === 'list_folder' ? [place, name].filter(Boolean).join(' › ') : place;
   const done = state === StepState.Done;
   const found = detail ? detail.replace(/\n$/, '').split('\n') : [];
+  if (tool === 'search_knowledge') {
+    return (
+      <>
+        {state === StepState.Failed && <p>{whyFailed(step)}</p>}
+        <p className="line-clamp-3 text-text-secondary [overflow-wrap:anywhere]">{t('step.query', { name: plain(step.query) })}</p>
+        {done && <Found names={found.map((line, i) => `[${numbers[i]}] ${line}`)} total={total} />}
+      </>
+    );
+  }
   return (
     <>
       {state === StepState.Failed && <p>{whyFailed(step)}</p>}

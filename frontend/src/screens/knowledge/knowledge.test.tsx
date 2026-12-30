@@ -2,12 +2,14 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Service from '../../api/localai/internal/api/knowledgeservice';
-import { Added } from '../../api/localai/internal/api';
+import { Added, BotsService } from '../../api/localai/internal/api';
+import { Bot } from '../../api/localai/internal/bots';
 import { Answer, Hit, Reply, Set as KnowledgeSet, Source } from '../../api/localai/internal/knowledge';
 import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
 import { CitedText } from './cited-text';
 import { markWords, shortened } from './found-words';
+import { BotsProvider } from '../bots/bots-context';
 import { KnowledgeProvider } from './knowledge-context';
 import { KnowledgeScreen } from './knowledge-screen';
 import { KnowledgeStore } from './knowledge-store';
@@ -15,6 +17,7 @@ import { KNOWLEDGE_LIST, type KnowledgeView } from './knowledge-view';
 import { tellAdded } from './use-add-documents';
 
 vi.mock('../../api/localai/internal/api/knowledgeservice');
+vi.mock('../../api/localai/internal/api/botsservice');
 vi.mock('../chat/running-pills', () => ({ WaitingPill: ({ label }: { label: string }) => <p>{label}</p> }));
 
 const good = (data: unknown) => ({ ok: true, data, error: null });
@@ -34,6 +37,8 @@ function later() {
 
 beforeEach(() => {
   vi.resetAllMocks();
+  vi.mocked(BotsService.ListBots).mockImplementation(() => answer([new Bot({ id: 'a', sets: ['kho'] }), new Bot({ id: 'b', sets: ['khach', 'kho'] }), new Bot({ id: 'c' })]));
+  vi.mocked(BotsService.ListTemplates).mockImplementation(() => answer([]));
   vi.mocked(Service.List).mockImplementation(() => answer([new KnowledgeSet({ id: 'kho', name: 'Vận hành kho', sources: 1 }), new KnowledgeSet({ id: 'khach', name: 'Khách hàng', sources: 1 })]));
   vi.mocked(Service.Answers).mockImplementation(() => answer([]));
   vi.mocked(Service.Sources).mockImplementation(() => answer([new Source({ id: 's0', name: 'quy-trinh.docx', size: 10 })]));
@@ -57,7 +62,7 @@ it('opens a new set and says that it was made', async () => {
   vi.mocked(Service.List).mockImplementationOnce(() => answer([])).mockImplementation(() => answer([made]));
   vi.mocked(Service.Create).mockImplementation(() => answer(made));
   vi.mocked(Service.Sources).mockImplementation(() => answer([]));
-  render(<ToastProvider><ConfirmProvider><KnowledgeProvider><Pages /></KnowledgeProvider></ConfirmProvider></ToastProvider>);
+  render(<ToastProvider><ConfirmProvider><BotsProvider><KnowledgeProvider><Pages /></KnowledgeProvider></BotsProvider></ConfirmProvider></ToastProvider>);
   fireEvent.click(await screen.findByRole('button', { name: 'Tạo bộ đầu tiên' }));
   fireEvent.change(screen.getByRole('textbox', { name: 'Tên bộ' }), { target: { value: ' Hợp đồng ' } });
   fireEvent.click(screen.getByRole('button', { name: 'Tạo bộ' }));
@@ -68,7 +73,7 @@ it('opens a new set and says that it was made', async () => {
 
 describe('the page of a set', () => {
   const show = async () => {
-    render(<ToastProvider><ConfirmProvider><KnowledgeProvider><Pages /></KnowledgeProvider></ConfirmProvider></ToastProvider>);
+    render(<ToastProvider><ConfirmProvider><BotsProvider><KnowledgeProvider><Pages /></KnowledgeProvider></BotsProvider></ConfirmProvider></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /^Vận hành kho/ }));
     return screen.findByRole<HTMLTextAreaElement>('textbox', { name: 'Câu hỏi cho bộ này' });
   };
@@ -167,10 +172,18 @@ describe('the store', () => {
   });
 });
 
+it('says which assistants lose a set before it is deleted', async () => {
+  render(<ToastProvider><ConfirmProvider><BotsProvider><KnowledgeProvider><Pages /></KnowledgeProvider></BotsProvider></ConfirmProvider></ToastProvider>);
+  fireEvent.click(await screen.findByRole('button', { name: /^Vận hành kho/ }));
+  fireEvent.click(await screen.findByRole('button', { name: 'Thêm lựa chọn cho Vận hành kho' }));
+  fireEvent.click(screen.getByRole('menuitem', { name: 'Xoá bộ này' }));
+  expect((await screen.findByRole('alertdialog')).textContent).toContain('2 trợ lý đang dùng bộ này');
+});
+
 describe('earlier questions', () => {
   const asked = (id: number, question: string) => new Answer({ id, question, reply: reply(`Trả lời ${question} [1]`), created_at: '2026-12-20T09:14:00+07:00' });
   const open = async () => {
-    render(<ToastProvider><ConfirmProvider><KnowledgeProvider><Pages /></KnowledgeProvider></ConfirmProvider></ToastProvider>);
+    render(<ToastProvider><ConfirmProvider><BotsProvider><KnowledgeProvider><Pages /></KnowledgeProvider></BotsProvider></ConfirmProvider></ToastProvider>);
     fireEvent.click(await screen.findByRole('button', { name: /^Vận hành kho/ }));
     await screen.findByRole('textbox', { name: 'Câu hỏi cho bộ này' });
   };

@@ -1,5 +1,6 @@
 // The states of the assistants for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { BOTS, BUILT_IN, LAN, OWN_TEMPLATE, TEMPLATES } from './fake-bots.mjs';
+import { fakeKnowledge } from './fake-knowledge.mjs';
 import { sendEvent } from './fake-chats.mjs';
 import { create as createFile, edit as editFile, step } from './fake-steps.mjs';
 import { modelsView } from './fake-models.mjs';
@@ -62,6 +63,9 @@ const files = (level) => async (page) => {
   await page.getByRole('main').getByText('Nâng cao', { exact: true }).scrollIntoViewIfNeeded();
 };
 
+/** The choice of knowledge sets in the editor. */
+const sets = async (page) => (await editor(page), await show(page, 'Tệp trên máy'));
+
 const recent = (title) => async (page) => {
   const unfold = page.getByRole('button', { name: 'Mở rộng' });
   if (await unfold.count()) await unfold.click();
@@ -107,6 +111,10 @@ export const BOTS_VIEWS = [
   ['bots-files-last', having({ folders: ['2'] }), files()],
   ['bots-files-gone', having({ folders: ['x'] }), files()],
   ['bots-files-none-allowed', { ...fresh(), folders: [] }, files()],
+  ['bots-sets', fresh(), sets],
+  ['bots-sets-picked', having({ sets: ['kho', 'dai'] }), sets],
+  ['bots-sets-most', { ...having({ sets: ['b1', 'b2', 'b3', 'b4', 'b5'] }), knowledge: fakeKnowledge({ sets: Array.from({ length: 7 }, (_, i) => ({ ...fakeKnowledge().sets[i % 3], id: `b${i + 1}` })) }) }, async (page) => (await sets(page), await show(page, /tối đa 5 bộ/))],
+  ['bots-sets-none', { ...fresh(), knowledge: fakeKnowledge({ sets: [] }) }, sets],
   ['bots-other-template', fresh(), async (page) => (await editor(page), await press(page, 'Đổi mẫu'))],
   ['bots-undo', fresh(), async (page) => {
     await editor(page);

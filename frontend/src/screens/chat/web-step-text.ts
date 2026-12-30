@@ -61,10 +61,13 @@ export function readableAddress(url: string): string | null {
   return readable === url ? null : readable.replace(/[\p{Cc}\p{Cf}]/gu, '\ufffd');
 }
 
-/** The pages read until now, numbered as Go does: the finished answer brings its own list. */
+/** What was read or found until now, with the numbers Go gave it: the finished answer brings its own list. */
 export function sourcesSoFar(steps: Step[]): Source[] {
-  const sources: Source[] = [];
-  for (const { tool, state, sites: [page] } of steps)
-    if (tool === 'web_read' && state === StepState.Done && page && !sources.some(({ url }) => url === page.url)) sources.push(new Source({ n: sources.length + 1, ...page }));
-  return sources;
+  const sources = new Map<number, Source>();
+  for (const { tool, state, sites: [page], numbers, detail } of steps) {
+    if (state !== StepState.Done) continue;
+    if (tool === 'web_read' && page && numbers[0]) sources.set(numbers[0], new Source({ n: numbers[0], ...page }));
+    if (tool === 'search_knowledge') detail.split('\n').forEach((title, i) => numbers[i] && sources.set(numbers[i], new Source({ n: numbers[i], title })));
+  }
+  return [...sources.values()];
 }

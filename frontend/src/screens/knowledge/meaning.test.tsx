@@ -12,11 +12,13 @@ import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
 import { SettingsProvider } from '../../lib/settings-context';
 import { ModelsProvider } from '../models/models-context';
+import { BotsProvider } from '../bots/bots-context';
 import { KnowledgeProvider } from './knowledge-context';
 import { KnowledgeScreen } from './knowledge-screen';
 import type { KnowledgeView } from './knowledge-view';
 
 vi.mock('../../api/localai/internal/api/knowledgeservice');
+vi.mock('../../api/localai/internal/api/botsservice');
 vi.mock('../../api/localai/internal/api/modelsservice');
 vi.mock('../../api/localai/internal/api/settingsservice');
 vi.mock('../chat/running-pills', () => ({ WaitingPill: ({ label }: { label: string }) => <p>{label}</p> }));
@@ -46,7 +48,7 @@ function Pages() {
 }
 
 async function show() {
-  render(<ToastProvider><ConfirmProvider><SettingsProvider><ModelsProvider><KnowledgeProvider><Pages /></KnowledgeProvider></ModelsProvider></SettingsProvider></ConfirmProvider></ToastProvider>);
+  render(<ToastProvider><ConfirmProvider><SettingsProvider><ModelsProvider><BotsProvider><KnowledgeProvider><Pages /></KnowledgeProvider></BotsProvider></ModelsProvider></SettingsProvider></ConfirmProvider></ToastProvider>);
   await act(async () => {});
 }
 

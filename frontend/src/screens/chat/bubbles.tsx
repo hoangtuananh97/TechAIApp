@@ -1,9 +1,11 @@
-import type { ReactNode } from 'react';
-import type { Source, Step } from '../../api/localai/internal/agent';
+import { useState, type ReactNode } from 'react';
+import type { Piece, Source, Step } from '../../api/localai/internal/agent';
 import { t } from '../../lib/translate';
+import { PieceDialog } from '../knowledge/piece-dialog';
 import { AnswerSteps } from './answer-steps';
 import { Citations, SourceList } from './cite';
 import { Doubts } from './doubted';
+import { Loose } from './loose';
 import { mergeSteps, type LiveAnswer } from './live-answer';
 import { plainMath } from './plain-math';
 import { ThinkingPill, WaitingPill } from './running-pills';
@@ -32,7 +34,9 @@ type AnswerProps = {
   steps?: Step[];
   sources?: Source[];
   doubts?: string[];
-  /** Opens one of them in the browser. Left out where the answer is not stored. */
+  /** Sentences that rest on none of the documents, as they stand in the text. */
+  loose?: string[];
+  /** Opens a page in the browser. Left out where the answer is not stored. */
   onOpenSource?: (source: Source) => void;
   writing: boolean;
   live?: LiveAnswer;
@@ -46,6 +50,7 @@ const NONE: string[] = [];
 
 /** What an assistant says, from the first sign of life to the finished text. `children` stand below it. */
 export function AnswerBody({ name, seq, writing, live, seconds, onAllow, onOpenSource, children, ...stored }: AnswerProps) {
+  const [piece, setPiece] = useState<Piece | null>(null);
   const said = live?.text ?? stored.text ?? '';
   const text = said.trim() ? said : '';
   const thinking = live?.thinking ?? stored.thinking ?? '';
@@ -54,18 +59,23 @@ export function AnswerBody({ name, seq, writing, live, seconds, onAllow, onOpenS
   const calling = live?.calling ?? '';
   const growing = writing && !calling;
   const idle = growing && !text && !thinking && !steps.some(isActive);
+  const opener = (source: Source) => {
+    const { piece } = source;
+    return piece ? () => setPiece(piece) : onOpenSource && (() => onOpenSource(source));
+  };
   return (
-    <Citations value={{ sources, open: writing ? undefined : onOpenSource }}>
+    <Citations value={{ sources, opener: writing ? undefined : opener }}>
       <div className="@container flex min-w-0 flex-1 flex-col items-stretch gap-2">
         <span className="sr-only">{name}</span>
         <AnswerSteps steps={steps} seq={seq} writing={writing} onAllow={onAllow} />
         {thinking && <ThinkingPill text={plainMath(thinking)} since={growing && !text ? (live?.thinkingSince ?? null) : null} seconds={live?.seconds ?? seconds ?? null} />}
-        {text && <Doubts value={writing ? NONE : (stored.doubts ?? NONE)}><TextBubble text={text} writing={growing} /></Doubts>}
+        {text && <Doubts value={writing ? NONE : (stored.doubts ?? NONE)}><Loose value={writing ? NONE : (stored.loose ?? NONE)}><TextBubble text={text} writing={growing} /></Loose></Doubts>}
         {writing && calling && <WaitingPill label={callingText(calling)} />}
         {idle && <WaitingPill label={steps.length ? t('step.next') : undefined} />}
         {!writing && <SourceList />}
         {children}
       </div>
+      {piece && <PieceDialog hit={{ ...piece, piece: piece.id, source: piece.document }} onClose={() => setPiece(null)} />}
     </Citations>
   );
 }

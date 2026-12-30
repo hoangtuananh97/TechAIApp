@@ -1,7 +1,7 @@
 // What an assistant does with files, in the chat, for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { BUILT_IN } from './fake-bots.mjs';
 import { sendEvent } from './fake-chats.mjs';
-import { create, edit, running, step } from './fake-steps.mjs';
+import { create, edit, lookUp, running, step } from './fake-steps.mjs';
 
 const open = (title) => (page) => page.getByRole('region', { name: 'Trò chuyện gần đây' }).getByRole('button', { name: title }).first().click();
 const fresh = (page) => page.getByRole('button', { name: 'Trò chuyện mới', exact: true }).click();
@@ -53,6 +53,18 @@ export const STEP_VIEWS = [
     await page.waitForTimeout(300);
   }],
   ['chat-steps-stopped', {}, open('Đọc hết các hợp đồng')],
+  ['chat-known', {}, open('Hỏi về ngày nghỉ phép')],
+  ['chat-known-open', {}, unfold('Hỏi về ngày nghỉ phép', 'Đã tra bộ tri thức')],
+  ['chat-known-tip', {}, async (page) => (await open('Hỏi về ngày nghỉ phép')(page), await page.getByRole('main').locator('[data-loose]').first().hover(), await page.getByRole('tooltip').waitFor())],
+  ['chat-known-piece', {}, async (page) => (await open('Hỏi về ngày nghỉ phép')(page), await page.getByRole('button', { name: /^Nguồn 3/ }).last().click(), await page.getByRole('dialog').waitFor())],
+  ['chat-known-none', {}, open('Viết lời chúc')],
+  ['chat-known-failed', {}, unfold('Hỏi khi không tra được', 'Chưa tra được')],
+  ['chat-known-writing', {}, async (page) => {
+    await open('Đang tra bộ tri thức')(page);
+    await page.getByRole('button', { name: 'Dừng trả lời' }).waitFor();
+    await sendEvent(page, 'chat.step', { session: 'known_live', seq: 2, step: lookUp(1) });
+    await sendEvent(page, 'chat.delta', { session: 'known_live', seq: 2, n: 1, text: 'Bạn được nghỉ 12 ngày mỗi năm. [1] Khi xin nghỉ thì', thinking: '', calling: '' });
+  }],
   ['chat-folders-tip', {}, async (page) => (await fresh(page), await button(page).hover(), await page.getByRole('tooltip').waitFor())],
   ['chat-folders-menu', {}, menu],
   ['chat-folders-many', { folders: many }, menu],

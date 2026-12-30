@@ -1,6 +1,7 @@
 import type { Token, Tokens } from 'marked';
 import type { Source } from '../../api/localai/internal/agent';
 import { t } from '../../lib/translate';
+import { pieceName } from './cite';
 import { plainMath } from './plain-math';
 import { decoded, readMarkdown } from './read-markdown';
 import { plain } from './step-text';
@@ -12,11 +13,11 @@ import { plain } from './step-text';
 
 const escaped = (text: string) => decoded(text).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
 
-/** The whole answer in Markdown. The pages it refers to as [1] stand below it, because a file has no buttons. */
+/** The whole answer in Markdown. What it refers to as [1] stands below it, because a file has no buttons. */
 export function answerText(text: string, sources: Source[]): string {
   const words = plainMath(text).trim();
   if (sources.length === 0) return words;
-  const list = sources.map(({ n, title, host, url }) => `- [${n}] ${plain(title || host).replace(/\s+/g, ' ')}: ${url}`);
+  const list = sources.map(({ n, title, host, url, piece }) => `- [${n}] ${(piece ? pieceName(piece) : `${plain(title || host)}: ${url}`).replace(/\s+/g, ' ')}`);
   return `${words}\n\n## ${t('web.sources')}\n\n${list.join('\n')}`;
 }
 

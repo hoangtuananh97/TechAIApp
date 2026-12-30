@@ -6,9 +6,9 @@ export const TEMPLATES = JSON.parse(readFileSync(join(import.meta.dirname, '../.
 
 const like = (id) => {
   const { name, avatar, about, calls_self, calls_you, soul } = TEMPLATES.find((template) => template.id === id);
-  return { name, avatar, about, calls_self, calls_you, soul, template: id, model: '', chats: 0, access: 'write', folders: [] };
+  return { name, avatar, about, calls_self, calls_you, soul, template: id, model: '', chats: 0, access: 'write', folders: [], sets: [] };
 };
-export const BUILT_IN = { id: 'assistant', name: 'Trợ lý', avatar: 'assistant', about: 'Giúp việc chung', calls_self: '', calls_you: '', soul: '', template: '', model: '', chats: 12, access: 'write', folders: [] };
+export const BUILT_IN = { id: 'assistant', name: 'Trợ lý', avatar: 'assistant', about: 'Giúp việc chung', calls_self: '', calls_you: '', soul: '', template: '', model: '', chats: 12, access: 'write', folders: [], sets: [] };
 export const LAN = { ...like('translator'), id: 'lan', name: 'Cô Lan biên dịch', calls_self: 'cô', calls_you: 'em', chats: 18 };
 export const BOTS = [
   BUILT_IN,

@@ -5,6 +5,7 @@ import { ApplyTheme, asTheme } from '../lib/apply-theme';
 import { languageWasChanged } from '../lib/language';
 import { LeaveGuard, useLeaving } from '../lib/leave-guard';
 import { OpenFolders } from '../lib/open-folders';
+import { OpenKnowledge } from '../lib/open-knowledge';
 import { OpenModels, OpenPictures } from '../lib/open-models';
 import { OpenWebSites } from '../lib/open-web-sites';
 import { useSetting } from '../lib/settings-context';
@@ -62,6 +63,7 @@ export function AppShell({ info }: { info: AppInfo }) {
   const openModels = useCallback(() => open({ place: 'models' }), [open]);
   const openFolders = useCallback(() => open({ place: 'settings', section: 'folders' }), [open]);
   const openWebSites = useCallback(() => open({ place: 'settings', section: 'web' }), [open]);
+  const openKnowledge = useCallback(() => open({ place: 'knowledge', view: KNOWLEDGE_LIST }), [open]);
   const openPictures = useCallback((need: string) => open(need === 'fashion' ? { place: 'fashion' } : { place: 'pictures', work: need === 'image_edit' ? 'edit' : 'make' }), [open]);
   const openTranslate = (to: Tab) =>
     leave(() => {
@@ -89,7 +91,7 @@ export function AppShell({ info }: { info: AppInfo }) {
       <BotsProvider>
         <ChatProvider>
           <TranslateProvider><TranscriptsProvider><FashionProvider><PicturesProvider><SpeakProvider><KnowledgeProvider><WorkflowsProvider><ReportsProvider store={reports}>
-            <OpenModels value={openModels}><OpenPictures value={openPictures}><OpenFolders value={openFolders}><OpenWebSites value={openWebSites}>
+            <OpenModels value={openModels}><OpenPictures value={openPictures}><OpenFolders value={openFolders}><OpenWebSites value={openWebSites}><OpenKnowledge value={openKnowledge}>
               <ApplyTheme theme={theme} />
               <div className="flex min-h-0 flex-1 gap-2.5 p-2.5 pb-1.5">
                 <Sidebar
@@ -134,7 +136,7 @@ export function AppShell({ info }: { info: AppInfo }) {
                 {page.place === 'settings' && <SettingsScreen info={info} section={page.section} onSection={openSettings} />}
               </div>
               <ShellFooter session={page.place === 'chat' ? (session ?? '') : null} offlineMode={offlineMode} onOpen={() => openSettings('network')} onOpenAbout={() => openSettings('about')} onOpenModels={openModels} />
-            </OpenWebSites></OpenFolders></OpenPictures></OpenModels>
+            </OpenKnowledge></OpenWebSites></OpenFolders></OpenPictures></OpenModels>
           </ReportsProvider></WorkflowsProvider></KnowledgeProvider></SpeakProvider></PicturesProvider></FashionProvider></TranscriptsProvider></TranslateProvider>
         </ChatProvider>
       </BotsProvider>

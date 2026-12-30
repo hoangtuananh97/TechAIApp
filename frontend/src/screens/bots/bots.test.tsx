@@ -2,10 +2,11 @@ import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@t
 import { Events } from '@wailsio/runtime';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { App } from '../../app';
-import { AppInfo, BotsService, ChatService, FilesService, Folder, ModelsService, SettingsService, SystemService, TranslateService } from '../../api/localai/internal/api';
+import { AppInfo, BotsService, ChatService, FilesService, Folder, KnowledgeService, ModelsService, SettingsService, SystemService, TranslateService } from '../../api/localai/internal/api';
 import { Step, StepState } from '../../api/localai/internal/agent';
 import { Access, Bot } from '../../api/localai/internal/bots';
 import { Mode, State as FolderState } from '../../api/localai/internal/files';
+import { Set as KnowledgeSet } from '../../api/localai/internal/knowledge';
 import { Model, View } from '../../api/localai/internal/models';
 import { Message, Session, State } from '../../api/localai/internal/workflows/chat';
 
@@ -13,6 +14,7 @@ vi.mock('../../api/localai/internal/api/systemservice');
 vi.mock('../../api/localai/internal/api/chatservice');
 vi.mock('../../api/localai/internal/api/botsservice');
 vi.mock('../../api/localai/internal/api/filesservice');
+vi.mock('../../api/localai/internal/api/knowledgeservice');
 vi.mock('../../api/localai/internal/api/modelsservice');
 vi.mock('../../api/localai/internal/api/settingsservice');
 vi.mock('../../api/localai/internal/api/translateservice');
@@ -42,6 +44,7 @@ beforeEach(() => {
   vi.mocked(ChatService.ListSessions).mockImplementation(() => answer([new Session({ id: 's', title: 'Hợp đồng thuê', bot: 'lan', updated_at: at })]));
   vi.mocked(ChatService.GetMessages).mockImplementation(() => answer([]));
   vi.mocked(BotsService.ListBots).mockImplementation(() => answer([new Bot({ id: 'assistant', name: 'Trợ lý', avatar: 'assistant' }), lan]));
+  vi.mocked(KnowledgeService.List).mockImplementation(() => answer([]));
   vi.mocked(BotsService.ListTemplates).mockImplementation(() => answer([]));
 });
 
@@ -106,6 +109,28 @@ test('what it may open is a change like any other, and at least one picked folde
   expect(screen.getByRole<HTMLButtonElement>('checkbox', { name: /Báo giá/ }).disabled).toBe(true);
   fireEvent.click(save());
   await waitFor(() => expect(vi.mocked(BotsService.SaveBot).mock.lastCall?.[0]).toMatchObject({ access: 'read', folders: ['2'] }));
+});
+
+test('at most five knowledge sets are chosen, and one that is gone is forgotten', async () => {
+  vi.mocked(KnowledgeService.List).mockImplementation(() => answer(['1', '2', '3', '4', '5', '6'].map((id) => new KnowledgeSet({ id, name: `Bộ ${id}`, sources: 2 }))));
+  vi.mocked(BotsService.ListBots).mockImplementation(() => answer([new Bot({ ...lan, sets: ['gone', '1', '2', '3', '4'] })]));
+  vi.mocked(BotsService.SaveBot).mockImplementation(() => answer(lan));
+  await edit();
+  const box = (name: string) => screen.findByRole<HTMLButtonElement>('checkbox', { name: new RegExp(name) });
+  expect((await box('Bộ 6')).disabled).toBe(false);
+  fireEvent.click(await box('Bộ 5'));
+  expect((await box('Bộ 6')).disabled).toBe(true);
+  fireEvent.click(await box('Bộ 1'));
+  fireEvent.click(screen.getByRole('button', { name: 'Lưu trợ lý' }));
+  await waitFor(() => expect(vi.mocked(BotsService.SaveBot).mock.lastCall?.[0]).toMatchObject({ sets: ['2', '3', '4', '5'] }));
+});
+
+test('without knowledge sets the editor leads to them, and asks about changes first', async () => {
+  await edit();
+  fireEvent.change(nameField(), { target: { value: 'Khác' } });
+  await press('Tới Bộ tri thức');
+  await press('Không lưu');
+  expect(await screen.findByRole('heading', { level: 1, name: 'Bộ tri thức' })).toBeTruthy();
 });
 
 test('a new conversation goes to the chosen assistant, an old one stays with its own', async () => {

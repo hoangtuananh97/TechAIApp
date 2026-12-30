@@ -3,7 +3,7 @@ import { formatMoment } from '../../lib/format';
 import { t, type TextKey } from '../../lib/translate';
 import { isBarred, webAbout, webAsked, whyWebFailed } from './web-step-text';
 
-const TOOLS = ['list_folder', 'search_files', 'read_file', 'edit_file', 'create_file', 'web_search', 'web_read', 'get_time'] as const;
+const TOOLS = ['list_folder', 'search_files', 'read_file', 'edit_file', 'create_file', 'web_search', 'web_read', 'get_time', 'search_knowledge'] as const;
 type Tool = (typeof TOOLS)[number];
 /** A tool this page does not know is told in general words. */
 const known = (tool: string): Tool | 'other' => TOOLS.find((one) => one === tool) ?? 'other';
@@ -22,7 +22,7 @@ const WHY: Record<string, TextKey> = {
   timeout: 'step.why_timeout',
   write_failed: 'step.why_write_failed',
 };
-export const whyFailed = (step: Step) => t((onWeb(step.tool) && whyWebFailed(step)) || WHY[step.code] || 'step.why_other');
+export const whyFailed = (step: Step) => t((step.tool === 'search_knowledge' && step.code === 'unavailable' && 'step.why_no_knowledge') || (onWeb(step.tool) && whyWebFailed(step)) || WHY[step.code] || 'step.why_other');
 
 export const onWeb = (tool: string) => tool === 'web_search' || tool === 'web_read';
 export const isChange = (tool: string) => tool === 'edit_file' || tool === 'create_file';
@@ -65,6 +65,9 @@ export function stepTitle(step: Step): string {
   }
 }
 
+/** The app looks for the whole question, which can be long. Its details show all of it. */
+const shortened = (text: string) => (text.length <= 40 ? text : `${text.slice(0, 40).replace(/\s+\S*$/, '')}…`);
+
 /** What the step is about, next to its title. The card below a waiting one tells it better. */
 export function stepAbout(step: Step): string {
   const { tool, state, path, query, total, detail } = step;
@@ -72,6 +75,10 @@ export function stepAbout(step: Step): string {
   if (onWeb(tool)) return webAbout(step);
   const done = state === StepState.Done;
   if (tool === 'get_time') return done ? formatMoment(detail) : '';
+  if (tool === 'search_knowledge') {
+    const asked = t('step.query', { name: shortened(plain(query)) });
+    return done ? `${total ? t('step.pieces', { n: String(total) }) : t('step.pieces_none')} · ${asked}` : asked;
+  }
   if (tool === 'search_files') return t(done ? 'step.count_search_files' : 'step.query', { name: plain(query), n: String(total) });
   const { name } = splitPath(path);
   if (tool !== 'list_folder') return name;

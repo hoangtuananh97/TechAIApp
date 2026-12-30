@@ -149,6 +149,9 @@ func (c *Core) WindowDir() string {
 	return ""
 }
 
+// keepsHistory says whether texts that were translated or read aloud and reports can be opened again later.
+func (c *Core) keepsHistory() bool { return c.settings.Bool("history.keep") }
+
 // Deleted says whether the person deleted all data.
 func (c *Core) Deleted() bool { return errors.Is(c.problem(), errDeleted) }
 

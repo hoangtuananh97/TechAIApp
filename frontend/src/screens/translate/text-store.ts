@@ -1,5 +1,5 @@
 import { TranslateService, type Languages } from '../../api/localai/internal/api';
-import { TextResult } from '../../api/localai/internal/workflows/translate';
+import { KeptText, TextResult } from '../../api/localai/internal/workflows/translate';
 import { CallError, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';
 import { t } from '../../lib/translate';
@@ -16,7 +16,7 @@ export type TextState =
   | { status: 'failed'; code: string; message: string; parts: Parts };
 
 /** One pasted text at a time, as Go does. It lives above the pages, so it goes on while the person looks elsewhere. */
-export class TextStore extends Store<{ text: TextState }> {
+export class TextStore extends Store<{ text: TextState; /** What was translated before, the newest first; empty while it is not known. */ kept: KeptText[] }> {
   /** Pieces can overtake the answer that says which text they belong to. */
   private early: TextPiece[] = [];
   private ended = new Set<string>();
@@ -25,20 +25,55 @@ export class TextStore extends Store<{ text: TextState }> {
   /** The next answer for a refused one. It is shown when it is complete, so that the paragraph is not emptied and written again before the person's eyes. */
   private redo: { paragraph: number; text: string } | null = null;
 
+  /** The text that is or was translated last, and the id it has in the list of kept ones. */
+  private last: { id: string; text: string } | null = null;
+
   constructor() {
-    super({ text: { status: 'idle' } });
+    super({ text: { status: 'idle' }, kept: [] });
   }
+
+  /** The list is an extra on its page: when it cannot be read, everything else goes on without it. */
+  load = async () => {
+    try {
+      this.set({ kept: await unwrap(TranslateService.ListTexts(), []) });
+    } catch {
+      this.set({ kept: [] });
+    }
+  };
+
+  /** Whether nothing is lost when something else takes the place of this text. */
+  isKept = (text: string) => !text.trim() || (this.last?.text === text && this.state.kept.some(({ id }) => id === this.last?.id));
+
+  /** Shows a kept translation again. Null while another text is being translated. */
+  open = async (id: string): Promise<KeptText | null> => {
+    const kept = await unwrap(TranslateService.OpenText(id), new KeptText());
+    if (this.state.text.status === 'running') return null;
+    this.last = { id, text: kept.text };
+    this.set({ text: { status: 'done', result: kept.result } });
+    return kept;
+  };
+
+  remove = (id: string) => this.removeAll([id]);
+  removeAll = async (ids: string[]) => {
+    try {
+      for (const id of ids) await unwrap(TranslateService.DeleteText(id), false);
+    } finally {
+      await this.load();
+    }
+  };
 
   start = async (text: string, languages: Languages) => {
     if (this.state.text.status === 'running') return;
     this.early = [];
     this.ended.clear();
     this.begun = this.redo = null;
+    this.last = null;
     this.set({ text: { status: 'running', id: null, parts: {} } });
     try {
       const id = await unwrap(TranslateService.StartText(text, languages), '');
       const parts = this.early.filter((piece) => piece.id === id).reduce(this.add, {});
       this.early = [];
+      this.last = { id, text };
       this.set({ text: { status: 'running', id, parts } });
       if (this.ended.has(id)) await this.finish(id);
     } catch (error) {
@@ -94,6 +129,7 @@ export class TextStore extends Store<{ text: TextState }> {
     try {
       const result = await unwrap(TranslateService.GetText(id), new TextResult());
       this.set({ text: { status: 'done', result } });
+      await this.load();
     } catch (error) {
       this.fail(error);
     }

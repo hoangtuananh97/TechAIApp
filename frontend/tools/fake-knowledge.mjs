@@ -42,7 +42,16 @@ export const REPLIES = {
   nothing: { found: false, text: '', sources: [], dropped: 0 },
 };
 
+export const answered = (id, question, reply = REPLIES.found, back = 0) => ({ id, question, reply, created_at: day(back, 8) });
+export const ASKED = [
+  answered(5, 'Khi nào phải gọi khách xác nhận địa chỉ?'),
+  answered(4, 'Giá thuê kho năm sau là bao nhiêu?', REPLIES.nothing, 1),
+  answered(3, 'Ai phụ trách việc gọi khách, và nếu người đó nghỉ thì ai làm thay trong những ngày cuối năm khi đơn nhiều gấp đôi ngày thường?', REPLIES.dropped, 2),
+  answered(2, 'Mấy giờ đơn phải rời kho?', REPLIES.dropped, 3),
+];
+
 export const fakeKnowledge = (more = {}) => ({
+  answers: {}, // by set
   sets: SETS,
   sources: SOURCES,
   replies: [REPLIES.found], // one after the other; the last one stays
@@ -57,13 +66,18 @@ export const CHANGES_KNOWLEDGE = new Set(['Create', 'Rename', 'Delete', 'Drop', 
 export function knowledgeCalls(state) {
   const knowledge = { ...state.knowledge }; // a view is opened several times, each time as it was
   let asked = 0;
+  const count = (id) => {
+    const [last] = knowledge.answers[id] ?? [];
+    return { asked: knowledge.answers[id]?.length ?? 0, ...(last && { question: last.question, asked_at: last.created_at }) };
+  };
+  const say = (id, answers) => ((knowledge.answers = { ...knowledge.answers, [id]: answers }), true);
   const change = (id, to) => (knowledge.sets = knowledge.sets.map((one) => (one.id === id ? { ...one, ...to } : one)));
   const keep = (id, sources) => {
     knowledge.sources = { ...knowledge.sources, [id]: sources };
     change(id, { sources: sources.length, updated_at: new Date().toISOString() });
   };
   return {
-    'KnowledgeService.List': () => knowledge.sets,
+    'KnowledgeService.List': () => knowledge.sets.map((one) => ({ ...one, ...count(one.id) })),
     'KnowledgeService.Create': (name, about) => {
       const made = set('moi', name, about, 0, new Date().toISOString());
       knowledge.sets = [made, ...knowledge.sets];
@@ -79,6 +93,13 @@ export function knowledgeCalls(state) {
     'KnowledgeService.Drop': (id, gone) => (keep(id, knowledge.sources[id].filter((one) => one.id !== gone)), true),
     'KnowledgeService.Open': (id) => (state.opened.push(id), true),
     'KnowledgeService.Search': (_id, text) => (/khong co/.test(text) ? [] : knowledge.hits),
-    'KnowledgeService.Ask': () => knowledge.replies[Math.min(asked++, knowledge.replies.length - 1)],
+    'KnowledgeService.Ask': (id, question) => {
+      const made = answered(100 + asked, question, knowledge.replies[Math.min(asked++, knowledge.replies.length - 1)]);
+      say(id, [made, ...(knowledge.answers[id] ?? [])]);
+      return made;
+    },
+    'KnowledgeService.Answers': (id) => knowledge.answers[id] ?? [],
+    'KnowledgeService.Forget': (gone) => (Object.entries(knowledge.answers).forEach(([id, all]) => say(id, all.filter((one) => one.id !== gone))), true),
+    'KnowledgeService.ForgetAll': (id) => say(id, []),
   };
 }

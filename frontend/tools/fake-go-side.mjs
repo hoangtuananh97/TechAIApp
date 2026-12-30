@@ -21,7 +21,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     os: 'darwin',
     problem: null,
     refuse: {}, // call name -> message, or { code, message_vi }
-    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', ...settings },
+    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', ...settings },
     startAtLogin: false,
     picks: true,
     folders: [

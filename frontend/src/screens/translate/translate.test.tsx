@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { Events } from '@wailsio/runtime';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { ChatService, TranslateService } from '../../api/localai/internal/api';
-import { Item, TextResult } from '../../api/localai/internal/workflows/translate';
+import { Item, KeptText, TextResult } from '../../api/localai/internal/workflows/translate';
 import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
 import { ChatProvider } from '../chat/chat-context';
@@ -36,6 +36,7 @@ beforeEach(() => {
   vi.mocked(ChatService.ListSessions).mockImplementation(() => answer([]));
   vi.mocked(TranslateService.ListDocuments).mockImplementation(() => answer([]));
   vi.mocked(TranslateService.ListTerms).mockImplementation(() => answer([]));
+  vi.mocked(TranslateService.ListTexts).mockImplementation(() => answer([]));
 });
 
 test('pieces and even the end may come before StartText has answered', async () => {
@@ -74,6 +75,34 @@ test('reset empties only its own paragraph', async () => {
   store.onPiece(piece(2, 'Ba bốn ', true));
   store.onPiece(piece(2, 'năm'));
   expect(store.state.text).toMatchObject({ parts: { 2: 'Ba bốn năm' } });
+});
+
+test('an earlier translation is opened with its languages, and a text that is not kept is asked about first', async () => {
+  const kept = new KeptText({ id: 'k', asked: 'ko', source: 'ko', target: 'en', text: 'Bản gốc cũ', result: new TextResult({ text: 'An old one', source: 'ko' }), created_at: '2026-12-20T09:14:00+07:00' });
+  vi.mocked(TranslateService.ListTexts).mockImplementation(() => answer([kept]));
+  vi.mocked(TranslateService.OpenText).mockImplementation(() => answer(kept));
+  show('text');
+  const field = await screen.findByRole<HTMLTextAreaElement>('textbox');
+  const open = await screen.findByRole('button', { name: 'Mở bản dịch của: Bản gốc cũ' });
+  fireEvent.change(field, { target: { value: 'Đang gõ dở' } });
+  fireEvent.click(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Huỷ' }));
+  expect(TranslateService.OpenText).not.toHaveBeenCalled();
+  expect(field.value).toBe('Đang gõ dở');
+  fireEvent.click(open);
+  fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Thay' }));
+  expect(await screen.findByText('An old one')).toBeTruthy();
+  expect(field.value).toBe('Bản gốc cũ');
+  // It is in the list, so nothing is lost by opening one again.
+  await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(open);
+  await waitFor(() => expect(TranslateService.OpenText).toHaveBeenCalledTimes(2));
+  expect(screen.queryByRole('dialog')).toBeNull();
+  vi.mocked(TranslateService.StartText).mockImplementation(() => answer('t'));
+  await waitFor(() => expect((open as HTMLButtonElement).disabled).toBe(false));
+  fireEvent.click(screen.getByRole('button', { name: 'Dịch' }));
+  await waitFor(() => expect(TranslateService.StartText).toHaveBeenCalledWith('Bản gốc cũ', { source: 'ko', target: 'en' }));
+  expect((open as HTMLButtonElement).disabled).toBe(true);
 });
 
 test('a text can be copied only after the checked translation is in', async () => {

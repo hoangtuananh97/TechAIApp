@@ -46,6 +46,8 @@ func (c *Core) openTranslations(ctx context.Context) error {
 		First: func(s llm.Source) llm.Source { return c.behind.First(c.sounds.First(c.shop.First(s))) },
 		Turn:  c.heavy.Take,
 		Emit:  c.emit,
+		Keep:  c.keepsHistory,
+		Lost:  func(error) { c.log.Fail("translate.not_kept") },
 	})
 	return nil
 }
@@ -76,6 +78,20 @@ func (s *TranslateService) StopText(id string) Result[bool] {
 // GetText returns the checked translation after translate.text_done. Pieces shown before are not checked yet.
 func (s *TranslateService) GetText(id string) Result[translate.TextResult] {
 	return with(s.core, "GetText", func() (translate.TextResult, error) { return s.core.desk.TextOf(id) })
+}
+
+// ListTexts returns the pasted texts that were translated, the newest first and only with their beginnings.
+func (s *TranslateService) ListTexts(ctx context.Context) Result[[]translate.KeptText] {
+	return with(s.core, "ListTexts", func() ([]translate.KeptText, error) { return s.core.desk.Texts(ctx) })
+}
+
+// OpenText returns a whole text with its translation.
+func (s *TranslateService) OpenText(ctx context.Context, id string) Result[translate.KeptText] {
+	return with(s.core, "OpenText", func() (translate.KeptText, error) { return s.core.desk.KeptText(ctx, id) })
+}
+
+func (s *TranslateService) DeleteText(ctx context.Context, id string) Result[bool] {
+	return s.do("DeleteText", func() error { return s.core.desk.RemoveText(ctx, id) })
 }
 
 // PickedFile stands for a file the person chose. The page gets no path, so it can only name files that were really chosen.

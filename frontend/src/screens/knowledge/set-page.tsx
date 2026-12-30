@@ -3,6 +3,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Hit, Set as KnowledgeSet, Source } from '../../api/localai/internal/knowledge';
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';
+import { ClearAll } from '../../components/clear-all';
 import { useConfirm } from '../../components/confirm-dialog';
 import { Empty } from '../../components/empty';
 import { FileBadge } from '../../components/file-badge';
@@ -23,6 +24,7 @@ import { SetDialog } from './set-dialog';
 import { useAddDocuments } from './use-add-documents';
 
 const NONE: Exchange[] = [];
+const FEW = 3;
 
 /** One set: questions on top, the documents they are answered from below. */
 export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void }) {
@@ -30,6 +32,8 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
   const store = useKnowledgeStore();
   const sources = useKnowledge((state) => state.sources[id]);
   const exchanges = useKnowledge((state) => state.exchanges[id] ?? NONE);
+  const unread = useKnowledge((state) => state.unread[id]);
+  const [all, setAll] = useState(false);
   const adding = useKnowledge((state) => state.adding[id]);
   const [question, setQuestion] = useState('');
   const [mode, setMode] = useState<'start' | 'search' | 'back'>('start'); // back: what had the focus is gone, so the keyboard goes on in the question
@@ -41,12 +45,14 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
   const { run } = useAction();
   const add = useAddDocuments(id);
   useEffect(() => void store.loadSources(id), [store, id]);
+  useEffect(() => void store.loadAnswers(id), [store, id]);
 
   const documents = sources?.status === 'ready' ? sources.data : [];
   const count = sources?.status === 'ready' ? documents.length : set.sources;
   const canAsk = documents.some(({ error }) => !error);
   const searching = mode === 'search' && canAsk;
   const running = exchanges.some(isRunning);
+  const over = exchanges.length - (running ? 1 : 0);
   const free = adding === undefined;
 
   /** The button that was pressed changes or goes away. */
@@ -63,6 +69,9 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
       danger: true,
     });
     if (yes && (await run(() => store.drop(id, source.id), t('knowledge.dropped_out')))) addButton.current?.focus();
+  };
+  const forget = async (exchange: Exchange) => {
+    if (await confirm({ title: t('knowledge.forget_title'), text: t('knowledge.forget_text'), confirmLabel: t('flow.delete'), danger: true })) await run(() => store.forget(id, exchange));
   };
   const remove = async () => {
     const yes = await confirm({ title: t('knowledge.delete_title'), text: t('knowledge.delete_text'), thing: { icon: BookOpen, title: name, detail: t('knowledge.count', { n: String(count) }) }, confirmLabel: t('knowledge.delete'), danger: true });
@@ -97,11 +106,14 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
                 onStop={thenType(() => store.stop(id))}
               />
             )}
+            {unread && <LoadFailed message={unread} onRetry={() => void store.loadAnswers(id)} />}
             {exchanges.length > 0 && (
               <section aria-label={t('knowledge.answers')} aria-live="polite" className="flex flex-col gap-3">
-                {exchanges.map((exchange) => (
-                  <ExchangeCard key={exchange.id} exchange={exchange} onShow={(hit) => setShown({ hit })} onAgain={running ? undefined : thenType(() => store.again(id, exchange))} onAdd={free ? () => void add() : undefined} />
+                {over > 1 && <div className="flex items-center"><h3 className="flex-1 text-[15px] font-semibold">{t('knowledge.answers')}</h3><ClearAll count={over} onClear={() => store.forgetAll(id)} /></div>}
+                {(all ? exchanges : exchanges.slice(0, FEW)).map((exchange) => (
+                  <ExchangeCard key={exchange.id} exchange={exchange} onShow={(hit) => setShown({ hit })} onAgain={running ? undefined : thenType(() => store.again(id, exchange))} onAdd={free ? () => void add() : undefined} onForget={isRunning(exchange) ? undefined : () => void forget(exchange)} />
                 ))}
+                {!all && exchanges.length > FEW && <Button size="sm" variant="ghost" className="self-start" onClick={() => setAll(true)}>{t('earlier.see_all', { n: String(exchanges.length) })}</Button>}
               </section>
             )}
             {(!sources || sources.status === 'loading') && <Loading />}

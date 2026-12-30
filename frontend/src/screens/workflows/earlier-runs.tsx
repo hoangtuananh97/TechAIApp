@@ -1,23 +1,18 @@
 import { FilePlus2, RotateCcw, Trash2 } from 'lucide-react';
-import { useState } from 'react';
 import type { RunInfo } from '../../api/localai/internal/flow';
 import { Button } from '../../components/button';
-import { Card } from '../../components/card';
-import { ClearAll } from '../../components/clear-all';
 import { useConfirm } from '../../components/confirm-dialog';
+import { EarlierList } from '../../components/earlier-list';
 import { IconButton } from '../../components/icon-button';
 import { useToast } from '../../components/toast';
 import { formatCount } from '../../lib/count-letters';
 import { formatDuration, formatMoment } from '../../lib/format';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
-import { LONG_LIST } from './long-list';
 import { RunStateIcon } from './node-state-icon';
 import { lookOfRun } from './run-look';
 import { isActive } from './run-states';
 import { useWorkflows, useWorkflowsStore } from './workflows-context';
-
-const FEW = 3;
 
 type Props = { workflow: string; /** The run on the page, which is not listed once more. */ except?: string; /** null: the form. */ onOpen: (run: string | null) => void };
 
@@ -25,16 +20,9 @@ type Props = { workflow: string; /** The run on the page, which is not listed on
 export function EarlierRuns({ workflow, except, onOpen }: Props) {
   const store = useWorkflowsStore();
   const known = useWorkflows((state) => state.runs[workflow]);
-  const [all, setAll] = useState(false);
   const runs = known?.filter(({ id }) => id !== except) ?? [];
-  if (!runs.length) return null;
   const over = runs.filter(({ state }) => !isActive(state)).map(({ id }) => id);
-  return (
-    <Card title={t('flow.earlier')} actions={<ClearAll count={over.length} onClear={() => store.removeRuns(workflow, over)} />}>
-      <ul className={all ? LONG_LIST : undefined}>{(all ? runs : runs.slice(0, FEW)).map((one) => <RunRow key={one.id} run={one} onOpen={onOpen} />)}</ul>
-      {!all && runs.length > FEW && <Button variant="ghost" size="sm" className="mt-2" onClick={() => setAll(true)}>{t('flow.see_all', { n: String(runs.length) })}</Button>}
-    </Card>
-  );
+  return <EarlierList title={t('flow.earlier')} rows={runs.map((one) => <RunRow key={one.id} run={one} onOpen={onOpen} />)} count={over.length} onClear={() => store.removeRuns(workflow, over)} />;
 }
 
 const tellFiles = ({ files = 0, first = '' }: RunInfo) => (files > 1 ? t('flow.run_files', { name: first, n: formatCount(files - 1) }) : first);

@@ -24,7 +24,7 @@ type TextResult struct {
 }
 
 // TranslateText translates a short text with the same prompt, glossary and checks as a document. on may be nil.
-// It writes nothing to the disk: a pasted text has no entry that the person could delete later.
+// It writes nothing to the disk. The desk keeps the finished translation, where the person can delete it.
 func (t *Translator) TranslateText(ctx context.Context, text string, o Options, on func(TextEvent)) (TextResult, error) {
 	if err := o.check(); err != nil {
 		return TextResult{}, err

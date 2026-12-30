@@ -79,6 +79,8 @@ var keys = map[string]kind{
 	"power.pause_on_battery_below_percent": number(20, 0, 100),
 	"power.cool_runs":                      onOff(true), // long work rests between its pieces
 	"power.keep_awake_during_runs":         onOff(true),
+	"history.keep":                         onOff(true),       // texts that were translated, texts read aloud and reports can be opened again; answers from documents always can
+	"speak.keep_gb":                        number(2, 1, 500), // room for what was read aloud; of older readings only the words stay
 	"disk.min_free_gb":                     number(2, 1, 500),
 
 	"speech.keep_audio_after_transcription": choice("ask", "keep", "delete"),

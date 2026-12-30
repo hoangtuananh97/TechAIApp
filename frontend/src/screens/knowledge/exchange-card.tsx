@@ -1,11 +1,13 @@
-import { CircleStop, EyeOff, MessageSquare, Plus, RotateCcw, SearchX } from 'lucide-react';
+import { CircleStop, EyeOff, MessageSquare, Plus, RotateCcw, SearchX, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Hit, Reply } from '../../api/localai/internal/knowledge';
 import { Button } from '../../components/button';
 import { Card } from '../../components/card';
 import { FailureCard } from '../../components/failure-card';
+import { IconButton } from '../../components/icon-button';
 import { Note } from '../../components/note';
 import { FOCUS } from '../../lib/class-names';
+import { formatMoment } from '../../lib/format';
 import { t } from '../../lib/translate';
 import { WaitingPill } from '../chat/running-pills';
 import { CitedText } from './cited-text';
@@ -18,14 +20,16 @@ type Props = {
   onAgain?: () => void;
   /** Missing while documents are being added. */
   onAdd?: () => void;
+  /** Missing while it is being answered. */
+  onForget?: () => void;
 };
 
 /** A question and what the documents say to it. */
-export function ExchangeCard({ exchange: { question, outcome }, onShow, onAgain, onAdd }: Props) {
+export function ExchangeCard({ exchange: { question, outcome, at }, onShow, onAgain, onAdd, onForget }: Props) {
   const again = onAgain && <Button size="sm" icon={RotateCcw} onClick={onAgain}>{t('knowledge.again')}</Button>;
   return (
     <div className="[overflow-wrap:anywhere]">
-      <Card title={question} icon={MessageSquare}>
+      <Card title={question} icon={MessageSquare} actions={onForget && <><span className="text-caption text-text-muted">{formatMoment(at)}</span><IconButton size="sm" icon={Trash2} label={t('knowledge.forget', { question })} onClick={onForget} /></>}>
         {outcome.status === 'running' && <Waiting />}
         {outcome.status === 'stopped' && (
           <div className="flex min-h-8 items-center gap-1.5 text-[13px] text-text-secondary">

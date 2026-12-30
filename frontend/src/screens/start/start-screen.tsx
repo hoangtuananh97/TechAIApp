@@ -12,6 +12,7 @@ import { t } from '../../lib/translate';
 import { useChatStore } from '../chat/chat-context';
 import { isBlank } from '../chat/draft';
 import { useFashion } from '../fashion/fashion-context';
+import { useKnowledgeStore } from '../knowledge/knowledge-context';
 import type { Role } from '../models/model-actions';
 import { useModels, useModelsStore } from '../models/models-context';
 import { tellUnused } from '../models/unused-card';
@@ -28,20 +29,22 @@ import { Unfinished } from './unfinished';
 import { JobCard, type JobModel } from './job-card';
 import { JOB_GROUPS, jobOn, LOOKS, needsNvidia, type Job, type Look, type Opens } from './jobs';
 
-type Props = { os: string; onNewChat: () => void; onReports: () => void; onPapers: () => void; onChat: () => void; onBots: () => void; onKnowledge: () => void; onTranslate: (tab: Tab) => void; onTranscribe: () => void; onMeeting: () => void; onFashion: () => void; onPictures: (work: Work) => void; onSpeak: () => void; onWorkflow: (view: WorkflowsView) => void };
+type Props = { os: string; onNewChat: () => void; onReports: () => void; onPapers: () => void; onChat: () => void; onBots: () => void; onKnowledge: () => void; onSet: (set: string) => void; onTranslate: (tab: Tab) => void; onTranscribe: () => void; onMeeting: () => void; onFashion: () => void; onPictures: (work: Work) => void; onSpeak: () => void; onWorkflow: (view: WorkflowsView) => void };
 
 /** Workflows that a job on this page opens: a search shows them once. */
 const BEHIND_JOBS = [CARDS_WORKFLOW, MEETING_WORKFLOW, PAPERS_WORKFLOW];
 
-export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots, onKnowledge, onTranslate, onTranscribe, onMeeting, onFashion, onPictures, onSpeak, onWorkflow }: Props) {
+export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots, onKnowledge, onSet, onTranslate, onTranscribe, onMeeting, onFashion, onPictures, onSpeak, onWorkflow }: Props) {
   const store = useModelsStore();
   const chat = useChatStore();
   const view = useModels((state) => state.view);
   const workflowsStore = useWorkflowsStore();
+  const knowledgeStore = useKnowledgeStore();
   const list = useWorkflows((state) => state.list);
   const [query, setQuery] = useState('');
   useEffect(() => void store.load(), [store]);
   useEffect(() => void workflowsStore.load(), [workflowsStore]);
+  useEffect(() => void knowledgeStore.load(), [knowledgeStore]);
   const models = view.status === 'ready' ? view.data.models : null;
   const modelFor = (role: Role) => (view.status === 'ready' ? jobModel(view.data, role) : null);
   const unused = view.status === 'ready' ? tellUnused(view.data.machine) : null;
@@ -76,7 +79,7 @@ export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots
         {unused && <StateIcon icon={TriangleAlert} tone="slow" label={`${unused.title}. ${unused.text}`} />}
       </div>
       <SearchField label={t('start.search')} value={query} onChange={setQuery} />
-      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} />}
+      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} onText={() => onTranslate('text')} onSet={onSet} />}
       {searching && foundJobs.length + foundWorkflows.length === 0 && <NothingFound query={query} />}
       {searching && foundJobs.length > 0 && (
         <section aria-labelledby="found-jobs" className="flex flex-col gap-2.5">

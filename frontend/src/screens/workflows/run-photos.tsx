@@ -8,7 +8,7 @@ import { cn, FOCUS } from '../../lib/class-names';
 import { formatCount } from '../../lib/count-letters';
 import { t } from '../../lib/translate';
 import type { Graph } from './graph';
-import { LONG_LIST } from './long-list';
+import { LONG_LIST } from '../../components/long-list';
 import { PictureTile } from './picture-tile';
 import { readFiles } from './run-files';
 

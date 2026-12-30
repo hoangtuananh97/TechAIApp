@@ -35,10 +35,20 @@ export const TERMS = [
   { id: 3, source_lang: '', target_lang: 'vi', source: 'Samsung SmartThings Wi-Fi Hub thế hệ thứ hai', target: 'Samsung', do_not_translate: true },
 ];
 
+const kept = (id, text, source, target, created_at) => ({ id, asked: '', source, target, text, result: { text: 'Xin chào anh Hùng.\n\nBên em xin gửi báo giá lắp cửa nhôm, tổng cộng 24.500.000 đ.', source, failed: [] }, created_at });
+/** Texts that were translated before. */
+export const TEXTS = [
+  kept('t1', 'Dear Mr. Hung,\n\nPlease find attached our quotation for the aluminium doors, VND 24,500,000 in total.', 'en', 'vi', '2026-12-28T15:20:00+07:00'),
+  kept('t2', 'Kho nghỉ Tết từ ngày 28 tháng Chạp tới hết mùng 5, khách cần giao gấp xin gọi số trực và báo trước ít nhất một ngày để chúng tôi xếp xe', 'vi', 'en', '2026-12-22T10:02:00+07:00'),
+  kept('t3', '请在星期五之前确认交货日期。', 'zh', 'vi', '2026-12-19T09:40:00+07:00'),
+  kept('t4', 'Cảm ơn anh', 'vi', 'ja', '2026-12-18T09:40:00+07:00'),
+];
+
 export const fakeTranslations = (more = {}) => ({
   documents: [],
   result: RESULTS.clean,
   terms: [],
+  texts: [],
   picked: { token: 'token', name: 'hop-dong-thue-kho.docx', size: 1_240_000 }, // null: the person cancelled
   saved: 'noi-quy-nha-kho.vi (2).docx',
   text: { text: 'Xin chào anh Hùng.\n\nBên em xin gửi báo giá lắp cửa nhôm, tổng cộng 24.500.000 đ.', source: 'en', failed: [] },
@@ -52,6 +62,9 @@ export function translateCalls(state) {
     'TranslateService.StartText': () => 'text',
     'TranslateService.StopText': () => true,
     'TranslateService.GetText': () => translate.text,
+    'TranslateService.ListTexts': () => translate.texts,
+    'TranslateService.OpenText': (id) => translate.texts.find((one) => one.id === id),
+    'TranslateService.DeleteText': (id) => ((translate.texts = translate.texts.filter((one) => one.id !== id)), true),
     'TranslateService.PickDocument': () => translate.picked,
     'TranslateService.StartDocument': (_token, { source, target }) => {
       const id = `new-${translate.documents.length}`;

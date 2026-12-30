@@ -16,7 +16,7 @@ import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useAppEvent, type WorkflowCopying } from '../../lib/use-app-event';
 import { filesIn, type FormField } from './form-values';
-import { LONG_LIST } from './long-list';
+import { LONG_LIST } from '../../components/long-list';
 
 type Props = { workflow: string; field: FormField & { control: 'files' }; value: unknown; error?: string; /** how: the new value, made from what stands there now. It is asked at once. */ onChange: (how: (now: unknown) => FileRef | FileRef[] | undefined) => void; /** What the chosen files still need. */ children?: ReactNode };
 

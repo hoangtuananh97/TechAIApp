@@ -137,6 +137,12 @@ func mark(list []Model, id string, set func(*Model)) {
 // best suggests what to fetch for a role: among the starters if it has any that run here, and there among the models our tests passed,
 // or among all that can be fetched while none has.
 func (h *Hub) best(m fit.Machine, role llm.Role) string {
+	if role == llm.Embed {
+		if md := h.finder(m, nil); md != nil {
+			return md.ID
+		}
+		return ""
+	}
 	if id := h.bestOf(m, role, true); id != "" {
 		return id
 	}

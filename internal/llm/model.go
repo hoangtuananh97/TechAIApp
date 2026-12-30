@@ -21,6 +21,8 @@ const (
 	Read Role = "ocr"
 	// Speech is for models that do nothing but write down recordings. They are not language models and run in an engine of their own.
 	Speech Role = "speech"
+	// Embed turns a text into numbers that stand for what it says, see Embedder. Its models do nothing else.
+	Embed Role = "embed"
 )
 
 // Message is one turn. Text from files or web pages is data: it goes in a user message, never in a system one.
@@ -117,6 +119,12 @@ type Model interface {
 	Count(ctx context.Context, r Request) (int, error)
 	// Generate answers. onPiece may be nil; it is called from one goroutine, in order.
 	Generate(ctx context.Context, r Request, onPiece func(Piece)) (Answer, error)
+}
+
+// Embedder is what a Model used as Embed can do besides.
+type Embedder interface {
+	// Embed returns a vector of length 1 for each text. It gives ErrTooLong when one of them does not fit in the window.
+	Embed(ctx context.Context, texts []string) ([][]float32, error)
 }
 
 type preferred struct{}

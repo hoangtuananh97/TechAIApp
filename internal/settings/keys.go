@@ -64,6 +64,7 @@ var keys = map[string]kind{
 	"models.translate": text("auto"),
 	"models.speech":    text("auto"),
 	"models.ocr":       text("auto"),
+	"models.embed":     text("auto"),
 
 	"chat.compact":                 choice("auto", "manual"),
 	"chat.compact_prepare_percent": number(60, 30, 90),

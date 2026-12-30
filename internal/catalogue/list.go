@@ -80,11 +80,18 @@ type Model struct {
 	Quality   Quality `json:"quality"`
 	Licence   Licence `json:"licence"`
 	MinEngine string  `json:"min_engine"`
+	Prefix    Prefix  `json:"prefix,omitzero"`
 	// Engine is the ID of the engine pack that this model needs instead of the engine of the app. Parse puts the files of the pack before its own.
 	Engine string `json:"engine,omitempty"`
 	Status Status `json:"status"`
 	// Unverified names the parts that still lack a real figure or check: files, memory or licence.
 	Unverified []string `json:"unverified"`
+}
+
+// Prefix is what a model that finds text by its meaning was trained to see in front of a question and in front of a text that is searched.
+type Prefix struct {
+	Question string `json:"question"`
+	Text     string `json:"text"`
 }
 
 // File is one file of a model or pack. Part says what it is for: main, vision, text_encoder and so on.

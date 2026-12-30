@@ -80,7 +80,7 @@ func (m *Model) check() error {
 	bad := func(what string) error { return invalid("model %s: %s", m.ID, what) }
 	c := m.Licence
 	switch {
-	case m.NameVI == "", !texts(m.NameVI, m.Quant, m.MinEngine, m.Quality.LabelVI, m.Quality.GateRun, c.SPDX, c.URL, c.ReadFrom, c.NoticeFile,
+	case m.NameVI == "", !texts(m.NameVI, m.Quant, m.MinEngine, m.Quality.LabelVI, m.Quality.GateRun, m.Prefix.Question, m.Prefix.Text, c.SPDX, c.URL, c.ReadFrom, c.NoticeFile,
 		c.Territory, c.Attribution, c.OutputTerms, c.RevenueLimit, c.CheckedBy, c.CheckedOn):
 		return bad("text")
 	case !idShape.MatchString(m.Family):

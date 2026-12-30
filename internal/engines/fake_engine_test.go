@@ -115,6 +115,23 @@ func fakeEngine() {
 		_ = json.NewDecoder(r.Body).Decode(&q)
 		fmt.Fprintf(w, `{"input_tokens":%d}`, words(q))
 	})
+	mux.HandleFunc("POST "+pathEmbed, func(w http.ResponseWriter, r *http.Request) {
+		var q struct{ Input []string }
+		_ = json.NewDecoder(r.Body).Decode(&q)
+		var data []string
+		for i, text := range slices.Backward(q.Input) { // the order is not promised
+			if len(text) > n {
+				w.WriteHeader(http.StatusInternalServerError)
+				fmt.Fprint(w, `{"error":{"type":"server_error","message":"input (900 tokens) is too large to process. increase the physical batch size"}}`)
+				return
+			}
+			data = append(data, fmt.Sprintf(`{"index":%d,"embedding":[%d,4]}`, i, len(text)))
+		}
+		if q.Input[0] == "short" {
+			data = data[1:]
+		}
+		fmt.Fprintf(w, `{"data":[%s]}`, strings.Join(data, ","))
+	})
 	mux.HandleFunc("POST "+pathGenerate, func(w http.ResponseWriter, r *http.Request) {
 		var q question
 		_ = json.NewDecoder(r.Body).Decode(&q)

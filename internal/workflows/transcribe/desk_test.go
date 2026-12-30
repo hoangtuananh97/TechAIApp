@@ -135,9 +135,10 @@ func TestDesk(t *testing.T) {
 	if n := len(got.Text); n < 5 || got.DoneMS != got.LengthMS || got.Text[1].StartMS <= got.Text[0].StartMS {
 		t.Fatalf("%+v", got)
 	}
-	if left, _ := filepath.Glob(filepath.Join(storage.CacheDir(st.Dir), "sound-*")); len(left) != 0 {
-		t.Fatal("the sound of a finished recording is left", left)
-	}
+	until("rid of the sound", func() bool { // it goes right after the recording is done, never before
+		left, err := filepath.Glob(filepath.Join(storage.CacheDir(st.Dir), "sound-*"))
+		return err == nil && len(left) == 0
+	})
 	if got.Doubts == 0 {
 		t.Fatal("the same words again and again are not doubted")
 	}

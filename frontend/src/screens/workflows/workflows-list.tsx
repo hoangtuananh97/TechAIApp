@@ -5,8 +5,10 @@ import type { Info } from '../../api/localai/internal/flow';
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';
 import { Empty } from '../../components/empty';
+import { NothingFound, SearchField } from '../../components/search-field';
 import { useToast } from '../../components/toast';
 import { PagePanel } from '../../layout/page-panel';
+import { hasWords } from '../../lib/plain-text';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { CreateDialog } from './create-dialog';
@@ -19,13 +21,16 @@ export function WorkflowsList({ onOpen }: { onOpen: (view: WorkflowsView) => voi
   const store = useWorkflowsStore();
   const list = useWorkflows((state) => state.list);
   const toast = useToast();
+  const [query, setQuery] = useState('');
   const [creating, setCreating] = useState(false);
   const [brought, setBrought] = useState<WorkflowView | null>(null);
   const { busy, run } = useAction();
   useNodeKinds(); // the look at an imported one needs their names
   useEffect(() => void store.load(), [store]);
   const all = list.status === 'ready' ? list.data : [];
-  const own = all.filter(({ source, id }) => source !== 'builtin' && id !== brought?.graph?.id);
+  const found = all.filter(({ id, name, about, group }) => id !== brought?.graph?.id && hasWords(query, name, about, group));
+  const own = found.filter(({ source }) => source !== 'builtin');
+  const builtIn = found.filter(({ source }) => source === 'builtin');
   const actions = (
     <div className="flex gap-2">
       <Button size="sm" icon={FileInput} loading={busy} onClick={() => void run(async () => setBrought(await store.import()))}>{t('flow.import')}</Button>
@@ -38,9 +43,11 @@ export function WorkflowsList({ onOpen }: { onOpen: (view: WorkflowsView) => voi
       {list.status === 'failed' && <LoadFailed message={list.message} onRetry={() => void store.load()} />}
       {list.status === 'ready' && (
         <>
+          <SearchField label={t('flow.search')} value={query} onChange={setQuery} />
+          {found.length === 0 && query.trim() !== '' && <NothingFound query={query} />}
           {own.length > 0 && <Part title={t('flow.mine')} icon={UserRound} groups={[['', own]]} onOpen={onOpen} />}
-          <Part title={t('flow.built_in')} icon={Box} groups={grouped(all.filter(({ source }) => source === 'builtin'))} onOpen={onOpen} />
-          {own.length === 0 && <Empty icon={Workflow} title={t('flow.none')} text={t('flow.none_text')} action={<Button icon={Plus} onClick={() => setCreating(true)}>{t('flow.create')}</Button>} />}
+          <Part title={t('flow.built_in')} icon={Box} groups={grouped(builtIn)} onOpen={onOpen} />
+          {own.length === 0 && query.trim() === '' && <Empty icon={Workflow} title={t('flow.none')} text={t('flow.none_text')} action={<Button icon={Plus} onClick={() => setCreating(true)}>{t('flow.create')}</Button>} />}
         </>
       )}
       {creating && <CreateDialog list={all} onClose={() => setCreating(false)} onMade={(id, talk) => onOpen({ name: 'edit', id, talk })} />}

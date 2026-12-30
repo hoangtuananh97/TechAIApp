@@ -63,7 +63,7 @@ export const WEB_VIEWS = [
     await live(true, S.found, S.read)(page);
     await sendEvent(page, 'chat.delta', { session: 'web_live', seq: 2, n: 1, text: 'RTX 5070 dùng bộ nhớ GDDR7. [1] Còn RTX 40', thinking: '', calling: '' });
   }],
-  ['web-working-elsewhere', {}, async (page) => (await live(false, S.found, S.reading)(page), await page.getByRole('button', { name: 'Bắt đầu', exact: true }).click())],
+  ['web-working-elsewhere', {}, async (page) => (await live(false, S.found, S.reading)(page), await page.getByRole('button', { name: 'Home', exact: true }).click())],
   ['web-answer', {}, open('Card RTX 5070')],
   ['web-not-searched', {}, open('Nói là đã tìm')],
   ['web-answer-open', {}, past('Card RTX 5070', 'Đã làm 4 bước', 'Đã tìm', 'en.wikipedia.org')],

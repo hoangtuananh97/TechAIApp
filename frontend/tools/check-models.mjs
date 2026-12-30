@@ -35,7 +35,7 @@ export async function checkModels(browser, address) {
   expect('percent, speed and time are told', /40%/.test(await card.textContent()) && /11.MB\/s/.test(await card.textContent()) && /còn 6 phút/.test(await card.textContent()));
   expect('the line at the bottom says that a download is running', (await page.getByRole('contentinfo').textContent()).includes('Đang tải mô hình, 40%'));
 
-  await place('Bắt đầu');
+  await place('Home');
   model.download = { id, bytes_done: model.size * 0.4, bytes_total: model.size, speed: 0, state: 'running' };
   await tell('running', model.size / 2, 11_000_000);
   await place('Mô hình');

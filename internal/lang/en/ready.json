@@ -207,7 +207,7 @@
   "Các tài liệu": "Documents",
   "Các tệp PDF": "PDF files",
   "Ảnh căn cước thành bảng Excel": "Turn ID cards into an Excel table",
-  "Đọc cả thư mục ảnh căn cước rồi gom số, họ tên, quê quán, nơi thường trú vào một bảng Excel": "Reads a whole folder of ID card photos and collects numbers, names, places of origin and residence in one Excel table",
+  "Đọc cả thư mục ảnh căn cước (CCCD) rồi gom số, họ tên, quê quán, nơi thường trú vào một bảng Excel": "Reads a whole folder of ID card (CCCD) photos and collects numbers, names, places of origin and residence in one Excel table",
   "Ảnh căn cước": "Photos of ID cards",
   "Chụp cả hai mặt. App tự ghép hai mặt theo số.": "Take a photo of both sides. The app matches the two sides by the number.",
   "Căn cước": "ID cards",

@@ -20,6 +20,7 @@ import { checkTranslate } from './check-translate.mjs';
 import { WEB_VIEWS } from './web-views.mjs';
 import { checkWeb } from './check-web.mjs';
 import { WORKFLOW_VIEWS } from './workflow-views.mjs';
+import { ALL_READY, fakeWorkflows } from './fake-workflows.mjs';
 import { WELCOME_VIEWS } from './welcome-views.mjs';
 import { checkWelcome } from './check-welcome.mjs';
 import { checkWorkflows } from './check-workflows.mjs';
@@ -53,10 +54,15 @@ const remains = { failed: ['app.db', 'models/qwen/model-00001-of-00002.bin'], ke
 const empty = { models: 0, recordings: 0, results: 0, pictures: 0, database: 0, logs: 0, others: 0, total: 0 };
 const problem = (code, message_vi) => ({ problem: { code, message_vi } });
 
+/** A Mac, which can also read ID cards. */
+const HOME = { workflows: fakeWorkflows({ graphs: ALL_READY }) };
+
 /** name, what differs on the Go side, how to get there */
 const VIEWS = [
-  ['start', {}, async () => {}],
+  ['start', HOME, async () => {}],
   ['start-windows', { os: 'windows' }, async () => {}],
+  ['start-search', HOME, async (page) => { await page.getByRole('textbox', { name: 'Tìm tính năng hoặc quy trình' }).fill('bang'); }],
+  ['start-search-none', {}, async (page) => { await page.getByRole('textbox', { name: 'Tìm tính năng hoặc quy trình' }).fill('máy bay trực thăng'); }],
   ['sidebar-other-way', { os: 'windows' }, (page) => page.getByRole('button', { name: /Thu gọn|Mở rộng/ }).click()],
   ['general', {}, settings()],
   ['general-time-zone', {}, async (page) => {

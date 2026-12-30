@@ -30,6 +30,7 @@
   "Chữ in và dòng máy đọc khác nhau: %s": "The print and the machine-readable lines differ: %s",
   "Chưa đọc được: %s": "Not read: %s",
   "Có ảnh trùng": "There are duplicate photos",
+  "Chữ trên ảnh nhỏ, xem lại tên và địa chỉ": "The letters in the photo are small, check the name and address",
   "Các ảnh trùng khác nhau: %s": "The duplicate photos differ: %s",
   "Người này có hai thẻ": "This person has two cards"
 }

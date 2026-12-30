@@ -136,7 +136,25 @@ func (p page) find(i int) (out []mark) {
 		}
 	}
 	slices.SortFunc(out, func(a, b mark) int { return a.at.from - b.at.from })
+	if len(out) == 0 {
+		return p.glued(i)
+	}
 	return joined(text, out)
+}
+
+var gluedNumber = regexp.MustCompile(`^so ?[il]? ?n.?$`)
+
+// glued finds "Số / No" where its parts were read as one word, such as "SốIN".
+func (p page) glued(i int) []mark {
+	text := p[i].Text
+	end := len(text)
+	if at := strings.IndexAny(text, "0123456789"); at >= 0 {
+		end = at
+	}
+	if letters, _ := split(text[:end]); !gluedNumber.MatchString(string(letters)) || !p.numbered(i, end) {
+		return nil
+	}
+	return []mark{{Number, []string{shortBoth}, span{0, end}}}
 }
 
 // printed says whether a "/" or ":" stands next to a Vietnamese label inside a line.

@@ -2,6 +2,7 @@ package idcard
 
 import (
 	"cmp"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode/utf8"
@@ -47,6 +48,7 @@ type Side struct {
 	New     bool             `json:"new"`    // the card in use since 1/7/2024
 	Values  map[Field]string `json:"values"` // only what was found; days as 2006-01-02
 	Zone    *Zone            `json:"zone"`
+	Small   bool             `json:"small"`   // the letters are so small that marks are easily read wrong
 	Trouble string           `json:"trouble"` // "", or why there are no values; then Values is empty
 }
 
@@ -72,6 +74,13 @@ const (
 	farthestBelow = 1.5
 )
 
+// longestHalf is how many letters may stand between a label and its number or day: "Date, month, year" and a little more.
+const longestHalf = 16
+
+// smallLetters is the height of the middle line, in the dots the reader saw, below which the marks of Vietnamese go wrong.
+// With made-up cards one name or address in two was wrong below it, and nearly none above. Real photos may move it.
+const smallLetters = 30.0
+
 type line struct {
 	parsers.Spot
 	marks []mark
@@ -83,7 +92,7 @@ type page []line
 
 // Read finds the fields of a card in the lines of one picture. What cannot be read for sure is left out.
 func Read(lines []parsers.Spot) Side {
-	s := Side{Values: map[Field]string{}}
+	s := Side{Values: map[Field]string{}, Small: small(lines)}
 	var p page
 	var texts []string
 	for _, l := range ordered(lines) {
@@ -131,6 +140,15 @@ func Read(lines []parsers.Spot) Side {
 	return s
 }
 
+func small(lines []parsers.Spot) bool {
+	var heights []float64
+	for _, l := range lines {
+		heights = append(heights, l.Bottom-l.Top)
+	}
+	slices.Sort(heights)
+	return len(heights) > 0 && heights[len(heights)/2] < smallLetters
+}
+
 // ordered puts lines in the order one reads them: row by row, and each row from the left.
 func ordered(lines []parsers.Spot) []parsers.Spot {
 	out := slices.Clone(lines)
@@ -166,8 +184,11 @@ func (p page) value(i, k int) string {
 	if !ok {
 		return ""
 	}
-	if m.field.free() && m.field != Nation || trimmed(text) == "" {
+	if m.field.free() && m.field != Nation || trimmed(text) == "" || m.halfIn(text) {
 		text += p.below(i, k)
+	}
+	if !m.field.free() {
+		text = m.withoutHalf(text)
 	}
 	return formed(m.field, trimmed(text))
 }
@@ -179,7 +200,8 @@ func (p page) behind(i int, m mark, end int) (text string, ok bool) {
 	text = p[i].Text[m.at.to:end]
 	if end == len(p[i].Text) {
 		for _, l := range p[i].beside() {
-			piece, found := l.unlabelled(), trimmed(m.withoutHalf(text)) != ""
+			piece, rest := l.unlabelled(), m.withoutHalf(text)
+			found := trimmed(rest) != "" && (m.field.free() || !m.halfIn(rest))
 			if !found && len(l.marks) > 0 && l.marks[0].field == m.field && trimmed(piece) == "" {
 				return "", false
 			}
@@ -272,15 +294,42 @@ func (l *line) unlabelled() string {
 	return text
 }
 
-// halfIn says whether a text goes on with the other half of the label, read too badly to be found: "Họ và tên" + "/ Fu11 name:".
-func (m mark) halfIn(text string) bool {
-	return len(m.texts) == 1 && strings.HasPrefix(strings.TrimSpace(text), "/")
-}
+// slash is what stands between the two halves of a label. On a small photo it is read as a letter.
+var slash = regexp.MustCompile(`^\s*(/|[Il|!i]\s)`)
 
-// withoutHalf takes that half away. Without a ":" nobody knows where it ends, and the text stays.
+// halfIn says whether a text goes on with the other half of the label, read too badly to be found: "Họ và tên" + "/ Fu11 name:".
+func (m mark) halfIn(text string) bool { return len(m.texts) == 1 && slash.MatchString(text) }
+
+// withoutHalf takes that half away. It ends at the ":", behind the words that are nearest to it, or where a number or a day begins.
+// Else nobody knows, and the text stays.
 func (m mark) withoutHalf(text string) string {
-	if _, rest, found := strings.Cut(text, ":"); found && m.halfIn(text) {
+	if !m.halfIn(text) {
+		return text
+	}
+	if _, rest, found := strings.Cut(text, ":"); found {
 		return rest
+	}
+	half := slash.FindString(text)
+	rest := text[len(half):]
+	letters, words := split(rest)
+	end, best := -1, 1.0
+	for _, l := range labels {
+		if !l.english || l.field != m.field {
+			continue
+		}
+		most := (len(l.letters) + 3) / 4 // more than elsewhere: the label and the "/" in front say what these words are
+		for _, w := range words {
+			wrong := parsers.Distance(l.letters, letters[:w.letters.to])
+			if part := float64(wrong) / float64(len(l.letters)); wrong <= most && part < best {
+				end, best = w.bytes.to, part
+			}
+		}
+	}
+	if end >= 0 {
+		return rest[end:]
+	}
+	if at := strings.IndexAny(rest, "0123456789"); at >= 0 && !m.field.free() && utf8.RuneCountInString(trimmed(rest[:at])) <= longestHalf {
+		return rest[at:]
 	}
 	return text
 }

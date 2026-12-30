@@ -213,7 +213,7 @@ func TestOtherPictures(t *testing.T) {
 
 func TestASideIsKeptAsJSON(t *testing.T) {
 	raw, err := json.Marshal(idcard.Side{Front: true, Values: map[idcard.Field]string{idcard.Sex: "Nam"}, Zone: &idcard.Zone{Number: "000190000018"}})
-	want := `{"front":true,"back":false,"new":false,"values":{"sex":"Nam"},"zone":{"number":"000190000018","born":"","sex":"","expires":"","name":""},"trouble":""}`
+	want := `{"front":true,"back":false,"new":false,"values":{"sex":"Nam"},"zone":{"number":"000190000018","born":"","sex":"","expires":"","name":""},"small":false,"trouble":""}`
 	if err != nil || string(raw) != want {
 		t.Fatal(string(raw), err)
 	}
@@ -341,4 +341,18 @@ func TestAWideGapEndsOnlyTheRow(t *testing.T) {
 	same(t, []parsers.Spot{home, at("Số 1", 400, 140, 460), at("Tổ 2", 700, 140, 800), at("Phường Thử, Hà Nội", 400, 180, 700)}, map[idcard.Field]string{idcard.Home: "Số 1 Phường Thử, Hà Nội"})
 	// The same words found twice on a row are taken once.
 	same(t, []parsers.Spot{home, at("Số 1 Tổ 2", 400, 140, 600), at("Tổ 2", 480, 142, 600), at("Hà Nội", 400, 180, 500)}, map[idcard.Field]string{idcard.Home: "Số 1 Tổ 2 Hà Nội"})
+}
+
+func TestSmallLettersAreSeen(t *testing.T) {
+	lines := slices.Clone(oldFront)
+	if idcard.Read(lines).Small {
+		t.Fatal("letters of the usual size count as small")
+	}
+	for i := range lines {
+		lines[i].Bottom = lines[i].Top + 24
+	}
+	lines[0].Bottom = lines[0].Top + 60 // the title is always larger
+	if !idcard.Read(lines).Small || idcard.Read(nil).Small {
+		t.Fatal("small letters are not seen")
+	}
 }

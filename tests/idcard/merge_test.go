@@ -311,3 +311,10 @@ func TestTheWordsInEnglish(t *testing.T) {
 		t.Fatalf("%q %q", idcard.Title(idcard.Number), r.Checked)
 	}
 }
+
+func TestSmallLettersAreToldInTheRow(t *testing.T) {
+	small := func(s *idcard.Side) *idcard.Side { s.Small = true; return s }
+	want := "Chữ trên ảnh nhỏ, xem lại tên và địa chỉ"
+	looks(t, one(t, idcard.Shot{File: "a.jpg", Side: small(front())}, idcard.Shot{File: "b.jpg", Side: back()}), want)
+	looks(t, one(t, idcard.Shot{File: "a.jpg", Side: front()}, idcard.Shot{File: "b.jpg", Side: small(back())})) // no name or address on this back
+}

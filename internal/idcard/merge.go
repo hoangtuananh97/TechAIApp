@@ -216,6 +216,9 @@ func rowOf(shots []Shot) Row {
 			look(lang.T("Giới tính không khớp số căn cước"))
 		}
 	}
+	if slices.ContainsFunc(used, func(s *Side) bool { return s.Small && s.printed(Name)+s.printed(Origin)+s.printed(Home) != "" }) {
+		look(lang.T("Chữ trên ảnh nhỏ, xem lại tên và địa chỉ"))
+	}
 	if len(differ) > 0 {
 		look(lang.T("Chữ in và dòng máy đọc khác nhau: %s", strings.Join(differ, ", ")))
 	}

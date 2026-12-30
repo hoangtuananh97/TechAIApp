@@ -70,7 +70,7 @@ func wordsIn(picture []byte) (out []word, ways []way, err error) {
 	handler := objc.ID(objc.GetClass("VNImageRequestHandler")).Send(sel("alloc")).Send(sel("initWithData:options:"), data, objc.ID(objc.GetClass("NSDictionary")).Send(sel("dictionary")))
 	defer handler.Send(sel("release"))
 	if !objc.Send[bool](handler, sel("performRequests:error:"), objc.ID(objc.GetClass("NSArray")).Send(sel("arrayWithObject:"), request), uintptr(0)) {
-		return nil, nil, &Error{Code: CodePicture}
+		return nil, nil, &Error{Code: CodeCrashed} // the app made this picture itself, so macOS is at fault: it refuses while it prepares its model
 	}
 	found := request.Send(sel("results"))
 	for i := range objc.Send[uint64](found, sel("count")) {

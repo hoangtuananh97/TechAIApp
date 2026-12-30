@@ -26,3 +26,12 @@ func TestAPoolStaysOnItsThread(t *testing.T) {
 	}
 	all.Wait()
 }
+
+func TestWhatTheSystemRefusesIsNotABadPhoto(t *testing.T) {
+	if !ReadsScans() {
+		t.Skip("this macOS cannot read Vietnamese from pictures")
+	}
+	if _, _, err := wordsIn([]byte("x")); code(err) != CodeCrashed {
+		t.Fatal(err)
+	}
+}

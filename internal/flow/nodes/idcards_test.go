@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync/atomic"
 	"testing"
 
 	"github.com/xuri/excelize/v2"
@@ -20,6 +21,7 @@ var cardPhotos = map[string][]string{
 	"front": {"Số / No.: 000190000018", "Họ và tên / Full name: NGUYỄN THỊ MẪU", "Ngày sinh / Date of birth: 15/01/1990", "Giới tính / Sex: Nữ", "Quốc tịch / Nationality: Việt Nam",
 		"Quê quán / Place of origin: Xã Mẫu, Hà Nội", "Nơi thường trú / Place of residence: Số 1 Đường Mẫu, Hà Nội", "Có giá trị đến: Không thời hạn"},
 	"back":    {"Ngày, tháng, năm / Date, month, year: 01/06/2021", "IDVNM1900000185000190000018<<0", "9001158F3001156VNM<<<<<<<<<<<1", "NGUYEN<<THI<MAU<<<<<<<<<<<<<<<"},
+	"blank":   {},
 	"formula": {"Số / No.: 000190000018", "Họ và tên / Full name: =SUM(A)", "Nơi thường trú / Place of residence: =1+1"},
 }
 
@@ -37,13 +39,27 @@ func (cardReader) Words(_ context.Context, file []byte) (lines []parsers.Spot, t
 	return lines, 0, nil
 }
 
+// busyReader has no time for the fronts while it is busy.
+type busyReader struct {
+	cardReader
+	busy atomic.Bool
+}
+
+func (r *busyReader) Words(ctx context.Context, file []byte) ([]parsers.Spot, int, error) {
+	if r.busy.Load() && string(file) == "front" {
+		return nil, 0, &parsers.Error{Code: parsers.CodeTime}
+	}
+	return r.cardReader.Words(ctx, file)
+}
+
 const cardNodes = `{"id":"f","type":"in.files@1","params":{"types":["picture"]}},{"id":"r","type":"read.card@1"},{"id":"t","type":"id.table@1"},{"id":"w","type":"table.write@1"},` + showZ
 
 var cardWires = []string{"f.f>r.f", "r.d>t.r", "f.f>t.f", "t.b>w.b_1", "w.f>z.v"}
 
-// cardBench has the step that reads cards with the made-up photos, as read.card.
-func cardBench(t *testing.T) bench {
-	d := idRead(cardReader{})
+// cardBench has the step that reads cards with a made-up reader, as read.card.
+func cardBench(t *testing.T, r Reader) bench {
+	t.Helper()
+	d := idRead(r)
 	d.Type = "read.card"
 	return start(t, d)
 }
@@ -90,7 +106,7 @@ var mau = []string{"000190000018", "NGUYỄN THỊ MẪU", "1990-01-15", "Nữ",
 	"số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính", ""}
 
 func TestCardsBecomeATable(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.readCards("anh 10.jpg", "front", "anh 2.jpg", "back")
 	b.until(run, "done")
 	b.hasRows(run, append(slices.Clone(mau), "anh 2.jpg, anh 10.jpg"))
@@ -121,14 +137,14 @@ func (b bench) workbook(run string) *excelize.File {
 }
 
 func TestOneBadPhotoDoesNotStopTheOthers(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodePicture, "c.jpg", "back")
 	b.until(run, "done")
 	b.hasRows(run, append(slices.Clone(mau), "a.jpg, c.jpg"), lone("Không đọc được ảnh", "b.jpg"))
 }
 
 func TestOnlyBadPhotos(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.readCards("a.jpg", parsers.CodePicture, "b.jpg", parsers.CodePixels, "c.jpg", parsers.CodeNoWords)
 	b.until(run, "done")
 	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"), lone("Không đọc được ảnh", "b.jpg"), lone("Không đọc được ảnh", "c.jpg"))
@@ -136,7 +152,7 @@ func TestOnlyBadPhotos(t *testing.T) {
 
 // The step says what went wrong with such a photo, and the table still has its name.
 func TestAPhotoThatStopsTheReader(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodeTime, "c.jpg", "back", "d.jpg", parsers.CodeMemory, "e.jpg", parsers.CodeCrashed)
 	v := b.ends(run, "done")
 	var codes []string
@@ -149,8 +165,34 @@ func TestAPhotoThatStopsTheReader(t *testing.T) {
 	b.hasRows(run, append(slices.Clone(mau), "a.jpg, c.jpg"), lone("Không đọc được ảnh", "b.jpg"), lone("Không đọc được ảnh", "d.jpg"), lone("Không đọc được ảnh", "e.jpg"))
 }
 
+// A late photo joins its other side, and nothing is left of the row it had alone.
+func TestAPhotoThatIsReadLater(t *testing.T) {
+	r := &busyReader{}
+	r.busy.Store(true)
+	b := cardBench(t, r)
+	run := b.readCards("a.jpg", "front", "b.jpg", "back")
+	if v := b.ends(run, "done"); v.Code != "partial" {
+		t.Error(v.Code)
+	}
+	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"),
+		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
+	r.busy.Store(false)
+	if err := b.Resume(t.Context(), run); err != nil {
+		t.Fatal(err)
+	}
+	b.until(run, "done")
+	b.hasRows(run, append(slices.Clone(mau), "a.jpg, b.jpg"))
+}
+
+func TestAPhotoWithoutWords(t *testing.T) {
+	b := cardBench(t, cardReader{})
+	run := b.readCards("a.jpg", "blank")
+	b.until(run, "done")
+	b.hasRows(run, lone("Không phải căn cước", "a.jpg"))
+}
+
 func TestNoReaderIsAFailure(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	v := b.ends(b.readCards("a.jpg", parsers.CodeScanned, "b.jpg", parsers.CodeScanned), "failed")
 	if v.Code != parsers.CodeScanned || slices.ContainsFunc(v.Nodes, func(n flow.NodeState) bool { return n.Node == "t" }) {
 		t.Errorf("%s %+v", v.Code, v.Nodes)
@@ -158,7 +200,7 @@ func TestNoReaderIsAFailure(t *testing.T) {
 }
 
 func TestANameIsNeverAFormula(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.readCards("a.jpg", "formula")
 	b.until(run, "done")
 	x := b.workbook(run)
@@ -172,11 +214,15 @@ func TestANameIsNeverAFormula(t *testing.T) {
 }
 
 func TestNoPhotoGivesNoRow(t *testing.T) {
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.begin("", strings.Replace(cardNodes, `"in.files@1","params":{`, `"in.file@1","params":{"required":false,`, 1), cardWires...)
 	if v := b.until(run, "done"); !slices.ContainsFunc(v.Nodes, func(n flow.NodeState) bool { return n.Node == "t" && n.State == "skipped" }) {
 		t.Errorf("%+v", v.Nodes)
 	}
+	// An empty list is not a missing one: the table has only its head.
+	run = b.begin("", strings.Replace(cardNodes, `"params":{`, `"params":{"required":false,`, 1), cardWires...)
+	b.until(run, "done")
+	b.hasRows(run)
 }
 
 // Somebody can wire anything into the step that puts the cards together.
@@ -207,7 +253,7 @@ func TestOnlyCardsArePutTogether(t *testing.T) {
 
 func TestCardsInEnglish(t *testing.T) {
 	useEnglish(t)
-	b := cardBench(t)
+	b := cardBench(t, cardReader{})
 	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodePicture)
 	b.until(run, "done")
 	rows := b.cardRows(run)

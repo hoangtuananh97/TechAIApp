@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"errors"
+	"slices"
 	"strings"
 
 	"localai/internal/flow"
@@ -23,18 +24,17 @@ func idRead(reader Reader) flow.Definition {
 				return nil, err
 			}
 			lines, _, err := reader.Words(ctx, b)
-			side := idcard.Read(lines)
-			if p := (*parsers.Error)(nil); errors.As(err, &p) {
-				switch p.Code {
-				case parsers.CodePicture, parsers.CodePixels, parsers.CodeNoWords:
-					side, err = idcard.Side{Values: map[idcard.Field]string{}, Trouble: idcard.Unreadable}, nil
-				case parsers.CodeScanned: // no photo can be read on this computer, and a table of unread photos would not say why
-					f := flow.Fail(p.Code)
-					f.Halt = true
-					return nil, f
-				}
-			}
-			if err != nil {
+			var side idcard.Side
+			switch p := (*parsers.Error)(nil); {
+			case err == nil:
+				side = idcard.Read(lines)
+			case errors.As(err, &p) && slices.Contains([]string{parsers.CodePicture, parsers.CodePixels, parsers.CodeNoWords}, p.Code):
+				side = idcard.Side{Values: map[idcard.Field]string{}, Trouble: idcard.Unreadable}
+			case p != nil && p.Code == parsers.CodeScanned: // no photo can be read on this computer, and a table of unread photos would not say why
+				f := flow.Fail(p.Code)
+				f.Halt = true
+				return nil, f
+			default:
 				return nil, told(err)
 			}
 			raw, err := json.Marshal(side)

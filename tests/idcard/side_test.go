@@ -18,6 +18,7 @@ func TestASideSurvivesJSON(t *testing.T) {
 		"both":       *both(),
 		"long name":  idcard.Read(long),
 		"forever":    idcard.Read(with("Có giá trị đến", at("Có giá trị đến: Không thời hạn", 40, 505, 380))),
+		"long home":  idcard.Read(with("Nơi thường trú", at("Nơi thường trú / Place of residence: / "+strings.Repeat("Đường  Mẫu, ", 60), 400, 470, 980))),
 		"not a card": idcard.Read(nil),
 		"unreadable": {Values: map[idcard.Field]string{}, Trouble: idcard.Unreadable},
 	} {
@@ -42,6 +43,10 @@ func TestDataThatIsNoSide(t *testing.T) {
 		`{"values":{"number":"000190000018","born":"90"}}`,
 		`{"values":{"issued":"yesterday"}}`,
 		`{"values":{"sex":"x"}}`,
+		`{"values":{"name":"` + strings.Repeat("M", 301) + `"}}`,
+		`{"values":{"nation":"` + strings.Repeat("M", 301) + `"}}`,
+		`{"values":{"origin":"` + strings.Repeat("M", 301) + `"}}`,
+		`{"values":{"home":"` + strings.Repeat("M", 301) + `"}}`,
 		`{"values":{},"zone":{"number":"12"}}`,
 		`{"values":{"number":"000190000018"},"zone":{"born":"90"}}`,
 	} {

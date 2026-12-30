@@ -56,7 +56,8 @@ func (s *Side) Valid() bool {
 		return false
 	}
 	return !slices.ContainsFunc(Fields, func(f Field) bool {
-		return !f.free() && (formed(f, s.printed(f)) != s.printed(f) || formed(f, s.zoned(f)) != s.zoned(f))
+		// The name in the zone has no form of its own, and Merge only compares it.
+		return formed(f, s.printed(f)) != s.printed(f) || f != Name && formed(f, s.zoned(f)) != s.zoned(f)
 	})
 }
 

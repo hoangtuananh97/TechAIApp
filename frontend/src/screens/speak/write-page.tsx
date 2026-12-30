@@ -4,7 +4,6 @@ import type { FashionPack, SpeakView } from '../../api/localai/internal/api';
 import { Button } from '../../components/button';
 import { Card } from '../../components/card';
 import { useConfirm } from '../../components/confirm-dialog';
-import { ListRow } from '../../components/list-row';
 import { Note } from '../../components/note';
 import { TextArea } from '../../components/text-area';
 import { useToast } from '../../components/toast';
@@ -16,6 +15,7 @@ import { PackState, usePackBusy } from '../fashion/pack-state';
 import { Panel } from '../fashion/panel';
 import { PaceFields } from './pace';
 import type { Player, Playing } from './player';
+import { Readings } from './reading-row';
 import { useSpeak, useSpeakStore } from './speak-context';
 import { SampleButton, VoiceDialog, VoiceLine } from './voice';
 
@@ -26,20 +26,21 @@ const UNPACKED = 3.3e8;
 
 export function WritePage({ view, player, playing, onBack }: { view: SpeakView; player: Player; playing: Playing; onBack: () => void }) {
   const store = useSpeakStore();
-  const { order } = useSpeak();
+  const { order, list } = useSpeak();
   const confirm = useConfirm();
   const toast = useToast();
   const { busy, run } = useAction();
   const picking = useAction();
   const [choosing, setChoosing] = useState(false);
-  const { pack, reading } = view;
+  const { pack } = view;
+  const busyWith = list.find(({ state }) => state === 'running');
   const voices = view.voices ?? [];
   const voice = voices.find(({ name }) => name === order.voice) ?? voices[0];
   const letters = order.text.trim().length;
   const start = () =>
     void run(async () => {
-      const lost = reading && !reading.saved && reading.lines?.some(({ state }) => state !== 'waiting');
-      if (lost && !(await confirm({ title: t('speak.replace_title'), text: t('speak.replace_text', { name: reading.title }), confirmLabel: t('speak.replace') }))) return;
+      const lost = view.keeps ? undefined : list.find(({ passing, saved, read }) => passing && !saved && read > 0);
+      if (lost && !(await confirm({ title: t('speak.replace_title'), text: t('speak.replace_text', { name: lost.title }), confirmLabel: t('speak.replace') }))) return;
       player.rewind();
       await store.start();
     });
@@ -49,16 +50,11 @@ export function WritePage({ view, player, playing, onBack }: { view: SpeakView; 
       title={t('job.voice')}
       subtitle={t('speak.subtitle')}
       onBack={onBack}
+      say={view.keeps && busyWith ? t('speak.stops_other', { name: busyWith.title }) : undefined}
       buttons={<Button variant="primary" icon={Volume2} loading={busy} disabled={picking.busy || !pack?.ready || !letters || lettersOver(order.text, view.most) > 0} onClick={start}>{t('speak.start')}</Button>}
     >
       {pack && <VoicesNote pack={pack} />}
-      {reading && (
-        <Card>
-          <ListRow icon={Volume2} tone="accent" title={reading.title} detail={t(reading.saved ? 'speak.last_saved' : 'speak.last')}>
-            <Button size="sm" onClick={() => store.compose(false)}>{t('speak.open')}</Button>
-          </ListRow>
-        </Card>
-      )}
+      <Readings />
       <Card>
         <TextArea label={t('speak.text')} rows={9} most={view.most} placeholder={t('speak.example')} value={order.text} onChange={(text) => store.write({ text, ...(!text && { title: '' }) })} />
         <div className="mt-2 flex items-center gap-2">

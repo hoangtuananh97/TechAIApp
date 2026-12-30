@@ -1,5 +1,5 @@
 import { KnowledgeService, type Added } from '../../api/localai/internal/api';
-import { Reply, Set as KnowledgeSet, type Source } from '../../api/localai/internal/knowledge';
+import { Answer, Set as KnowledgeSet, type Reply, type Source } from '../../api/localai/internal/knowledge';
 import { CallError, messageOf, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';
 import { t } from '../../lib/translate';
@@ -8,14 +8,16 @@ import type { CallState } from '../../lib/use-call';
 
 export type Outcome = { status: 'running' } | { status: 'stopped' } | { status: 'failed'; code: string; message: string } | { status: 'done'; reply: Reply };
 /** A question to a set and what became of it. */
-export type Exchange = { id: number; question: string; outcome: Outcome };
+export type Exchange = { id: number; question: string; outcome: Outcome; /** When it was asked. */ at: string; /** Under which number Go keeps it; 0 while it does not. */ kept: number };
 
 export type KnowledgeState = {
   list: CallState<KnowledgeSet[]>;
   /** The documents, by set. */
   sources: Record<string, CallState<Source[]>>;
-  /** The questions since the app was opened, by set, the newest first. They are not stored anywhere. */
+  /** The questions, by set, the newest first. Those that were answered are kept by Go, others only until the app is closed. */
   exchanges: Record<string, Exchange[]>;
+  /** Why the earlier questions of a set could not be read. */
+  unread: Record<string, string>;
   /** The sets that get documents now. Null until the first one is read: the person is still choosing. */
   adding: Record<string, KnowledgeAdding | null>;
 };
@@ -27,9 +29,10 @@ export class KnowledgeStore extends Store<KnowledgeState> {
   private newest = new Map<string, number>();
   private calls = new Map<number, { cancel: () => unknown }>();
   private asked = 0;
+  private known = new Set<string>(); // sets whose earlier questions are here
 
   constructor() {
-    super({ list: { status: 'loading' }, sources: {}, exchanges: {}, adding: {} });
+    super({ list: { status: 'loading' }, sources: {}, exchanges: {}, unread: {}, adding: {} });
   }
 
   load = async () => {
@@ -40,6 +43,36 @@ export class KnowledgeStore extends Store<KnowledgeState> {
   loadSources = async (set: string) => {
     const sources = await this.latest(set, unwrap<Source[]>(KnowledgeService.Sources(set), []));
     if (sources) this.set({ sources: { ...this.state.sources, [set]: sources } });
+  };
+
+  /** Earlier questions are read once. After that every change comes through here. */
+  loadAnswers = async (set: string) => {
+    if (this.known.has(set)) return;
+    this.known.add(set);
+    const { [set]: _why, ...unread } = this.state.unread;
+    try {
+      const answers = await unwrap<Answer[]>(KnowledgeService.Answers(set), []);
+      const here = this.state.exchanges[set] ?? [];
+      const older = answers.filter(({ id }) => !here.some(({ kept }) => kept === id)).map(({ id, question, reply, created_at }): Exchange => ({ id, question, outcome: { status: 'done', reply }, at: created_at, kept: id }));
+      this.set({ unread, exchanges: { ...this.state.exchanges, [set]: [...here, ...older] } });
+    } catch (error) {
+      this.known.delete(set);
+      this.set({ unread: { ...unread, [set]: messageOf(error) } });
+    }
+  };
+
+  /** Deletes one question with its answer. */
+  forget = async (set: string, { id, kept }: Exchange) => {
+    if (kept) await unwrap(KnowledgeService.Forget(kept), false);
+    this.set({ exchanges: { ...this.state.exchanges, [set]: (this.state.exchanges[set] ?? []).filter((one) => one.id !== id) } });
+    await this.load();
+  };
+
+  /** Deletes all questions of a set but the one that is being answered. The set and its documents stay. */
+  forgetAll = async (set: string) => {
+    await unwrap(KnowledgeService.ForgetAll(set), false);
+    this.set({ exchanges: { ...this.state.exchanges, [set]: (this.state.exchanges[set] ?? []).filter(isRunning) } });
+    await this.load();
   };
 
   onChanged = ({ set }: { set: string }) => {
@@ -70,6 +103,7 @@ export class KnowledgeStore extends Store<KnowledgeState> {
   remove = async (set: string) => {
     await unwrap(KnowledgeService.Delete(set), false);
     this.stop(set);
+    this.known.delete(set);
     const { [set]: _sources, ...sources } = this.state.sources;
     const { [set]: _exchanges, ...exchanges } = this.state.exchanges;
     this.set({ sources, exchanges });
@@ -95,19 +129,23 @@ export class KnowledgeStore extends Store<KnowledgeState> {
   ask = async (set: string, question: string) => {
     const before = this.state.exchanges[set] ?? [];
     if (before.some(isRunning)) return;
-    const id = ++this.asked;
-    this.set({ exchanges: { ...this.state.exchanges, [set]: [{ id, question, outcome: { status: 'running' } }, ...before] } });
+    const id = --this.asked; // below the numbers of those that Go keeps
+    this.set({ exchanges: { ...this.state.exchanges, [set]: [{ id, question, outcome: { status: 'running' }, at: new Date().toISOString(), kept: 0 }, ...before] } });
     const call = KnowledgeService.Ask(set, question);
     this.calls.set(id, call);
     let outcome: Outcome;
+    let kept = 0;
     try {
-      outcome = { status: 'done', reply: await unwrap(call, new Reply()) };
+      const answer = await unwrap(call, new Answer());
+      kept = answer.id;
+      outcome = { status: 'done', reply: answer.reply };
     } catch (error) {
       const { code, message } = error instanceof CallError ? error : { code: 'unexpected', message: t('error.unexpected') };
       outcome = code === 'stopped' ? { status: 'stopped' } : { status: 'failed', code, message };
     }
     this.calls.delete(id);
-    this.finish(set, id, outcome);
+    this.finish(set, id, outcome, kept);
+    if (kept) void this.load(); // it tells how many there are
   };
 
   /** Asks the same question once more, in place of the try that came to nothing. */
@@ -126,10 +164,10 @@ export class KnowledgeStore extends Store<KnowledgeState> {
   };
 
   /** Only a question that still waits takes an answer: one that comes after the stop is nobody's any more. */
-  private finish(set: string, id: number, outcome: Outcome) {
+  private finish(set: string, id: number, outcome: Outcome, kept = 0) {
     const all = this.state.exchanges[set];
     if (!all?.some((one) => one.id === id && isRunning(one))) return;
-    this.set({ exchanges: { ...this.state.exchanges, [set]: all.map((one) => (one.id === id ? { ...one, outcome } : one)) } });
+    this.set({ exchanges: { ...this.state.exchanges, [set]: all.map((one) => (one.id === id ? { ...one, outcome, kept } : one)) } });
   }
 
   /** Null when the same was asked for again in the meantime. */

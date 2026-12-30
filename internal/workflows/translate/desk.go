@@ -51,6 +51,9 @@ type DeskOptions struct {
 	// Turn waits until no other heavy work runs. It may be nil.
 	Turn func(ctx context.Context) (release func(), err error)
 	Emit func(name string, data any)
+	// Keep says whether pasted texts are kept with their translations; nil: they are not. Lost hears why one could not be, and may be nil.
+	Keep func() bool
+	Lost func(err error)
 }
 
 // hardKey holds the context whose end stops a paragraph at once, also after a pause was asked for.
@@ -326,6 +329,11 @@ func (d *Desk) StartText(text string, o Options) (string, error) {
 		}
 		r, err := t.TranslateText(ctx, text, o, func(e TextEvent) { d.sendPiece(j.id, e) })
 		leave()
+		if err == nil && d.o.Keep != nil && d.o.Keep() {
+			if err := d.keepText(context.WithoutCancel(ctx), j.id, text, o, r); err != nil && d.o.Lost != nil {
+				d.o.Lost(err) // the person has the translation all the same
+			}
+		}
 		d.mu.Lock()
 		j.result, j.err, j.done = r, err, true
 		d.mu.Unlock()
@@ -362,7 +370,7 @@ func (d *Desk) StopText(id string) {
 	}
 }
 
-// TextOf returns the last pasted text once it is done. It is only kept in memory.
+// TextOf returns the last pasted text once it is done.
 func (d *Desk) TextOf(id string) (TextResult, error) {
 	d.mu.Lock()
 	defer d.mu.Unlock()

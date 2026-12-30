@@ -1,6 +1,6 @@
 // The states of the page for reading aloud for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { moving } from './fake-pictures.mjs';
-import { fakeSpeak, reading, voicePack } from './fake-speak.mjs';
+import { fakeSpeak, reading, READINGS, voicePack } from './fake-speak.mjs';
 
 const open = (page) => page.getByRole('button', { name: /^Đọc văn bản thành tiếng/ }).click();
 const written = async (page) => { await open(page); await page.getByRole('button', { name: 'Chọn tệp' }).click(); };
@@ -24,5 +24,8 @@ export const SPEAK_VIEWS = [
   ['speak-failed', with_({ reading: reading([{}, waiting, waiting, waiting], { state: 'failed', code: 'engine' }) }), open],
   ['speak-fix', with_({ reading: reading() }), then('Sửa cách đọc')],
   ['speak-save', with_({ reading: reading() }), then('Lưu file âm thanh')],
+  ['speak-earlier', with_({ list: READINGS }), then('Xem tất cả 4')],
+  ['speak-earlier-delete', with_({ list: READINGS }), then(/^Xoá bài đọc/)],
+  ['speak-cleared', with_({ reading: reading([waiting, waiting, waiting, waiting], { state: 'stopped', code: 'cleared' }), list: READINGS }), open],
   ['speak-another', with_({ reading: reading() }), then('Tạo bài khác')],
 ];

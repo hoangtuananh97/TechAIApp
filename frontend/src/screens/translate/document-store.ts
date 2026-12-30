@@ -96,6 +96,9 @@ export class DocumentStore extends Store<DocumentState> {
 
   resume = (run: string) => this.change(TranslateService.Resume(run));
   remove = (run: string) => this.change(TranslateService.Delete(run));
+  removeAll = async (runs: string[]) => {
+    for (const run of runs) await this.remove(run);
+  };
   pause = (run: string) => this.leave(run, TranslateService.Pause(run));
   cancel = (run: string) => this.leave(run, TranslateService.Cancel(run));
   toggle = (run: string) => this.set({ open: this.state.open === run ? null : run });

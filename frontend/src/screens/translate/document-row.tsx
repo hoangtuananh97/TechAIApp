@@ -20,7 +20,7 @@ import { tellReason } from './problem-text';
 import { useDocuments, useDocumentStore } from './translate-context';
 
 /** One document, whatever it is doing. It listens to its own progress, so that only this row is drawn again. */
-export const DocumentRow = memo(({ item }: { item: Item }) => {
+export const DocumentRow = memo(({ item, kind }: { item: Item; /** What was done, in a list with other work. */ kind?: string }) => {
   const { id, name, size, state, code, created_at } = item;
   const open = useDocuments((now) => now.open === id) && state === 'done';
   const reason = tellReason(code);
@@ -30,7 +30,7 @@ export const DocumentRow = memo(({ item }: { item: Item }) => {
         <FileBadge name={name} />
         <div className="min-w-0 flex-1">
           <b className="block font-semibold [overflow-wrap:anywhere]">{name}</b>
-          <span className="block text-caption text-text-muted">{[tellLanguages(item), formatBytes(size), formatMoment(created_at)].join(' · ')}</span>
+          <span className="block text-caption text-text-muted">{[kind, tellLanguages(item), formatBytes(size), formatMoment(created_at)].filter(Boolean).join(' · ')}</span>
           <Work item={item} />
         </div>
         <Actions item={item} open={open} />

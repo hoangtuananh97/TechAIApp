@@ -1,6 +1,6 @@
 // The states of the knowledge sets for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { sendEvent } from './fake-chats.mjs';
-import { fakeKnowledge, LONG_SET, REPLIES, UNREAD } from './fake-knowledge.mjs';
+import { ASKED, fakeKnowledge, LONG_SET, REPLIES, UNREAD } from './fake-knowledge.mjs';
 
 const know = (more) => ({ knowledge: fakeKnowledge(more) });
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -77,6 +77,9 @@ export const KNOWLEDGE_VIEWS = [
   ['knowledge-no-memory', { ...know(), ...refused('no_memory', 'Máy đang không đủ bộ nhớ trống. Bạn hãy đóng bớt chương trình khác rồi thử lại.') }, ask()],
   ['knowledge-ask-failed', { ...know(), ...refused('engine', 'Mô hình bị lỗi giữa chừng. Bạn thử lại giúp nhé.') }, ask()],
   ['knowledge-question-too-long', know(), then(enter(), (page) => page.getByRole('textbox', { name: 'Câu hỏi cho bộ này' }).fill('Khi nào phải gọi khách xác nhận địa chỉ? '.repeat(52)))],
+  ['knowledge-asked', know({ answers: { kho: ASKED } }), then(enter(), (page) => button(page, 'Xem tất cả 4').click())],
+  ['knowledge-forget', know({ answers: { kho: ASKED } }), then(enter(), (page) => button(page, /^Xoá câu hỏi/).first().click())],
+  ['knowledge-answers-failed', { ...know(), refuse: { 'KnowledgeService.Answers': 'Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.' } }, enter()],
   ['knowledge-search-start', know(), search('')],
   ['knowledge-search', know(), search('xac nhan dia chi')],
   ['knowledge-search-piece', know(), then(search('xac nhan dia chi'), (page) => page.getByRole('main').getByRole('listitem').last().getByRole('button').click())],

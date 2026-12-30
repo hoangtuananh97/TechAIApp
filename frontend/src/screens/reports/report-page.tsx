@@ -1,4 +1,4 @@
-import { ChevronDown, Download, FileCode, FileText, FlaskConical, Pencil, TriangleAlert } from 'lucide-react';
+import { ChevronDown, Download, FileCode, FileText, FlaskConical, History, Pencil, TriangleAlert } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';
@@ -26,6 +26,7 @@ export function ReportPage({ opened }: { opened: Opened }) {
   const failed = useSession((state) => state.failed);
   const loading = useSession((state) => state.loading);
   const detail = useSession((state) => state.filter.detail);
+  const since = useSession((state) => state.since);
   const dark = useDark(asTheme(useSetting('ui.theme')));
   const toast = useToast();
   const { busy, run } = useAction();
@@ -54,6 +55,12 @@ export function ReportPage({ opened }: { opened: Opened }) {
           <FlaskConical className="size-4 shrink-0 text-info" aria-hidden />
           <span className="min-w-0 flex-1">{t('report.sample_text')}</span>
           <Button size="sm" onClick={() => store.use(template)}>{t('report.sample_use')}</Button>
+        </div>
+      )}
+      {since && (
+        <div className="flex shrink-0 items-center gap-3 border-b border-border bg-info/10 px-4 py-2 text-[13px]">
+          <History className="size-4 shrink-0 text-info" aria-hidden />
+          <span className="min-w-0 flex-1">{[since.changed && t('report.since_changed'), since.lost?.length && t('report.since_lost', { names: since.lost.join(', ') })].filter(Boolean).join(' ')}</span>
         </div>
       )}
       {page && <FilterBar page={page} />}

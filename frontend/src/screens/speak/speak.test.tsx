@@ -1,4 +1,4 @@
-import { act, fireEvent, render, screen } from '@testing-library/react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
 import { beforeEach, expect, it, vi } from 'vitest';
 import * as Service from '../../api/localai/internal/api/speakservice';
 import type { Line } from '../../api/localai/internal/speak';
@@ -20,7 +20,7 @@ const voices = [{ name: 'Hải Đăng', gender: 'male', region: 'north', style: 
 const line = (seq: number, more: Partial<Line> = {}): Line => ({ seq, text: `Câu ${seq}.`, say: '', opens: seq === 0, state: 'heard', doubt: false, take: 0, ms: 1000, pause: seq ? 250 : 0, ...more });
 const reading = (lines: Line[], more = {}) => ({ id: 'r', title: 'Bài cũ', voice: 'Hải Đăng', speed: 1, gap: 700, state: 'done', code: '', saved: false, lines, ...more });
 const open = async (more = {}) => {
-  go.View.mockImplementation(() => answer({ pack, voices, reading: null, listens: true, most: 100, ...more }));
+  go.View.mockImplementation(() => answer({ pack, voices, reading: null, listens: true, keeps: true, most: 100, ...more }));
   render(<ToastProvider><ConfirmProvider><ModelsProvider><SpeakProvider><SpeakScreen onBack={() => {}} /></SpeakProvider></ModelsProvider></ConfirmProvider></ToastProvider>);
   await settle();
 };
@@ -33,11 +33,54 @@ beforeEach(() => {
   window.HTMLMediaElement.prototype.play = play;
   window.HTMLMediaElement.prototype.pause = () => {};
   for (const call of [go.Start, go.Redo, go.Voice]) call.mockImplementation(() => answer(true));
+  go.List.mockImplementation(() => answer([]));
   go.Sound.mockImplementation(() => answer('data:audio/wav;base64,AA'));
 });
 
-it('asks before a reading that was not saved is replaced', async () => {
+const kept = (id: string, more = {}) => ({ id, title: `Bài ${id}`, voice: 'Hải Đăng', state: 'done', code: '', saved: false, passing: false, lines: 2, read: 2, ms: 9000, created_at: '2026-12-20T09:14:00+07:00', ...more });
+
+it('lists earlier readings, opens one and deletes others, but never the one in work', async () => {
+  let list = [kept('a', { state: 'running' }), kept('b'), kept('c')];
+  go.List.mockImplementation(() => answer(list));
+  go.Delete.mockImplementation((id) => { list = list.filter((one) => one.id !== id); return answer(true); });
+  go.OpenReading.mockImplementation(() => answer(true));
+  await open();
+  expect(screen.queryByRole('button', { name: 'Xoá bài đọc: Bài a' })).toBeNull();
+  fireEvent.click(button('Xoá tất cả'));
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xoá tất cả' }));
+  await settle();
+  expect(go.Delete.mock.calls).toEqual([['b'], ['c']]);
+  go.View.mockImplementation(() => answer({ pack, voices, reading: reading([line(0)], { title: 'Bài a' }), listens: true, keeps: true, most: 100 }));
+  fireEvent.click(button('Mở bài đọc: Bài a'));
+  await settle();
+  expect(go.OpenReading).toHaveBeenCalledWith('a');
+  expect(screen.getByRole('button', { name: 'Nghe cả bài' })).toBeTruthy();
+});
+
+it('does not ask when the reading before stays', async () => {
+  go.List.mockImplementation(() => answer([kept('r')]));
+  await open();
+  fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Chào bạn' } });
+  fireEvent.click(button('Tạo giọng đọc'));
+  await settle();
+  expect(go.Start).toHaveBeenCalled();
+});
+
+it('shows the form after the reading on the page was deleted', async () => {
+  go.List.mockImplementation(() => answer([kept('r'), kept('s')]));
+  go.Delete.mockImplementation(() => answer(true));
   await open({ reading: reading([line(0)]) });
+  fireEvent.click(button('Tạo bài khác'));
+  fireEvent.click(button('Xoá bài đọc: Bài r'));
+  fireEvent.click(within(screen.getByRole('alertdialog')).getByRole('button', { name: 'Xoá' }));
+  await settle();
+  expect(go.Delete).toHaveBeenCalledWith('r');
+  expect(button('Tạo giọng đọc')).toBeTruthy();
+});
+
+it('asks before a reading that is not to be kept is replaced', async () => {
+  go.List.mockImplementation(() => answer([kept('r', { passing: true })]));
+  await open({ reading: reading([line(0)]), keeps: false });
   fireEvent.click(button('Tạo bài khác'));
   expect(button('Tạo giọng đọc').disabled).toBe(true);
   fireEvent.change(screen.getByRole('textbox'), { target: { value: 'Chào bạn' } });

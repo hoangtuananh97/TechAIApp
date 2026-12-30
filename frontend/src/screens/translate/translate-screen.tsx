@@ -11,6 +11,7 @@ import { unwrap } from '../../lib/call';
 import { t } from '../../lib/translate';
 import { useCall } from '../../lib/use-call';
 import { DocumentTab } from './document-tab';
+import { KeptTexts } from './kept-texts';
 import { LanguageBar } from './language-bar';
 import { ReadAgain } from './read-again';
 import { TermsDialog } from './terms-dialog';
@@ -26,7 +27,7 @@ export function TranslateScreen({ tab, onTab }: { tab: Tab; onTab: (tab: Tab) =>
   return (
     <PagePanel title={t('nav.translate')} actions={<Segmented label={t('translate.tabs')} options={TABS} value={tab} onChange={onTab} />}>
       <Card><LanguageBar /></Card>
-      {tab === 'text' ? <TextTab /> : <DocumentTab />}
+      {tab === 'text' ? <><TextTab /><KeptTexts /></> : <DocumentTab />}
       <Terms />
       {tab === 'text' && <ReadAgain />}
     </PagePanel>

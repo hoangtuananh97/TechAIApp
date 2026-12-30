@@ -3,7 +3,7 @@ import { useState } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Service from '../../api/localai/internal/api/knowledgeservice';
 import { Added } from '../../api/localai/internal/api';
-import { Hit, Reply, Set as KnowledgeSet, Source } from '../../api/localai/internal/knowledge';
+import { Answer, Hit, Reply, Set as KnowledgeSet, Source } from '../../api/localai/internal/knowledge';
 import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
 import { CitedText } from './cited-text';
@@ -22,11 +22,12 @@ const answer = (data: unknown) => Promise.resolve(good(data)) as never;
 const hits = ['quy-trinh.docx', 'noi-quy.pdf'].map((name, i) => new Hit({ piece: i + 1, source: `s${i}`, name, place: `trang ${i + 1}`, text: `Đoạn ${i + 1}` }));
 const reply = (text: string) => new Reply({ found: true, text, sources: hits });
 
+let kept = 0;
 /** A question whose answer comes when the test says so. */
 function later() {
   let tell = (_: Reply) => {};
   const cancel = vi.fn();
-  const call = Object.assign(new Promise((resolve) => (tell = (data) => resolve(good(data)))), { cancel });
+  const call = Object.assign(new Promise((resolve) => (tell = (data) => resolve(good(new Answer({ id: ++kept, reply: data }))))), { cancel });
   vi.mocked(Service.Ask).mockReturnValueOnce(call as never);
   return { tell: (data: Reply) => tell(data), cancel };
 }
@@ -34,6 +35,7 @@ function later() {
 beforeEach(() => {
   vi.resetAllMocks();
   vi.mocked(Service.List).mockImplementation(() => answer([new KnowledgeSet({ id: 'kho', name: 'Vận hành kho', sources: 1 }), new KnowledgeSet({ id: 'khach', name: 'Khách hàng', sources: 1 })]));
+  vi.mocked(Service.Answers).mockImplementation(() => answer([]));
   vi.mocked(Service.Sources).mockImplementation(() => answer([new Source({ id: 's0', name: 'quy-trinh.docx', size: 10 })]));
 });
 
@@ -95,7 +97,7 @@ describe('the page of a set', () => {
 
   it('says that nothing was found, and offers to add documents', async () => {
     const field = await show();
-    vi.mocked(Service.Ask).mockImplementation(() => answer(new Reply({ dropped: 2 })));
+    vi.mocked(Service.Ask).mockImplementation(() => answer(new Answer({ id: ++kept, reply: new Reply({ dropped: 2 }) })));
     type(field, 'Giá thuê năm sau?');
     fireEvent.click(screen.getByRole('button', { name: 'Hỏi' }));
     const answers = within(await screen.findByRole('region', { name: 'Các câu đã hỏi' }));
@@ -107,7 +109,7 @@ describe('the page of a set', () => {
 
   it('shows the places when no sentence could be kept', async () => {
     const field = await show();
-    vi.mocked(Service.Ask).mockImplementation(() => answer(new Reply({ dropped: 1, sources: hits })));
+    vi.mocked(Service.Ask).mockImplementation(() => answer(new Answer({ id: ++kept, reply: new Reply({ dropped: 1, sources: hits }) })));
     type(field, 'Giá thuê năm sau?');
     fireEvent.click(screen.getByRole('button', { name: 'Hỏi' }));
     const answers = within(await screen.findByRole('region', { name: 'Các câu đã hỏi' }));
@@ -162,6 +164,54 @@ describe('the store', () => {
     tell(reply('Muộn [1]'));
     await new Promise((done) => setTimeout(done));
     expect(store.state.exchanges.kho).toBeUndefined();
+  });
+});
+
+describe('earlier questions', () => {
+  const asked = (id: number, question: string) => new Answer({ id, question, reply: reply(`Trả lời ${question} [1]`), created_at: '2026-12-20T09:14:00+07:00' });
+  const open = async () => {
+    render(<ToastProvider><ConfirmProvider><KnowledgeProvider><Pages /></KnowledgeProvider></ConfirmProvider></ToastProvider>);
+    fireEvent.click(await screen.findByRole('button', { name: /^Vận hành kho/ }));
+    await screen.findByRole('textbox', { name: 'Câu hỏi cho bộ này' });
+  };
+  const answers = () => screen.queryAllByText(/^Trả lời/).map((one) => one.textContent);
+
+  it('are shown when the set is opened, a few first, and one can be deleted', async () => {
+    vi.mocked(Service.Answers).mockImplementation(() => answer([asked(5, 'năm'), asked(4, 'bốn'), asked(3, 'ba'), asked(2, 'hai')]));
+    vi.mocked(Service.Forget).mockImplementation(() => answer(true));
+    await open();
+    await waitFor(() => expect(answers()).toHaveLength(3));
+    fireEvent.click(screen.getByRole('button', { name: 'Xem tất cả 4' }));
+    expect(answers()).toHaveLength(4);
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá câu hỏi: bốn' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Xoá' }));
+    await waitFor(() => expect(answers()).toHaveLength(3));
+    expect(Service.Forget).toHaveBeenCalledWith(4);
+  });
+
+  it('go all at once, and the question in work stays', async () => {
+    vi.mocked(Service.Answers).mockImplementation(() => answer([asked(5, 'năm'), asked(4, 'bốn')]));
+    vi.mocked(Service.ForgetAll).mockImplementation(() => answer(true));
+    await open();
+    await waitFor(() => expect(answers()).toHaveLength(2));
+    later();
+    const field = screen.getByRole('textbox', { name: 'Câu hỏi cho bộ này' });
+    fireEvent.change(field, { target: { value: 'Mới' } });
+    fireEvent.keyDown(field, { key: 'Enter' });
+    fireEvent.click(screen.getByRole('button', { name: 'Xoá tất cả' }));
+    fireEvent.click(within(await screen.findByRole('alertdialog')).getByRole('button', { name: 'Xoá tất cả' }));
+    await waitFor(() => expect(answers()).toHaveLength(0));
+    expect(screen.getByText('Mới')).toBeTruthy();
+    expect(Service.ForgetAll).toHaveBeenCalledWith('kho');
+  });
+
+  it('can be read again when that failed', async () => {
+    vi.mocked(Service.Answers).mockReturnValueOnce(Promise.resolve({ ok: false, data: null, error: { code: 'x', message_vi: 'Chưa đọc được' } }) as never).mockImplementation(() => answer([asked(5, 'năm')]));
+    await open();
+    expect(await screen.findByText('Chưa đọc được')).toBeTruthy();
+    fireEvent.click(screen.getByRole('button', { name: 'Thử lại' }));
+    await waitFor(() => expect(answers()).toHaveLength(1));
+    expect(screen.queryByText('Chưa đọc được')).toBeNull();
   });
 });
 

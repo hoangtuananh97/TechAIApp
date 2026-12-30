@@ -15,6 +15,7 @@ import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useCall } from '../../lib/use-call';
 import { PictureReader } from '../models/picture-reader';
+import { AgainButton, EarlierRuns } from './earlier-runs';
 import type { Manifests } from './graph';
 import { readGraph, titleOf } from './graph';
 import { RunStateIcon } from './node-state-icon';
@@ -31,19 +32,19 @@ import { UseColumn } from './use-workflow';
 import { useWorkflows, useWorkflowsStore } from './workflows-context';
 import { must } from './workflows-store';
 
-type Props = { workflow: string; run: string; manifests: Manifests; onNew: () => void };
+type Props = { workflow: string; run: string; manifests: Manifests; /** null: a new run. */ onOpen: (run: string | null) => void };
 
 /** One run: how far it is, what it wants to know, what came out and what went wrong. */
-export function RunPage({ workflow, run: id, manifests, onNew }: Props) {
+export function RunPage({ workflow, run: id, manifests, onOpen }: Props) {
   const store = useWorkflowsStore();
   const { state: loaded, reload } = useCall(useCallback(() => store.loadView(id), [store, id]));
   const view = useWorkflows((state) => state.views[id]);
   if (!view) return <div className="p-5">{loaded.status === 'failed' ? <LoadFailed message={loaded.message} onRetry={() => void reload()} /> : <Loading />}</div>;
-  return <Shown key={view.rev} workflow={workflow} view={view} manifests={manifests} onNew={onNew} />;
+  return <Shown key={view.rev} workflow={workflow} view={view} manifests={manifests} onOpen={onOpen} />;
 }
 
 /** The names of the nodes are those of the version that ran, which may have been changed since. */
-function Shown({ workflow, view, manifests, onNew }: { workflow: string; view: RunView; manifests: Manifests; onNew: () => void }) {
+function Shown({ workflow, view, manifests, onOpen }: Pick<Props, 'workflow' | 'manifests' | 'onOpen'> & { view: RunView }) {
   const { id, rev, state, created_at, progress, options } = view;
   const store = useWorkflowsStore();
   const { state: version, reload } = useCall(useCallback(async () => must(await unwrap(WorkflowService.Get(workflow, rev), null)), [workflow, rev]));
@@ -74,7 +75,8 @@ function Shown({ workflow, view, manifests, onNew }: { workflow: string; view: R
         <>
           {active && <Button icon={CircleStop} loading={busy} onClick={() => void run(() => store.cancel(id))}>{t('flow.stop')}</Button>}
           {again && <Button variant="primary" icon={state === 'interrupted' ? Play : RotateCcw} loading={busy} onClick={() => void run(() => store.resume(id))}>{t(state === 'interrupted' ? 'flow.go_on' : 'flow.retry')}</Button>}
-          {!active && <Button variant={again ? 'secondary' : 'primary'} icon={Plus} onClick={onNew}>{t('flow.new_run')}</Button>}
+          {!active && <AgainButton run={view} onReady={() => onOpen(null)} />}
+          {!active && <Button variant={again ? 'secondary' : 'primary'} icon={Plus} onClick={() => onOpen(null)}>{t('flow.new_run')}</Button>}
         </>
       }
     >
@@ -99,6 +101,7 @@ function Shown({ workflow, view, manifests, onNew }: { workflow: string; view: R
       {goals.map((node) => <ResultCard key={node} run={id} node={node} graph={graph} manifests={manifests} name={version.data.results?.find((one) => one.node === node)?.name || nameOf(node)} state={stateOf(node)} active={active} />)}
       {!active && <RunPhotos graph={graph} view={view} />}
       {view.errors.length > 0 && <RunErrors errors={view.errors} nameOf={nameOf} />}
+      {!active && <EarlierRuns workflow={workflow} except={id} onOpen={onOpen} />}
     </UseColumn>
   );
 }

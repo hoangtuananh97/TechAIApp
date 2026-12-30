@@ -62,7 +62,7 @@ export async function checkTranslate(browser, address) {
   });
   expect(`no word moves while the translation is written (${moved})`, moved === 0);
   await piece(0, 'Xin chào', true);
-  await place('Bắt đầu');
+  await place('Home');
   await piece(0, ' anh');
   await place('Dịch');
   expect('a text goes on while another page is open', (await page.getByRole('region', { name: 'Bản dịch' }).textContent()) === 'Xin chào anh' && (await page.getByRole('textbox').inputValue()) === 'Hello');
@@ -96,7 +96,7 @@ export async function checkTranslate(browser, address) {
   await sendEvent(page, 'translate.changed', { run: run.id });
   await mine.getByRole('button', { name: 'Tiếp tục' }).waitFor();
   expect('a pause is told as "after this paragraph" until it is there', (await mine.getByText('Dịch xong đoạn này rồi dừng').count()) === 0);
-  await place('Bắt đầu');
+  await place('Home');
   await mine.getByRole('button', { name: 'Tiếp tục' }).press('Enter');
   await mine.getByText('Đang chờ tới lượt').waitFor();
   expect('a paused document goes on from the start page', run.state === 'queued');

@@ -2,6 +2,7 @@ import { FileUp, FileX, FolderOpen, Languages as LanguagesIcon, X } from 'lucide
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';
 import { Card } from '../../components/card';
+import { ClearAll } from '../../components/clear-all';
 import { FileBadge } from '../../components/file-badge';
 import { IconButton } from '../../components/icon-button';
 import { Note } from '../../components/note';
@@ -56,8 +57,9 @@ function DocumentList() {
   if (list.status === 'loading') return <Loading />;
   if (list.status === 'failed') return <LoadFailed message={list.message} onRetry={() => void store.load()} />;
   if (list.data.length === 0) return null;
+  const over = list.data.filter(({ state }) => state !== 'running' && state !== 'queued').map(({ id }) => id);
   return (
-    <Card title={t('document.list')}>
+    <Card title={t('document.list')} actions={<ClearAll count={over.length} onClear={() => store.removeAll(over)} />}>
       <ul>{list.data.map((item) => <DocumentRow key={item.id} item={item} />)}</ul>
     </Card>
   );

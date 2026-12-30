@@ -92,6 +92,7 @@
   "Bạn gõ câu hỏi ngắn gọn giúp nhé.": "Enter a short question.",
   "App không thấy chữ nào trong ảnh này.": "The app found no text in this picture.",
   "App đang nhập mô hình rồi. Bạn chờ xong rồi thử lại nhé.": "The app is already importing models. Wait until it has finished, then try again.",
+  "Không thấy tệp của báo cáo này. Có thể tệp đã được chuyển chỗ, đổi tên hoặc xoá.": "The file of this report is not there. It may have been moved, renamed or deleted.",
   "Mẫu báo cáo này không còn nữa.": "This report template is no longer available.",
   "Mẫu có sẵn của app không đổi được. Bạn hãy sửa trên một bản sao nhé.": "Templates that come with the app can't be changed. Edit a copy instead.",
   "Mẫu này không được tạo từ mẫu có sẵn nên không khôi phục được.": "This template wasn't made from one that comes with the app, so it can't be restored.",

@@ -41,18 +41,21 @@ export function UseWorkflow({ id, run, tabs, onBack, onRun }: Props) {
       {!failed && (!view || kinds.status !== 'ready') && <div className="p-5"><Loading /></div>}
       {view && kinds.status === 'ready' && (
         shown
-          ? <RunPage key={shown} workflow={id} run={shown} manifests={kinds.data} onNew={() => onRun(null)} />
+          ? <RunPage key={shown} workflow={id} run={shown} manifests={kinds.data} onOpen={onRun} />
           : <FormPage view={view} manifests={kinds.data} working={working?.id} onRun={onRun}><EarlierRuns workflow={id} onOpen={onRun} /></FormPage>
       )}
     </main>
   );
 }
 
+/** A card with a table of many columns takes the width of the window, the others stay easy to read. */
+const COLUMN = 'flex flex-col gap-4 [&>*]:mx-auto [&>*]:w-full [&>*]:max-w-[760px] [&>:has([data-wide])]:max-w-[1600px]';
+
 /** The column of cards and the bar below it with what can be done. */
 export function UseColumn({ children, bar }: { children: ReactNode; bar: ReactNode }) {
   return (
     <>
-      <div className="min-h-0 flex-1 overflow-y-auto p-5"><div className="mx-auto flex max-w-[760px] flex-col gap-4">{children}</div></div>
+      <div className="min-h-0 flex-1 overflow-y-auto p-5"><div className={COLUMN}>{children}</div></div>
       <div className="flex min-h-14 shrink-0 items-center justify-end gap-2 border-t border-border px-4 py-2">{bar}</div>
     </>
   );

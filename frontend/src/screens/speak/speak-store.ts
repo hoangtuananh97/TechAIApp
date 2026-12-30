@@ -1,5 +1,5 @@
 import { SpeakService, type SpeakView } from '../../api/localai/internal/api';
-import type { Line, Reading } from '../../api/localai/internal/speak';
+import type { Kept, Line, Reading } from '../../api/localai/internal/speak';
 import { messageOf, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';
 import type { CallState } from '../../lib/use-call';
@@ -7,6 +7,8 @@ import type { CallState } from '../../lib/use-call';
 export type Order = { text: string; title: string; voice: string; speed: number; gap: number };
 export type SpeakState = {
   view: CallState<SpeakView>;
+  /** All readings, the newest first; empty while they are not known. */
+  list: Kept[];
   /** Whether a new text is being prepared, not the reading shown. */
   writing: boolean;
   /** What is typed for the next reading. It outlives the page. */
@@ -21,7 +23,7 @@ export class SpeakStore extends Store<SpeakState> {
   private newest = 0;
 
   constructor() {
-    super({ view: { status: 'loading' }, writing: false, order: { text: '', title: '', voice: VOICE, speed: 1, gap: 700 } });
+    super({ view: { status: 'loading' }, list: [], writing: false, order: { text: '', title: '', voice: VOICE, speed: 1, gap: 700 } });
   }
 
   load = async () => {
@@ -40,6 +42,14 @@ export class SpeakStore extends Store<SpeakState> {
     this.set({ view, ...(first && before && { order: { ...this.state.order, voice: before.voice, speed: before.speed, gap: before.gap } }) });
   };
   onChanged = () => void this.load();
+  /** The list is an extra on its page: when it cannot be read, everything else goes on without it. */
+  loadList = async () => {
+    try {
+      this.set({ list: await unwrap(SpeakService.List(), []) });
+    } catch {
+      this.set({ list: [] });
+    }
+  };
 
   write = (order: Partial<Order>) => this.set({ order: { ...this.state.order, ...order } });
   /** To the form for a new text, or back to the reading. */
@@ -54,6 +64,21 @@ export class SpeakStore extends Store<SpeakState> {
   start = async () => {
     await this.after(SpeakService.Start(this.state.order));
     this.set({ writing: false, order: { ...this.state.order, text: '', title: '' } });
+  };
+  /** Shows an earlier reading. One that is in work goes on. */
+  open = async (id: string) => {
+    await this.after(SpeakService.OpenReading(id));
+    this.set({ writing: false });
+  };
+  remove = (id: string) => this.removeAll([id]);
+  removeAll = async (ids: string[]) => {
+    const shown = readingOf(this.state)?.id;
+    if (shown && ids.includes(shown)) this.set({ writing: true }); // no other one takes its place on the page
+    try {
+      for (const id of ids) await unwrap(SpeakService.Delete(id), false);
+    } finally {
+      await Promise.all([this.load(), this.loadList()]);
+    }
   };
   stop = () => this.after(SpeakService.Stop());
   goOn = () => this.after(SpeakService.Go());

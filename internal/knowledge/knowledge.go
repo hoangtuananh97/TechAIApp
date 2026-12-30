@@ -37,6 +37,9 @@ type Set struct {
 	Sources   int       `json:"sources"`
 	CreatedAt time.Time `json:"created_at"`
 	UpdatedAt time.Time `json:"updated_at"`
+	Asked     int       `json:"asked"`              // how many answers are kept
+	Question  string    `json:"question,omitempty"` // the last one
+	AskedAt   time.Time `json:"asked_at,omitzero"`  // when that was
 }
 
 // Source is a document in a set.
@@ -97,7 +100,9 @@ func (l *Library) Delete(ctx context.Context, id string) error {
 
 // List returns the sets, the one changed last first.
 func (l *Library) List(ctx context.Context) ([]Set, error) {
-	rows, err := l.db.QueryContext(ctx, `SELECT id, name, about, (SELECT count(*) FROM knowledge_source WHERE set_id = s.id), created_at, updated_at FROM knowledge_set s ORDER BY updated_at DESC, id`)
+	rows, err := l.db.QueryContext(ctx, `SELECT s.id, name, about, (SELECT count(*) FROM knowledge_source WHERE set_id = s.id), s.created_at, updated_at,
+		(SELECT count(*) FROM knowledge_answer WHERE set_id = s.id), coalesce(a.question, ''), coalesce(a.created_at, 0)
+		FROM knowledge_set s LEFT JOIN knowledge_answer a ON a.id = (SELECT max(id) FROM knowledge_answer WHERE set_id = s.id) ORDER BY updated_at DESC, s.id`)
 	if err != nil {
 		return nil, err
 	}
@@ -105,11 +110,14 @@ func (l *Library) List(ctx context.Context) ([]Set, error) {
 	out := []Set{}
 	for rows.Next() {
 		var s Set
-		var made, changed int64
-		if err := rows.Scan(&s.ID, &s.Name, &s.About, &s.Sources, &made, &changed); err != nil {
+		var made, changed, asked int64
+		if err := rows.Scan(&s.ID, &s.Name, &s.About, &s.Sources, &made, &changed, &s.Asked, &s.Question, &asked); err != nil {
 			return nil, err
 		}
 		s.CreatedAt, s.UpdatedAt = time.Unix(made, 0), time.Unix(changed, 0)
+		if s.Asked > 0 {
+			s.AskedAt = time.UnixMilli(asked)
+		}
 		out = append(out, s)
 	}
 	return out, rows.Err()

@@ -1,6 +1,7 @@
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AppInfo, ChatService, Failure, ModelsService, SettingsService, SystemService, TranslateService } from './api/localai/internal/api';
+import { AppInfo, ChatService, Failure, ModelsService, SettingsService, SystemService, TranslateService, WorkflowService } from './api/localai/internal/api';
+import { Info } from './api/localai/internal/flow';
 import { View } from './api/localai/internal/models';
 import { App } from './app';
 
@@ -10,6 +11,7 @@ vi.mock('./api/localai/internal/api/botsservice');
 vi.mock('./api/localai/internal/api/modelsservice');
 vi.mock('./api/localai/internal/api/settingsservice');
 vi.mock('./api/localai/internal/api/translateservice');
+vi.mock('./api/localai/internal/api/workflowservice');
 
 // The bindings return a cancellable promise; the app only awaits it.
 const answer = (data: unknown) => Promise.resolve({ ok: true, data, error: null }) as never;
@@ -21,6 +23,8 @@ beforeEach(() => {
   vi.mocked(TranslateService.ListDocuments).mockImplementation(() => answer([]));
   vi.mocked(ModelsService.GetModels).mockImplementation(() => answer(new View()));
   vi.mocked(SystemService.GetAppInfo).mockImplementation(() => info());
+  vi.mocked(WorkflowService.List).mockImplementation(() => answer([]));
+  vi.mocked(WorkflowService.ListNodes).mockImplementation(() => answer([]));
   vi.mocked(SystemService.GetStartAtLogin).mockImplementation(() => answer(false));
   vi.mocked(SettingsService.GetAll).mockImplementation(() => answer({ 'app.welcomed': true, 'ui.theme': 'light', 'network.offline_mode': false }));
 });
@@ -47,4 +51,39 @@ test('a problem with the data takes the whole window', async () => {
   expect(await screen.findByText('Hãy cắm lại ổ.')).toBeTruthy();
   expect(screen.queryByRole('navigation')).toBeNull();
   expect(SettingsService.GetAll).not.toHaveBeenCalled();
+});
+
+const workflow = (id: string, name: string, about: string) => Info.createFrom({ id, name, about, icon: '', source: 'builtin', group: 'Văn phòng', nodes: 2, types: [] });
+const search = async (words: string) => fireEvent.change(await screen.findByRole('textbox', { name: 'Tìm tính năng hoặc quy trình' }), { target: { value: words } });
+
+test('the first page finds a feature or a workflow, also when it is typed without marks', async () => {
+  vi.mocked(WorkflowService.List).mockImplementation(() => answer([workflow('id-cards-to-table', 'Ảnh căn cước thành bảng Excel', ''), workflow('debt-report', 'Báo cáo công nợ', 'Ai còn nợ bao nhiêu')]));
+  render(<App />);
+  expect(await screen.findByRole('button', { name: 'Home' })).toBeTruthy();
+  expect(await screen.findByRole('button', { name: /Ảnh căn cước thành bảng Excel/ })).toBeTruthy();
+  await search('cccd');
+  expect(screen.getAllByRole('button', { name: /Ảnh căn cước/ })).toHaveLength(1); // the job, not its workflow once more
+  expect(screen.queryByRole('button', { name: /Dịch tài liệu/ })).toBeNull();
+  await search('no cong');
+  expect(screen.getByRole('listitem', { name: 'Báo cáo công nợ' })).toBeTruthy();
+  await search('xyz');
+  expect(screen.getByRole('status').textContent).toContain('xyz');
+  fireEvent.click(screen.getByRole('button', { name: 'Xoá chữ đang tìm' }));
+  expect(screen.getByRole('button', { name: /Dịch tài liệu/ })).toBeTruthy();
+});
+
+test('a computer that cannot read ID cards does not offer it', async () => {
+  vi.mocked(WorkflowService.List).mockImplementation(() => answer([workflow('debt-report', 'Báo cáo công nợ', '')]));
+  render(<App />);
+  await search('cccd');
+  expect(screen.getByRole('status').textContent).toContain('cccd');
+});
+
+test('the list of workflows can be searched', async () => {
+  vi.mocked(WorkflowService.List).mockImplementation(() => answer([workflow('a', 'Báo cáo công nợ', ''), workflow('b', 'Gộp tệp thành PDF', '')]));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Quy trình' }));
+  fireEvent.change(await screen.findByRole('textbox', { name: 'Tìm quy trình' }), { target: { value: 'bao cao' } });
+  expect(screen.getByRole('listitem', { name: 'Báo cáo công nợ' })).toBeTruthy();
+  expect(screen.queryByRole('listitem', { name: 'Gộp tệp thành PDF' })).toBeNull();
 });

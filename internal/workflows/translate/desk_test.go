@@ -142,8 +142,55 @@ func TestPastedText(t *testing.T) {
 		t.Fatalf("%v %d %d", err, len(r.Text), len(shown[0]))
 	}
 	var kept int
-	if err := s.store.DB.QueryRow(`SELECT count(*) FROM step_cache`).Scan(&kept); err != nil || kept != 0 {
+	if err := s.store.DB.QueryRow(`SELECT (SELECT count(*) FROM step_cache) + (SELECT count(*) FROM translation)`).Scan(&kept); err != nil || kept != 0 {
 		t.Fatal("a pasted text was written to the disk", err)
+	}
+}
+
+func TestPastedTextsAreKept(t *testing.T) {
+	permits := make(chan struct{}, 100)
+	d, _ := desk(t, permits)
+	done := make(chan struct{}, 1)
+	d.o.Emit = func(name string, _ any) {
+		if name == "translate.text_done" {
+			done <- struct{}{}
+		}
+	}
+	d.o.Keep = func() bool { return true }
+	translated := func(text string) string {
+		permits <- struct{}{}
+		id, err := d.StartText(text, toViet)
+		if err != nil {
+			t.Fatal(err)
+		}
+		<-done
+		return id
+	}
+	first, second := translated("Hello"), translated("\nGood morning")
+	again := translated("Hello")
+	list, err := d.Texts(t.Context())
+	if err != nil || len(list) != 2 || list[0].ID != again || list[1].ID != second || list[1].Text != "Good morning" || list[0].Target != "vi" {
+		t.Fatalf("%+v %v", list, err)
+	}
+	if _, err := d.KeptText(t.Context(), first); err != ErrNoRun {
+		t.Fatal("the older one of the same text stayed", err)
+	}
+	k, err := d.KeptText(t.Context(), second)
+	if err != nil || k.Text != "\nGood morning" || !strings.Contains(k.Result.Text, "Good morning") || k.CreatedAt.IsZero() {
+		t.Fatalf("%+v %v", k, err)
+	}
+	// One that was stopped is not a translation.
+	id, err := d.StartText("Stopped", toViet)
+	if err != nil {
+		t.Fatal(err)
+	}
+	d.StopText(id)
+	<-done
+	if err := d.RemoveText(t.Context(), again); err != nil {
+		t.Fatal(err)
+	}
+	if list, err := d.Texts(t.Context()); err != nil || len(list) != 1 || list[0].ID != second {
+		t.Fatalf("%+v %v", list, err)
 	}
 }
 

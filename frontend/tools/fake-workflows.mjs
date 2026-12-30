@@ -128,6 +128,13 @@ export const fakeWorkflows = (more = {}) => ({
   ...more,
 });
 
+/** What Go tells about the files of a run. */
+const withFiles = (one) => {
+  const chosen = Object.values(one.options?.form ?? {}).filter((value) => value?.id || value?.[0]?.id);
+  const files = chosen.flat();
+  return { ...one, ...(files.length > 0 && { files: files.length, first: files[0].name, more: chosen.some(Array.isArray) }) };
+};
+
 export function workflowCalls(state) {
   const all = state.workflows;
   const find = (id) => all.graphs.find((one) => one.id === id);
@@ -167,8 +174,8 @@ export function workflowCalls(state) {
     'WorkflowService.Clip': ({ id }) => takenPhoto(id, 'video/mp4'),
     'WorkflowService.Thumb': ({ id }) => id.startsWith('shop-') ? takenPhoto(id, 'image/jpeg') : `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 80 100"><rect width="80" height="100" fill="#8a7a66"/><rect x="10" y="8" width="60" height="84" fill="#f4f1ea" transform="rotate(${id === 'a1' ? -4 : 5} 40 50)"/></svg>`)}`,
     'WorkflowService.ForgetFile': () => true,
-    'WorkflowService.Runs': (id) => all.runs.filter((one) => one.workflow === id),
-    'WorkflowService.View': (id) => runOf(id) ?? null,
+    'WorkflowService.Runs': (id) => all.runs.filter((one) => one.workflow === id).map(withFiles),
+    'WorkflowService.View': (id) => (runOf(id) ? withFiles(runOf(id)) : null),
     'WorkflowService.Outputs': (_run, node) => all.outputs[node] ?? {},
     'WorkflowService.Questions': (id) => all.questions.filter((one) => !id || one.run === id),
     'WorkflowService.Start': (id, options) => {

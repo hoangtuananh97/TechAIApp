@@ -3,6 +3,8 @@ package api
 import (
 	"bytes"
 	"context"
+	"crypto/sha256"
+	"encoding/hex"
 	"errors"
 	"io"
 	"path/filepath"
@@ -26,7 +28,7 @@ var tableEndings = []string{".xlsx", ".xlsm", ".csv", ".tsv"}
 
 // openReports goes before the workflows, which use its templates.
 func (c *Core) openReports() {
-	c.reports = reports.New(reports.Options{DB: c.store.DB, Chat: c.first(), Emit: c.emit})
+	c.reports = reports.New(reports.Options{DB: c.store.DB, Chat: c.first(), Emit: c.emit, Keep: c.keepsHistory, Lost: func(error) { c.log.Fail("report.not_noted") }})
 }
 
 // ReportsService makes reports from tables of the person. Files are read where they are and never changed.
@@ -89,7 +91,7 @@ func (s *ReportsService) Pick(ctx context.Context, template string) Result[*repo
 		if err != nil || path == "" {
 			return nil, err
 		}
-		return s.open(ctx, path, func(name string, sheets []reports.Sheet) (reports.Opened, error) {
+		return s.open(ctx, path, "", func(name string, sheets []reports.Sheet) (reports.Opened, error) {
 			return s.core.reports.Open(ctx, template, name, sheets)
 		})
 	})
@@ -102,7 +104,7 @@ func (s *ReportsService) Take(ctx context.Context, template, dropped string) Res
 		if err != nil {
 			return nil, err
 		}
-		return s.open(ctx, path, func(name string, sheets []reports.Sheet) (reports.Opened, error) {
+		return s.open(ctx, path, "", func(name string, sheets []reports.Sheet) (reports.Opened, error) {
 			return s.core.reports.Open(ctx, template, name, sheets)
 		})
 	})
@@ -115,7 +117,7 @@ func (s *ReportsService) PickMore(ctx context.Context, session, table string) Re
 		if err != nil || path == "" {
 			return nil, err
 		}
-		return s.open(ctx, path, func(name string, sheets []reports.Sheet) (reports.Opened, error) {
+		return s.open(ctx, path, table, func(name string, sheets []reports.Sheet) (reports.Opened, error) {
 			return s.core.reports.Add(ctx, session, table, name, sheets)
 		})
 	})
@@ -128,7 +130,7 @@ func (s *ReportsService) TakeMore(ctx context.Context, session, table, dropped s
 		if err != nil {
 			return nil, err
 		}
-		return s.open(ctx, path, func(name string, sheets []reports.Sheet) (reports.Opened, error) {
+		return s.open(ctx, path, table, func(name string, sheets []reports.Sheet) (reports.Opened, error) {
 			return s.core.reports.Add(ctx, session, table, name, sheets)
 		})
 	})
@@ -139,36 +141,103 @@ func (s *ReportsService) DropMore(ctx context.Context, session, table string) Re
 	return with(s.core, "DropMore", func() (reports.Opened, error) { return s.core.reports.Remove(ctx, session, table) })
 }
 
-func (s *ReportsService) open(ctx context.Context, path string, use func(name string, sheets []reports.Sheet) (reports.Opened, error)) (*reports.Opened, error) {
+// open reads a file and gives its tables to use. Table is the one it is for; empty: the main one.
+func (s *ReportsService) open(ctx context.Context, path, table string, use func(name string, sheets []reports.Sheet) (reports.Opened, error)) (*reports.Opened, error) {
+	f, err := s.load(ctx, path)
+	if err != nil {
+		return nil, err
+	}
+	o, err := use(filepath.Base(path), f.Sheets)
+	if err != nil {
+		return nil, err
+	}
+	return &o, s.core.reports.CameFrom(o.Session, table, f.Origin)
+}
+
+func (s *ReportsService) load(ctx context.Context, path string) (reports.Loaded, error) {
+	f := reports.Loaded{Origin: reports.Origin{Path: path}}
 	name := filepath.Base(path)
 	known := false
 	for _, e := range tableEndings {
 		known = known || strings.EqualFold(filepath.Ext(name), e)
 	}
 	if !known {
-		return nil, errNotATable
+		return f, errNotATable
 	}
 	b, err := readPicked(path, maxTableFile)
 	if err != nil {
-		return nil, err
+		return f, err
 	}
+	sum := sha256.Sum256(b)
+	f.Sum = hex.EncodeToString(sum[:])
 	worker, err := s.core.newWorker()
 	if err != nil {
-		return nil, err
+		return f, err
 	}
 	tables, err := nodes.ReadTables(ctx, worker, name, b)
 	if err != nil {
-		return nil, err
+		return f, err
 	}
-	sheets := make([]reports.Sheet, len(tables))
+	f.Sheets = make([]reports.Sheet, len(tables))
 	for i, t := range tables {
-		sheets[i] = reports.Sheet{Name: t.Name, Table: report.Table{Columns: t.Columns, Rows: t.Rows}}
+		f.Sheets[i] = reports.Sheet{Name: t.Name, Table: report.Table{Columns: t.Columns, Rows: t.Rows}}
 	}
-	o, err := use(name, sheets)
+	return f, nil
+}
+
+// ListSeen returns the reports that were looked at, the last one first.
+func (s *ReportsService) ListSeen(ctx context.Context) Result[[]reports.Seen] {
+	return with(s.core, "ListSeen", func() ([]reports.Seen, error) { return s.core.reports.Seen(ctx) })
+}
+
+// OpenSeen reads the files of an earlier report again and shows it as it was chosen. The error report_moved means that its file is not there any more; FindSeen asks for it.
+func (s *ReportsService) OpenSeen(ctx context.Context, id string) Result[*reports.Reopened] {
+	return with(s.core, "OpenSeen", func() (*reports.Reopened, error) { return s.reopen(ctx, id, "") })
+}
+
+// FindSeen is OpenSeen on a file that the person chooses. Data is nil when the person cancelled.
+func (s *ReportsService) FindSeen(ctx context.Context, id string) Result[*reports.Reopened] {
+	path, err := s.ask(lang.T("Chọn tệp Excel hoặc CSV"), lang.T("Tệp Excel hoặc CSV"), "*"+strings.Join(tableEndings, ";*"))
+	return with(s.core, "FindSeen", func() (*reports.Reopened, error) {
+		if err != nil || path == "" {
+			return nil, err
+		}
+		return s.reopen(ctx, id, path)
+	})
+}
+
+// reopen reads what the person once chose for this very report. The paths come from the database, never from the page.
+func (s *ReportsService) reopen(ctx context.Context, id, now string) (*reports.Reopened, error) {
+	path, others, err := s.core.reports.SeenFiles(ctx, id)
 	if err != nil {
 		return nil, err
 	}
-	return &o, nil
+	if now != "" {
+		path = now
+	}
+	main, err := s.load(ctx, path)
+	if errors.Is(err, files.ErrUnavailable) || errors.Is(err, files.ErrBadName) {
+		return nil, reports.ErrMoved
+	}
+	if err != nil {
+		return nil, err
+	}
+	more := map[string]reports.Loaded{}
+	for table, o := range others {
+		if f, err := s.load(ctx, o.Path); err == nil { // the report is told without the others
+			more[table] = f
+		}
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	r, err := s.core.reports.Reopen(ctx, id, main, more)
+	return &r, err
+}
+
+// DeleteSeen takes a report off the list. The files stay as they are.
+func (s *ReportsService) DeleteSeen(ctx context.Context, id string) Result[bool] {
+	return s.do("DeleteSeen", func() error { return s.core.reports.ForgetSeen(ctx, id) })
 }
 
 // Sample opens a template with invented data.

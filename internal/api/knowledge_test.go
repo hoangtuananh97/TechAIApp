@@ -38,11 +38,17 @@ func TestAsksADocumentThroughTheContract(t *testing.T) {
 		t.Fatalf("%+v %+v", r.Data, r.Error)
 	}
 	r := s.Ask(t.Context(), set.ID, "Giao noi thanh truoc may gio?")
-	if !r.OK || !r.Data.Found || r.Data.Text != "Giao trước 17 giờ. [1]" && !strings.HasPrefix(r.Data.Text, "Giao trước 17 giờ") {
+	if !r.OK || !r.Data.Reply.Found || r.Data.Reply.Text != "Giao trước 17 giờ. [1]" && !strings.HasPrefix(r.Data.Reply.Text, "Giao trước 17 giờ") {
 		t.Fatalf("%+v %+v", r.Data, r.Error)
 	}
-	if o := s.Open(t.Context(), r.Data.Sources[0].Source); !o.OK || d.opened != d.pick {
+	if o := s.Open(t.Context(), r.Data.Reply.Sources[0].Source); !o.OK || d.opened != d.pick {
 		t.Fatalf("%+v %q", o.Error, d.opened)
+	}
+	if kept := s.Answers(t.Context(), set.ID); !kept.OK || len(kept.Data) != 1 || kept.Data[0].ID != r.Data.ID || kept.Data[0].Question != "Giao noi thanh truoc may gio?" {
+		t.Fatalf("%+v %+v", kept.Data, kept.Error)
+	}
+	if gone := s.Forget(t.Context(), r.Data.ID); !gone.OK || len(s.Answers(t.Context(), set.ID).Data) != 0 {
+		t.Fatalf("%+v", gone.Error)
 	}
 	broken := filepath.Join(base, "hỏng.docx")
 	if err := os.WriteFile(broken, []byte("not a zip"), 0o600); err != nil {

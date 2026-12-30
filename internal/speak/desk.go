@@ -13,6 +13,7 @@ import (
 	"slices"
 	"strings"
 	"sync"
+	"time"
 
 	"localai/internal/files"
 	"localai/internal/lang"
@@ -63,7 +64,7 @@ type Line struct {
 	Pause int    `json:"pause"` // before it, in milliseconds
 }
 
-// Reading is a text that is read aloud. There is one at a time.
+// Reading is a text that is read aloud.
 type Reading struct {
 	ID    string  `json:"id"`
 	Title string  `json:"title"`
@@ -93,9 +94,12 @@ type Options struct {
 	Listen func(ctx context.Context, use func(ctx context.Context, model transcribe.Hearer) error) error
 	FFmpeg func() string
 	Emit   func(name string, data any)
+	// Keep says whether a reading stays when the next one comes; nil: it does. Room is how many bytes of sound may stay; nil: as many as there are.
+	Keep func() bool
+	Room func() int64
 }
 
-// Desk reads one text at a time in the background.
+// Desk keeps readings and reads one text at a time in the background. What the person does is done to the reading that was opened last.
 type Desk struct {
 	o    Options
 	life context.Context
@@ -106,6 +110,7 @@ type Desk struct {
 
 	mu   sync.Mutex
 	stop context.CancelCauseFunc // ends the work; nil while nothing is read
+	now  string                  // the reading in work
 	idle chan struct{}           // closed when it has ended
 }
 
@@ -130,12 +135,26 @@ func (d *Desk) Busy() bool {
 	return d.stop != nil
 }
 
+// changed tells that the reading on the page is another one, listed that the list of readings is.
 func (d *Desk) changed() { d.o.Emit("speak.changed", nil) }
+func (d *Desk) listed()  { d.changed(); d.o.Emit("speak.list", nil) }
 
-// Current returns the reading, or nil.
+// Current returns the reading that was opened last, or nil.
 func (d *Desk) Current(ctx context.Context) (*Reading, error) {
+	var id string
+	err := d.o.Store.DB.QueryRowContext(ctx, `SELECT id FROM reading ORDER BY opened_at DESC LIMIT 1`).Scan(&id)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil, nil
+	}
+	if err != nil {
+		return nil, err
+	}
+	return d.get(ctx, id)
+}
+
+func (d *Desk) get(ctx context.Context, id string) (*Reading, error) {
 	r := &Reading{Lines: []Line{}}
-	err := d.o.Store.DB.QueryRowContext(ctx, `SELECT id, title, voice, speed, gap, state, error_code, saved FROM reading`).Scan(&r.ID, &r.Title, &r.Voice, &r.Speed, &r.Gap, &r.State, &r.Code, &r.Saved)
+	err := d.o.Store.DB.QueryRowContext(ctx, `SELECT id, title, voice, speed, gap, state, error_code, saved FROM reading WHERE id = ?`, id).Scan(&r.ID, &r.Title, &r.Voice, &r.Speed, &r.Gap, &r.State, &r.Code, &r.Saved)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil, nil
 	}
@@ -166,7 +185,7 @@ func (d *Desk) Current(ctx context.Context) (*Reading, error) {
 
 func (l Line) there() bool { return l.State == "read" || l.State == "heard" }
 
-// Start reads a new text in place of the one before.
+// Start reads a new text. Work on another one ends; what was read of it stays.
 func (d *Desk) Start(ctx context.Context, o Order) error {
 	if len([]rune(o.Text)) > MaxLetters {
 		return ErrText
@@ -183,7 +202,9 @@ func (d *Desk) Start(ctx context.Context, o Order) error {
 	}
 	d.change.Lock()
 	defer d.change.Unlock()
-	if err := d.clear(ctx); err != nil {
+	d.halt()
+	keep := d.o.Keep == nil || d.o.Keep()
+	if err := d.makeRoom(ctx, keep); err != nil {
 		return err
 	}
 	tx, err := d.o.Store.DB.BeginTx(ctx, nil)
@@ -192,7 +213,7 @@ func (d *Desk) Start(ctx context.Context, o Order) error {
 	}
 	defer func() { _ = tx.Rollback() }()
 	id := rand.Text()
-	if _, err := tx.ExecContext(ctx, `INSERT INTO reading (id, title, voice, speed, gap, state) VALUES (?, ?, ?, ?, ?, 'stopped')`, id, o.Title, o.Voice, o.Speed, o.Gap); err != nil {
+	if _, err := tx.ExecContext(ctx, `INSERT INTO reading (id, title, voice, speed, gap, state, passing, created_at, opened_at) VALUES (?1, ?2, ?3, ?4, ?5, 'stopped', ?6, ?7, max(?7, (SELECT coalesce(max(opened_at), 0) + 1 FROM reading)))`, id, o.Title, o.Voice, o.Speed, o.Gap, !keep, time.Now().UnixMicro()); err != nil {
 		return err
 	}
 	for i, s := range list {
@@ -203,20 +224,22 @@ func (d *Desk) Start(ctx context.Context, o Order) error {
 	if err := tx.Commit(); err != nil {
 		return err
 	}
-	return d.begin(ctx)
+	return d.begin(ctx, id)
 }
 
-// Clear stops and deletes the reading.
-func (d *Desk) Clear(ctx context.Context) error {
+// Delete forgets a reading with its sound. Work on it ends.
+func (d *Desk) Delete(ctx context.Context, id string) error {
 	d.change.Lock()
 	defer d.change.Unlock()
-	defer d.changed()
-	return d.clear(ctx)
+	defer d.listed()
+	if d.working() == id {
+		d.halt()
+	}
+	return d.clear(ctx, id)
 }
 
-func (d *Desk) clear(ctx context.Context) error {
-	d.halt()
-	r, err := d.Current(ctx)
+func (d *Desk) clear(ctx context.Context, id string) error {
+	r, err := d.get(ctx, id)
 	if r == nil || err != nil {
 		return err
 	}
@@ -243,6 +266,13 @@ func (d *Desk) Stop() {
 	d.halt()
 }
 
+// working returns the reading in work, or nothing.
+func (d *Desk) working() string {
+	d.mu.Lock()
+	defer d.mu.Unlock()
+	return d.now
+}
+
 func (d *Desk) halt() {
 	d.mu.Lock()
 	stop, idle := d.stop, d.idle
@@ -255,7 +285,22 @@ func (d *Desk) halt() {
 
 // Go goes on with sentences that wait or failed.
 func (d *Desk) Go(ctx context.Context) error {
-	return d.again(ctx, `UPDATE reading_line SET state = 'waiting' WHERE state = 'failed'`)
+	d.change.Lock()
+	defer d.change.Unlock()
+	r, err := d.Current(ctx)
+	if err != nil {
+		return err
+	}
+	if r == nil {
+		return ErrGone
+	}
+	if d.working() == r.ID {
+		return ErrState
+	}
+	if _, err := d.o.Store.DB.ExecContext(ctx, `UPDATE reading_line SET state = 'waiting' WHERE state = 'failed' AND reading = ?`, r.ID); err != nil {
+		return err
+	}
+	return d.begin(ctx, r.ID)
 }
 
 // Voice reads everything once more with another voice.
@@ -273,7 +318,7 @@ func (d *Desk) Voice(ctx context.Context, voice string) error {
 	if r == nil {
 		return ErrGone
 	}
-	if _, err := d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET voice = ?, saved = 0`, voice); err != nil {
+	if _, err := d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET voice = ?, saved = 0 WHERE id = ?`, voice, r.ID); err != nil {
 		return err
 	}
 	for _, l := range r.Lines {
@@ -281,7 +326,7 @@ func (d *Desk) Voice(ctx context.Context, voice string) error {
 			return err
 		}
 	}
-	return d.begin(ctx)
+	return d.begin(ctx, r.ID)
 }
 
 // Redo reads one sentence once more. say is what to say in its place, or empty for the sentence as it is.
@@ -307,7 +352,7 @@ func (d *Desk) Redo(ctx context.Context, seq int, say string) error {
 	if err := d.anew(ctx, r.ID, r.Lines[seq], say); err != nil {
 		return err
 	}
-	return d.begin(ctx)
+	return d.begin(ctx, r.ID)
 }
 
 // anew throws the sound of a sentence away. Another number for the file keeps the page from playing the old one.
@@ -319,18 +364,6 @@ func (d *Desk) anew(ctx context.Context, id string, l Line, say string) error {
 	return err
 }
 
-func (d *Desk) again(ctx context.Context, change string) error {
-	d.change.Lock()
-	defer d.change.Unlock()
-	if d.Busy() {
-		return ErrState
-	}
-	if _, err := d.o.Store.DB.ExecContext(ctx, change); err != nil {
-		return err
-	}
-	return d.begin(ctx)
-}
-
 // Pace changes the speed and the pause between paragraphs. Nothing has to be read again.
 func (d *Desk) Pace(ctx context.Context, speed float64, gap int) error {
 	if !slices.Contains(Speeds, speed) || gap < 0 || gap > maxGap {
@@ -338,14 +371,22 @@ func (d *Desk) Pace(ctx context.Context, speed float64, gap int) error {
 	}
 	d.change.Lock()
 	defer d.change.Unlock()
-	_, err := d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET speed = ?, gap = ?, saved = 0`, speed, gap)
-	d.changed()
+	r, err := d.Current(ctx)
+	if err != nil {
+		return err
+	}
+	if r == nil {
+		return ErrGone
+	}
+	_, err = d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET speed = ?, gap = ?, saved = 0 WHERE id = ?`, speed, gap, r.ID)
+	d.listed()
 	return err
 }
 
-// begin starts the work. The caller holds change, and nothing is in work.
-func (d *Desk) begin(ctx context.Context) error {
-	n, err := d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET state = 'running', error_code = '', saved = 0`)
+// begin starts the work on a reading and ends that on another one. The caller holds change.
+func (d *Desk) begin(ctx context.Context, id string) error {
+	d.halt()
+	n, err := d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET state = 'running', error_code = '', saved = 0 WHERE id = ?`, id)
 	if err != nil {
 		return err
 	}
@@ -355,13 +396,13 @@ func (d *Desk) begin(ctx context.Context) error {
 	run, stop := context.WithCancelCause(d.life)
 	idle := make(chan struct{})
 	d.mu.Lock()
-	d.stop, d.idle = stop, idle
+	d.stop, d.idle, d.now = stop, idle, id
 	d.mu.Unlock()
-	d.changed()
+	d.listed()
 	d.work.Go(func() {
-		err := d.read(run)
+		err := d.read(run, id)
 		if err == nil {
-			err = d.listen(run)
+			err = d.listen(run, id)
 		}
 		state, code := "done", ""
 		switch {
@@ -370,13 +411,14 @@ func (d *Desk) begin(ctx context.Context) error {
 		case err != nil:
 			state, code = "failed", codeOf(err)
 		}
-		_, _ = d.o.Store.DB.ExecContext(context.Background(), `UPDATE reading SET state = ?, error_code = ?`, state, code)
+		_, _ = d.o.Store.DB.ExecContext(context.Background(), `UPDATE reading SET state = ?, error_code = ? WHERE id = ?`, state, code, id)
 		stop(nil)
 		d.mu.Lock()
-		d.stop = nil
+		d.stop, d.now = nil, ""
 		d.mu.Unlock()
 		close(idle)
-		d.changed()
+		d.trim(d.life)
+		d.listed()
 	})
 	return nil
 }
@@ -391,8 +433,8 @@ func codeOf(err error) string {
 	return "engine"
 }
 
-func (d *Desk) read(ctx context.Context) error {
-	r, err := d.Current(ctx)
+func (d *Desk) read(ctx context.Context, id string) error {
+	r, err := d.get(ctx, id)
 	if err != nil || r == nil {
 		return err
 	}
@@ -470,8 +512,8 @@ func (d *Desk) sound(name string) ([]int16, error) {
 }
 
 // listen compares what the speech model hears with the text. It is an extra: without a model, or when it does not work, the reading is done all the same.
-func (d *Desk) listen(ctx context.Context) error {
-	r, err := d.Current(ctx)
+func (d *Desk) listen(ctx context.Context, id string) error {
+	r, err := d.get(ctx, id)
 	if err != nil || r == nil {
 		return err
 	}
@@ -623,7 +665,7 @@ func (d *Desk) Export(ctx context.Context, kind string, save func(name string, f
 		return err
 	}
 	_, err = d.o.Store.DB.ExecContext(ctx, `UPDATE reading SET saved = 1 WHERE id = ?`, r.ID)
-	d.changed()
+	d.listed()
 	return err
 }
 

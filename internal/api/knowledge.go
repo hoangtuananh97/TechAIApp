@@ -5,6 +5,8 @@ import (
 	"errors"
 	"io"
 	"path/filepath"
+	"strings"
+	"time"
 
 	"localai/internal/files"
 	"localai/internal/knowledge"
@@ -171,11 +173,41 @@ func (s *KnowledgeService) Search(ctx context.Context, set, text string) Result[
 	return with(s.core, "Search", func() ([]knowledge.Hit, error) { return s.core.library.Search(ctx, set, text, 20) })
 }
 
-// Ask answers a question from the documents only. It ends early when the page cancels the call.
-func (s *KnowledgeService) Ask(ctx context.Context, set, question string) Result[knowledge.Reply] {
-	return with(s.core, "Ask", func() (knowledge.Reply, error) {
+// Ask answers a question from the documents only, and keeps the answer. It ends early when the page cancels the call.
+func (s *KnowledgeService) Ask(ctx context.Context, set, question string) Result[knowledge.Answer] {
+	return with(s.core, "Ask", func() (knowledge.Answer, error) {
 		ctx, stop := s.core.whileListening(ctx)
 		defer stop()
-		return s.core.library.Ask(ctx, s.core.first(), set, question)
+		question = strings.TrimSpace(question)
+		a := knowledge.Answer{Question: question, CreatedAt: time.Now()}
+		var err error
+		if a.Reply, err = s.core.library.Ask(ctx, s.core.first(), set, question); err != nil || ctx.Err() != nil {
+			return a, errors.Join(err, ctx.Err())
+		}
+		if a.ID, err = s.core.library.Keep(ctx, set, question, a.Reply); err != nil {
+			s.core.log.Fail("knowledge.not_kept") // the person has the answer all the same
+		}
+		return a, nil
+	})
+}
+
+// Answers returns what was asked in a set before, the newest first.
+func (s *KnowledgeService) Answers(ctx context.Context, set string) Result[[]knowledge.Answer] {
+	return with(s.core, "Answers", func() ([]knowledge.Answer, error) { return s.core.library.Answers(ctx, set) })
+}
+
+// Forget deletes one answer.
+func (s *KnowledgeService) Forget(ctx context.Context, answer int64) Result[bool] {
+	return with(s.core, "Forget", func() (bool, error) {
+		err := s.core.library.Forget(ctx, answer)
+		return err == nil, err
+	})
+}
+
+// ForgetAll deletes every answer of a set. The set and its documents stay.
+func (s *KnowledgeService) ForgetAll(ctx context.Context, set string) Result[bool] {
+	return with(s.core, "ForgetAll", func() (bool, error) {
+		err := s.core.library.ForgetAll(ctx, set)
+		return err == nil, err
 	})
 }

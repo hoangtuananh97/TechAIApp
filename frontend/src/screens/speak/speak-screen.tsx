@@ -15,6 +15,8 @@ export function SpeakScreen({ onBack }: { onBack: () => void }) {
   const toast = useToast();
   const [player, playing] = usePlayer((message) => toast(message, 'err'));
   useEffect(() => void store.load(), [store]);
+  const shown = view.status === 'ready' ? view.data.reading?.id : undefined;
+  useEffect(() => player.rewind(), [player, shown]);
   if (view.status !== 'ready') return <Panel title={t('job.voice')} subtitle={t('speak.subtitle')} onBack={onBack}>{view.status === 'failed' ? <LoadFailed message={view.message} onRetry={() => void store.load()} /> : <Loading />}</Panel>;
   const { reading } = view.data;
   if (!reading || writing) return <WritePage view={view.data} player={player} playing={playing} onBack={onBack} />;

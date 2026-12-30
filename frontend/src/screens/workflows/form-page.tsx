@@ -21,7 +21,7 @@ import { needsOf, PictureNeedNotes, useMissingNeeds } from './picture-needs';
 import { UseColumn } from './use-workflow';
 import { useWorkflows, useWorkflowsStore } from './workflows-context';
 
-type Props = { view: WorkflowView; manifests: Manifests; /** A run that goes on right now. */ working?: string; onRun: (run: string) => void; children: ReactNode };
+type Props = { view: WorkflowView; manifests: Manifests; /** A run that goes on right now. */ working?: string; onRun: (run: string) => void; /** Stands above the questions. */ children: ReactNode };
 
 const NOTHING: FormValues = {};
 
@@ -70,6 +70,7 @@ export function FormPage({ view, manifests, working, onRun, children }: Props) {
         </>
       }
     >
+      {children}
       {[...repairs, ...elsewhere].length > 0 && (
         <Note tone="warn" icon={TriangleAlert} title={t('flow.repair_first')}>{[...repairs, ...elsewhere].slice(0, 5).map((one, i) => <span key={i} className="block">{one.message_vi}</span>)}</Note>
       )}
@@ -91,7 +92,6 @@ export function FormPage({ view, manifests, working, onRun, children }: Props) {
       {fields.length === 0 && repairs.length === 0 && <Note tone="muted" icon={Info}>{t('flow.no_form')}</Note>}
       {ownPhotos && <Note tone="muted" icon={UserRound} title={t('picture.rights_title')}>{t('picture.rights_text')} {wanted.some((need) => need !== 'image_gen') && t('picture.rights_3')}</Note>}
       <CoolCard />
-      {children}
     </UseColumn>
   );
 }

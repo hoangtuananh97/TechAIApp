@@ -53,6 +53,40 @@ func TestReportsThroughTheContract(t *testing.T) {
 		t.Fatalf("%+v", p.Error)
 	}
 
+	seen := s.ListSeen(t.Context())
+	if !seen.OK || len(seen.Data) != 1 || seen.Data[0].File != "bán hàng.csv" {
+		t.Fatalf("%+v", seen)
+	}
+	id := seen.Data[0].ID
+	if r := s.OpenSeen(t.Context(), id); !r.OK || r.Data.Changed || !r.Data.Opened.Ready || !r.Data.Query.Detail {
+		t.Errorf("%+v %+v", r.Data, r.Error)
+	}
+	write("bán hàng.csv", "Ngày,Mã đơn,Thành tiền\n01/12/2026,A1,5\n")
+	if r := s.OpenSeen(t.Context(), id); !r.OK || !r.Data.Changed {
+		t.Errorf("%+v %+v", r.Data, r.Error)
+	}
+	moved := filepath.Join(base, "đã chuyển.csv")
+	if err := os.Rename(table, moved); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.OpenSeen(t.Context(), id); r.OK || r.Error.Code != "report_moved" {
+		t.Errorf("%+v", r)
+	}
+	d.pick = ""
+	if r := s.FindSeen(t.Context(), id); !r.OK || r.Data != nil {
+		t.Errorf("a cancelled dialog gives nothing: %+v", r)
+	}
+	d.pick = moved
+	if r := s.FindSeen(t.Context(), id); !r.OK || r.Data.Opened.File != "đã chuyển.csv" {
+		t.Errorf("%+v", r.Error)
+	}
+	if r := s.DeleteSeen(t.Context(), id); !r.OK {
+		t.Error(r.Error)
+	}
+	if err := os.Rename(moved, table); err != nil {
+		t.Fatal(err)
+	}
+
 	d.pick = filepath.Join(base, "ra")
 	if err := os.Mkdir(d.pick, 0o755); err != nil {
 		t.Fatal(err)

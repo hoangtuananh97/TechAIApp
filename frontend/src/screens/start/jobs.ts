@@ -1,4 +1,4 @@
-import { AudioLines, Bot, ChartColumn, Clapperboard, FileText, ImagePlus, Languages, LibraryBig, MessageSquare, NotebookPen, ScanText, Shirt, SpellCheck, Volume2, WandSparkles, type LucideIcon } from 'lucide-react';
+import { AudioLines, Bot, ChartColumn, Clapperboard, FileText, IdCard, ImagePlus, Languages, LibraryBig, MessageSquare, NotebookPen, ScanText, Shirt, SpellCheck, Volume2, WandSparkles, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../../lib/translate';
 import type { Role } from '../models/model-actions';
 
@@ -6,7 +6,7 @@ import type { Role } from '../models/model-actions';
 export type Doer = Role | 'app' | 'macos' | { family: string; name: string };
 export const isRole = (by: Doer): by is Role => typeof by === 'string' && by !== 'app' && by !== 'macos';
 export type Step = { label: TextKey; by: Doer };
-export type Opens = 'chat' | 'text' | 'document' | 'bots' | 'transcribe' | 'meeting' | 'knowledge' | 'reports' | 'proofread' | 'papers' | 'try-on' | 'make-image' | 'edit-image' | 'voice';
+export type Opens = 'chat' | 'text' | 'document' | 'bots' | 'transcribe' | 'meeting' | 'knowledge' | 'reports' | 'proofread' | 'papers' | 'cards' | 'try-on' | 'make-image' | 'edit-image' | 'voice';
 
 /** opens is missing while this version cannot do the job yet. */
 export type Job = { id: string; icon: LucideIcon; title: TextKey; text: TextKey; gives: TextKey[]; steps: Step[]; opens?: Opens; bigCard?: boolean; /** This system does it with other steps. */ on?: { os: string; steps: Step[] } };
@@ -43,19 +43,20 @@ export const JOB_GROUPS: JobGroup[] = [
     ],
   },
   {
+    id: 'papers', title: 'start.group_papers', icon: FileText, look: 'doc',
+    jobs: [
+      { id: 'scan', icon: ScanText, title: 'job.scan', text: 'job.scan_text', gives: ['job.gives_table'], steps: [{ label: 'step.read', by: 'ocr' }, ARRANGE], opens: 'papers', on: { os: 'darwin', steps: [{ label: 'step.read', by: 'macos' }, ARRANGE] } },
+      { id: 'cards', icon: IdCard, title: 'job.cards', text: 'job.cards_text', gives: ['job.gives_table'], steps: [{ label: 'step.read', by: 'macos' }, { label: 'step.arrange', by: 'app' }], opens: 'cards' },
+      { id: 'report', icon: ChartColumn, title: 'job.report', text: 'job.report_text', gives: ['job.gives_chart', 'job.gives_remarks'], steps: [{ label: 'step.count', by: 'app' }, { label: 'step.remarks', by: 'chat' }], opens: 'reports' },
+      { id: 'proofread', icon: SpellCheck, title: 'job.proofread', text: 'job.proofread_text', gives: ['job.gives_fixed'], steps: [{ label: 'step.correct', by: 'chat' }], opens: 'proofread' },
+    ],
+  },
+  {
     id: 'audio', title: 'start.group_audio', icon: AudioLines, look: 'audio',
     jobs: [
       { id: 'meeting', icon: NotebookPen, title: 'job.meeting', text: 'job.meeting_text', gives: ['job.gives_minutes', 'job.gives_tasks', 'job.gives_transcript'], steps: MEETING, opens: 'meeting' },
       { id: 'transcribe', icon: AudioLines, title: 'job.transcribe', text: 'job.transcribe_text', gives: ['job.gives_transcript', 'job.gives_subtitles'], steps: [{ label: 'step.sound', by: 'app' }, { label: 'step.listen', by: 'speech' }], opens: 'transcribe' },
       { id: 'voice', icon: Volume2, title: 'job.voice', text: 'job.voice_text', gives: ['job.gives_sound'], opens: 'voice', steps: [{ label: 'step.read_aloud', by: { family: 'vieneu', name: 'VieNeu-TTS v3 Turbo' } }] },
-    ],
-  },
-  {
-    id: 'papers', title: 'start.group_papers', icon: FileText, look: 'doc',
-    jobs: [
-      { id: 'scan', icon: ScanText, title: 'job.scan', text: 'job.scan_text', gives: ['job.gives_table'], steps: [{ label: 'step.read', by: 'ocr' }, ARRANGE], opens: 'papers', on: { os: 'darwin', steps: [{ label: 'step.read', by: 'macos' }, ARRANGE] } },
-      { id: 'report', icon: ChartColumn, title: 'job.report', text: 'job.report_text', gives: ['job.gives_chart', 'job.gives_remarks'], steps: [{ label: 'step.count', by: 'app' }, { label: 'step.remarks', by: 'chat' }], opens: 'reports' },
-      { id: 'proofread', icon: SpellCheck, title: 'job.proofread', text: 'job.proofread_text', gives: ['job.gives_fixed'], steps: [{ label: 'step.correct', by: 'chat' }], opens: 'proofread' },
     ],
   },
   {

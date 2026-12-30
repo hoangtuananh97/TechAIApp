@@ -44,6 +44,9 @@ export function GeneralSection() {
       <SettingRow title={t('general.cool')} hint={t('general.cool_hint')}>
         <Switch label={t('general.cool')} checked={state.data['power.cool_runs'] === true} onChange={(on) => void save('power.cool_runs', on)} />
       </SettingRow>
+      <SettingRow title={t('general.keep')} hint={t('general.keep_hint')}>
+        <Switch label={t('general.keep')} checked={state.data['history.keep'] === true} onChange={(on) => void save('history.keep', on)} />
+      </SettingRow>
     </Card>
   );
 }

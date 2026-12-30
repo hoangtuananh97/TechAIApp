@@ -3,7 +3,7 @@ import { messageOf, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';
 import type { ReportRemark } from '../../lib/use-app-event';
 import { must } from '../workflows/workflows-store';
-import type { Opened, Page, Query } from './report-api';
+import type { Opened, Page, Query, Reopened } from './report-api';
 import { tellWhy } from './report-text';
 
 /** What the person looks at. An empty period or comparison is the one the template begins with. */
@@ -25,10 +25,12 @@ export type SessionState = {
   outdated: boolean;
   /** Why the remark could not be written, in words. */
   why: string;
+  /** What is not as it was when this report was looked at before. */
+  since: Pick<Reopened, 'changed' | 'lost'> | null;
 };
 
 const START: Filter = { period: '', from: '', to: '', compare: '', where: {}, detail: true, only: null };
-const CLOSED: SessionState = { opened: null, filter: START, page: null, loading: false, failed: null, remark: 'hidden', outdated: false, why: '' };
+const CLOSED: SessionState = { opened: null, filter: START, page: null, loading: false, failed: null, remark: 'hidden', outdated: false, why: '', since: null };
 
 /** One open file: which column means what, and the report made from it. */
 export class SessionStore extends Store<SessionState> {
@@ -48,6 +50,12 @@ export class SessionStore extends Store<SessionState> {
   open = (opened: Opened) => {
     if (opened.session !== this.id) this.close();
     this.set({ ...CLOSED, opened });
+  };
+  /** An earlier report, as it was chosen then. */
+  reopen = ({ opened, query, changed, lost }: Reopened) => {
+    this.open(opened);
+    const { period, from, to, compare, where, detail } = query;
+    this.set({ filter: { period, from, to, compare, where: Object.fromEntries(Object.entries(where ?? {}).map(([role, values]) => [role, values ?? []])), detail, only: null }, since: changed || lost?.length ? { changed, lost: lost ?? [] } : null });
   };
   close = () => {
     const { id } = this;

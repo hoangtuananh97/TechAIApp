@@ -5,6 +5,8 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
+	"slices"
 	"time"
 )
 
@@ -35,6 +37,9 @@ type RunInfo struct {
 	Progress   float64   `json:"progress"`
 	CreatedAt  time.Time `json:"created_at"`
 	FinishedAt time.Time `json:"finished_at,omitzero"`
+	Files      int       `json:"files,omitempty"` // how many files were chosen for it
+	First      string    `json:"first,omitempty"` // the name of the first one
+	More       bool      `json:"more,omitempty"`  // it takes a list of files, so others can be added
 }
 
 // NodeState is what a run did with one node. Reason says why it was skipped or waits.
@@ -119,7 +124,32 @@ func scanRun(row interface{ Scan(...any) error }) (RunInfo, StartOptions, error)
 	if ended > 0 {
 		i.FinishedAt = time.Unix(ended, 0)
 	}
-	return i, o, json.Unmarshal([]byte(options), &o)
+	err = json.Unmarshal([]byte(options), &o)
+	i.countFiles(o.Form)
+	return i, o, err
+}
+
+// countFiles tells the runs of a workflow apart by the files that were chosen.
+func (i *RunInfo) countFiles(form map[string]json.RawMessage) {
+	for _, node := range slices.Sorted(maps.Keys(form)) {
+		var many []FileRef
+		if json.Unmarshal(form[node], &many) != nil {
+			many = make([]FileRef, 1)
+			if json.Unmarshal(form[node], &many[0]) != nil {
+				continue
+			}
+		} else if len(many) > 0 && refShape.MatchString(many[0].ID) {
+			i.More = true
+		}
+		for _, f := range many {
+			if !refShape.MatchString(f.ID) {
+				continue
+			}
+			if i.Files++; i.Files == 1 {
+				i.First = f.Name
+			}
+		}
+	}
 }
 
 func (l library) run(ctx context.Context, id string) (RunInfo, StartOptions, error) {

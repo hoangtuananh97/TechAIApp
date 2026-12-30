@@ -378,3 +378,42 @@ func TestANumberThatWasOnlySeenIsToldInTheRow(t *testing.T) {
 		t.Error(rows)
 	}
 }
+
+// The number of the card is the tax code of the person. One that may be wrong is not passed on as a tax code.
+func TestTheTaxCodeIsASureNumber(t *testing.T) {
+	seen := func(number string) *idcard.Side {
+		s := altered(front(), idcard.Number, "")
+		s.Seen = number
+		return s
+	}
+	firstDigits := both()
+	firstDigits.Zone.Number = "008190000018"
+	for name, c := range map[string]struct {
+		sides []*idcard.Side
+		want  string
+	}{
+		"both sides":                {[]*idcard.Side{front(), back()}, fake},
+		"only the front":            {[]*idcard.Side{front()}, fake},
+		"only the back":             {[]*idcard.Side{back()}, fake},
+		"another year of birth":     {[]*idcard.Side{altered(front(), idcard.Born, "1985-01-15")}, ""},
+		"another sex":               {[]*idcard.Side{altered(front(), idcard.Sex, "Nam")}, ""},
+		"print and zone differ":     {[]*idcard.Side{firstDigits}, ""},
+		"12 digits, only seen":      {[]*idcard.Side{seen("000185000018")}, ""},
+		"11 digits, only seen":      {[]*idcard.Side{seen("00019000001")}, ""},
+		"no number":                 {[]*idcard.Side{altered(front(), idcard.Number, "")}, ""},
+		"not a card":                {[]*idcard.Side{{Trouble: idcard.NotACard, Values: map[idcard.Field]string{}}}, ""},
+		"a photo that was not read": {[]*idcard.Side{nil}, ""},
+	} {
+		var shots []idcard.Shot
+		for i, s := range c.sides {
+			shots = append(shots, idcard.Shot{File: fmt.Sprintf("%d.jpg", i), Side: s})
+		}
+		r := one(t, shots...)
+		if r.Tax != c.want {
+			t.Errorf("%s: %q, want %q", name, r.Tax, c.want)
+		}
+		if r.Tax == "" && len(r.Look) == 0 {
+			t.Errorf("%s: nothing says why the tax code is missing", name)
+		}
+	}
+}

@@ -27,6 +27,7 @@ export function TranslateProvider({ children }: { children: ReactNode }) {
   useAppEvent('translate.progress', documents.onProgress);
   useAppEvent('translate.changed', documents.onChanged);
   useEffect(() => void documents.load(), [documents]);
+  useEffect(() => void texts.load(), [texts]);
   return <Context value={stores}>{children}</Context>;
 }
 
@@ -42,6 +43,11 @@ export const useDocumentStore = () => useStores().documents;
 export function useText(): TextState {
   const store = useTextStore();
   return useSyncExternalStore(store.subscribe, () => store.state.text);
+}
+
+export function useKeptTexts() {
+  const store = useTextStore();
+  return useSyncExternalStore(store.subscribe, () => store.state.kept);
 }
 
 /** Reads one part of the documents and draws again only when that part changes. */

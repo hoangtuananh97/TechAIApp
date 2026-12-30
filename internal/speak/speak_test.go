@@ -251,7 +251,7 @@ func TestReading(t *testing.T) {
 	if r := until(t, d, "done"); r.Saved || p.said[len(p.said)-2] != "Mai Anh: Câu này tốt." || sounds(t, d) != 3 {
 		t.Errorf("%q, %d files", p.said, sounds(t, d))
 	}
-	must(t, d.Clear(ctx))
+	must(t, d.Delete(ctx, r.ID))
 	if r, err := d.Current(ctx); r != nil || err != nil || sounds(t, d) != 0 {
 		t.Error("something stayed", err)
 	}
@@ -280,6 +280,106 @@ func TestStop(t *testing.T) {
 	must(t, d.Go(ctx))
 	if r := until(t, d, "done"); r.Lines[1].State != "read" || len(p.said) != 2 {
 		t.Fatalf("%+v %q", r, p.said)
+	}
+}
+
+func order(text string) Order { return Order{Text: text, Voice: "Hải Đăng", Speed: 1} }
+
+func kept(t *testing.T, d *Desk) []Kept {
+	t.Helper()
+	l, err := d.List(t.Context())
+	must(t, err)
+	return l
+}
+
+func TestManyReadings(t *testing.T) {
+	p := &reader{}
+	d := newDesk(t, p, "")
+	ctx := t.Context()
+	must(t, d.Start(ctx, order("Bài một. Còn nữa.")))
+	first := until(t, d, "done")
+	p.wait = make(chan struct{})
+	must(t, d.Start(ctx, order("Bài hai. Còn nữa.")))
+	second := until(t, d, "running")
+	// The first one can be heard and changed while the second is in work; reading it again ends that work.
+	must(t, d.Open(ctx, first.ID))
+	if r, err := d.Current(ctx); err != nil || r.ID != first.ID || !d.Busy() {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if _, err := d.Sound(ctx, 1); err != nil {
+		t.Fatal(err)
+	}
+	must(t, d.Pace(ctx, 1.2, 0))
+	must(t, d.Redo(ctx, 0, "Khác hẳn."))
+	p.wait <- struct{}{}
+	if r := until(t, d, "done"); r.ID != first.ID || r.Lines[0].Say != "Khác hẳn." {
+		t.Fatalf("%+v", r)
+	}
+	l := kept(t, d)
+	if len(l) != 2 || l[0].ID != second.ID || l[0].State != "stopped" || l[0].Read != 0 || l[0].Lines != 2 || l[1].State != "done" || l[1].Read != 2 || l[1].MS != 1666 || l[1].CreatedAt.IsZero() {
+		t.Fatalf("%+v", l)
+	}
+	if r, err := d.get(ctx, second.ID); err != nil || r.Speed != 1 || r.Lines[0].Say != "" {
+		t.Fatalf("the other one was changed: %+v %v", r, err)
+	}
+	close(p.wait)
+	must(t, d.Open(ctx, second.ID))
+	must(t, d.Go(ctx))
+	if r := until(t, d, "done"); r.ID != second.ID || sounds(t, d) != 4 {
+		t.Fatalf("%+v", r)
+	}
+	must(t, d.Delete(ctx, first.ID))
+	if l := kept(t, d); len(l) != 1 || l[0].ID != second.ID || sounds(t, d) != 2 {
+		t.Fatalf("%+v", l)
+	}
+	if err := d.Open(ctx, first.ID); !errors.Is(err, ErrGone) {
+		t.Error(err)
+	}
+}
+
+func TestSoundThatHasNoRoomGoes(t *testing.T) {
+	d := newDesk(t, &reader{}, "")
+	d.o.Room = func() int64 { return 4 * 1000 * bytesPerMS } // four sentences
+	ctx := t.Context()
+	var ids []string
+	for _, text := range []string{"Bài một. Còn nữa.", "Bài hai. Còn nữa."} {
+		must(t, d.Start(ctx, order(text)))
+		ids = append(ids, until(t, d, "done").ID)
+	}
+	must(t, d.Open(ctx, ids[0])) // so the second one was not opened for longest
+	must(t, d.Start(ctx, order("Bài ba. Còn nữa.")))
+	until(t, d, "done")
+	d.work.Wait()
+	l := kept(t, d)
+	if len(l) != 3 || l[1].ID != ids[1] || l[1].Code != codeCleared || l[1].State != "stopped" || l[1].Read != 0 || l[2].Read != 2 || sounds(t, d) != 4 {
+		t.Fatalf("%d files, %+v", sounds(t, d), l)
+	}
+	must(t, d.Open(ctx, ids[1]))
+	must(t, d.Go(ctx))
+	if r := until(t, d, "done"); r.Code != "" || r.Lines[0].Text != "Bài hai." || r.Lines[1].State != "read" {
+		t.Fatalf("%+v", r)
+	}
+}
+
+func TestNothingIsKeptWhenThePersonDoesNotWant(t *testing.T) {
+	d := newDesk(t, &reader{}, "")
+	ctx := t.Context()
+	must(t, d.Start(ctx, order("Bài giữ.")))
+	until(t, d, "done")
+	keep := false
+	d.o.Keep = func() bool { return keep }
+	for _, text := range []string{"Bài một.", "Bài hai."} {
+		must(t, d.Start(ctx, order(text)))
+		until(t, d, "done")
+	}
+	if l := kept(t, d); len(l) != 2 || l[0].Title != "Bài hai" || !l[0].Passing || l[1].Title != "Bài giữ" || sounds(t, d) != 2 {
+		t.Fatalf("%+v", l)
+	}
+	keep = true
+	must(t, d.Start(ctx, order("Bài ba.")))
+	until(t, d, "done")
+	if l := kept(t, d); len(l) != 3 || l[0].Passing || l[1].Passing {
+		t.Fatalf("%+v", l)
 	}
 }
 

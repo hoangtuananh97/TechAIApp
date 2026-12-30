@@ -15,11 +15,12 @@ import { formatPlace, tellWhy } from './recording-text';
 import { useTranscripts, useTranscriptsStore } from './transcripts-context';
 
 /** One recording, whatever it is doing. It listens to its own progress, so that only this row is drawn again. */
-export const RecordingRow = memo(({ item }: { item: Item }) => {
+export const RecordingRow = memo(({ item, kind, onShown }: { item: Item; /** What was done, in a list with other work. */ kind?: string; /** Leads to the page of recordings, where an open one is shown. */ onShown?: () => void }) => {
   const { id, name, state, code, length_ms, created_at, doubts, lines } = item;
   const store = useTranscriptsStore();
   const { busy, run } = useAction();
   const facts = [
+    kind,
     formatDuration(length_ms / 1000),
     formatMoment(new Date(created_at).toISOString()),
     state === 'done' && lines === 0 && t('transcript.nothing'),
@@ -34,7 +35,7 @@ export const RecordingRow = memo(({ item }: { item: Item }) => {
           <span className="block text-caption text-text-muted">{facts.filter(Boolean).join(' · ')}</span>
           <Work item={item} />
         </div>
-        <Actions item={item} />
+        <Actions item={item} onShown={onShown} />
       </div>
       {state === 'failed' && (
         <div className="mt-2.5">
@@ -83,12 +84,15 @@ const LOOK = {
 } as const;
 const isKnown = (state: string): state is keyof typeof LOOK => state in LOOK;
 
-function Actions({ item: { id, name, state, lines } }: { item: Item }) {
+function Actions({ item: { id, name, state, lines }, onShown }: { item: Item; onShown?: () => void }) {
   const store = useTranscriptsStore();
   const live = useTranscripts((now) => now.live[id]);
   const confirm = useConfirm();
   const { busy, run } = useAction();
   const look = isKnown(state) ? LOOK[state] : null;
+  const show = async () => {
+    if (await run(() => store.show(id))) onShown?.();
+  };
   const remove = async () => {
     const yes = await confirm({ title: t('transcript.remove_title'), text: t('transcript.remove_text'), confirmLabel: t('document.remove'), danger: true });
     if (yes) void run(() => store.remove(id), t('transcript.removed'));
@@ -96,7 +100,7 @@ function Actions({ item: { id, name, state, lines } }: { item: Item }) {
   return (
     <div className="flex shrink-0 items-center gap-1">
       {look && <StateIcon icon={look.icon} tone={look.tone} label={t(look.label)} />}
-      {(lines > 0 || live) && <Button size="sm" aria-label={t('transcript.open_of', { name })} onClick={() => void run(() => store.show(id))}>{t('transcript.open')}</Button>}
+      {(lines > 0 || live) && <Button size="sm" aria-label={t('transcript.open_of', { name })} onClick={() => void show()}>{t('transcript.open')}</Button>}
       {(state === 'paused' || state === 'interrupted') && <Button size="sm" variant="primary" icon={Play} loading={busy} onClick={() => void run(() => store.resume(id))}>{t('document.resume')}</Button>}
       {(state === 'running' || state === 'queued') && <IconButton size="sm" icon={Pause} label={t('document.pause')} disabled={busy} onClick={() => void run(() => store.pause(id))} />}
       <IconButton size="sm" icon={Trash2} label={t('document.remove')} disabled={busy} onClick={() => void remove()} />

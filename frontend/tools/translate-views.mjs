@@ -2,7 +2,7 @@
 import { fakeSpeak } from './fake-speak.mjs';
 import { sendEvent } from './fake-chats.mjs';
 import { MACHINES, modelsView } from './fake-models.mjs';
-import { DOCUMENTS, failed, fakeTranslations, RESULTS, TERMS } from './fake-translate.mjs';
+import { DOCUMENTS, failed, fakeTranslations, RESULTS, TERMS, TEXTS } from './fake-translate.mjs';
 
 const SEA = 'sea-lion-v5-9b-q4';
 const HY = 'hy-mt3-7b-q4';
@@ -56,6 +56,14 @@ export const TRANSLATE_VIEWS = [
   ['start-unused-card', { os: 'windows', models: { ...ready, machine: MACHINES.unusedCard } }, async (page) => (await here(page), page.getByRole('img', { name: /App chưa dùng được/ }).hover())],
   ['start-failed', { refuse: { 'ModelsService.GetModels': 'Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.' } }, here],
   ['translate-text', translate(), text],
+  ['translate-text-kept', translate({ texts: TEXTS }), async (page) => (await text(page), page.getByRole('button', { name: /^Xem tất cả/ }).click(), page.getByText('Đã dịch', { exact: true }).scrollIntoViewIfNeeded())],
+  ['translate-text-opened', translate({ texts: TEXTS }), async (page) => (await text(page), page.getByRole('button', { name: /^Mở bản dịch của/ }).first().click(), page.getByText('Xin chào anh Hùng.').waitFor())],
+  ['translate-text-replace', translate({ texts: TEXTS }), async (page) => {
+    await text(page);
+    await page.getByRole('textbox').fill('Chưa dịch');
+    await page.getByRole('button', { name: /^Mở bản dịch của/ }).first().click();
+    await page.getByRole('dialog').waitFor();
+  }],
   ['translate-text-languages', translate(), async (page) => {
     await text(page);
     await page.getByRole('button', { name: /^Dịch từ/ }).click();

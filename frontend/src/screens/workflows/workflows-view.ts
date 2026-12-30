@@ -12,3 +12,5 @@ export const WORKFLOWS_LIST: WorkflowsView = { name: 'list' };
 export const MEETING_WORKFLOW = 'meeting-minutes';
 /** The one that reads photos and scans of papers into a table. */
 export const PAPERS_WORKFLOW = 'documents-to-table';
+/** The one that reads photos of ID cards. Go lists it only where the system reads photos by itself. */
+export const CARDS_WORKFLOW = 'id-cards-to-table';

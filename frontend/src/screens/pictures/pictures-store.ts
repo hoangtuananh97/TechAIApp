@@ -19,6 +19,8 @@ export type PicturesState = {
 };
 
 export const isWaiting = ({ state }: Drawing) => state === 'queued' || state === 'running';
+/** An order that is over and gave something. */
+export const isMade = (all: Drawing[]) => all.some(({ state }) => state === 'done') && !all.some(isWaiting);
 const FIRST: Order = { words: '', english: '', shape: 'square', count: 4, sure: false };
 
 /** The pictures order by order, the newest first. */

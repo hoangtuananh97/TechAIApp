@@ -3,7 +3,7 @@
   "id": "id-cards-to-table",
   "rev": 1,
   "name": "Ảnh căn cước thành bảng Excel",
-  "about": "Đọc cả thư mục ảnh căn cước rồi gom số, họ tên, quê quán, nơi thường trú vào một bảng Excel",
+  "about": "Đọc cả thư mục ảnh căn cước (CCCD) rồi gom số, họ tên, quê quán, nơi thường trú vào một bảng Excel",
   "icon": "scan-text",
   "group": "Văn phòng",
   "nodes": [

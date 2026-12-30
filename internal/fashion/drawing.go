@@ -55,6 +55,7 @@ type Drawing struct {
 	Inputs  int    `json:"inputs"`
 	State   string `json:"state"` // queued, running, done or failed
 	Code    string `json:"code"`  // why it failed
+	Created int64  `json:"created_at"`
 }
 
 // Photo is a picture chosen for the next edit.
@@ -75,10 +76,10 @@ type Order struct {
 
 var shapes = map[string]image.Point{"square": {X: 1024, Y: 1024}, "tall": {X: 896, Y: 1120}, "wide": {X: 1280, Y: 720}}
 
-const drawingColumns = `id, batch, kind, words, english, width, height, inputs, state, error_code`
+const drawingColumns = `id, batch, kind, words, english, width, height, inputs, state, error_code, created_at`
 
 func scanDrawing(row interface{ Scan(...any) error }) (w Drawing, err error) {
-	err = row.Scan(&w.ID, &w.Batch, &w.Kind, &w.Words, &w.English, &w.Width, &w.Height, &w.Inputs, &w.State, &w.Code)
+	err = row.Scan(&w.ID, &w.Batch, &w.Kind, &w.Words, &w.English, &w.Width, &w.Height, &w.Inputs, &w.State, &w.Code, &w.Created)
 	return w, err
 }
 
@@ -201,7 +202,7 @@ func (d *Desk) queueDrawings(ctx context.Context, w Drawing, count int, inputs .
 				return err
 			}
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO drawing (`+drawingColumns+`, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', '', ?)`,
+		if _, err := tx.ExecContext(ctx, `INSERT INTO drawing (`+drawingColumns+`) VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', '', ?)`,
 			id, batch, w.Kind, w.Words, w.English, w.Width, w.Height, w.Inputs, now+int64(i)); err != nil {
 			return err
 		}

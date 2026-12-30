@@ -11,6 +11,7 @@ import { useAction } from '../../lib/use-action';
 import type { Card } from './report-api';
 import { ReportCard } from './report-card';
 import { useReports, useReportsStore } from './reports-context';
+import { SeenReports } from './seen-row';
 
 const TABS = [{ value: 'ready', label: t('report.tab_ready') }, { value: 'mine', label: t('report.tab_mine') }] as const;
 
@@ -28,6 +29,7 @@ export function ReportsLibrary() {
   const importing = <Button icon={FileInput} loading={busy} onClick={bring}>{t('report.import')}</Button>;
   return (
     <PagePanel title={t('nav.reports')} subtitle={t('report.subtitle')} actions={<div className="flex items-center gap-2"><Segmented label={t('report.tabs')} options={TABS} value={tab} onChange={store.showTab} />{importing}</div>}>
+      <div className="mb-6 empty:hidden"><SeenReports /></div>
       {library.status === 'loading' && <Loading />}
       {library.status === 'failed' && <LoadFailed message={library.message} onRetry={() => void store.load()} />}
       {library.status === 'ready' && tab === 'mine' && (library.data.mine.length > 0

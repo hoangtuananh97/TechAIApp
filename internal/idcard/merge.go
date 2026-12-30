@@ -22,6 +22,7 @@ type Shot struct {
 // Row is one card of the table.
 type Row struct {
 	Values  map[Field]string
+	Tax     string   // the tax code, which is the number of the card since July 2025; "" when the number may be wrong
 	Checked []string // what the print and the zone agree on
 	Look    []string // why a person should look at the row
 	Files   []string
@@ -274,6 +275,9 @@ func rowOf(shots []Shot) Row {
 		look(lang.T("Các ảnh trùng khác nhau: %s", strings.Join(unlikes, ", ")))
 	case len(fronts) > 1 || len(backs) > 1:
 		look(lang.T("Có ảnh trùng"))
+	}
+	if !doubtful[Number] {
+		row.Tax = number
 	}
 	row.Sure = sure(row, used, doubtful)
 	return row

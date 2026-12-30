@@ -201,12 +201,12 @@ func TestIDCardsToTable(t *testing.T) {
 	run := b.runs("id-cards-to-table", `{"files":[`+strings.Join(photos, ",")+`]}`)
 	b.until(run, "done")
 	want := strings.Join([]string{
-		"Căn cước: Số căn cước,Họ tên,Ngày sinh,Giới tính,Quốc tịch,Quê quán / Nơi đăng ký khai sinh,Nơi thường trú / Nơi cư trú,Ngày cấp,Ngày hết hạn,Độ tin cậy (%),Đã đối chiếu,Cần xem lại,Tệp ảnh;",
-		"000190000018,NGUYỄN THỊ MẪU,1990-01-15,Nữ,Việt Nam,Xã Mẫu, Hà Nội,Số 1 Đường Mẫu, Hà Nội,2021-06-01,Không thời hạn,95,số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính,,2.jpg, 10.jpg;",
-		"000205000018,TRẦN VĂN THỬ,2005-02-20,Nam,Việt Nam,Phường Thử, Hà Nội,Số 2 Đường Mẫu, Hà Nội,2024-08-01,2045-02-20,96,số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính, ngày hết hạn,,3.jpg, 5.jpg;",
-		",,,,,,,,,0,,Không đọc được ảnh,4.jpg;",
-		",,,,,,,2019-03-05,,48,,Không biết của ai,6.jpg;",
-		"000088000018,LÊ VĂN MẪU,1988-10-10,Nam,Việt Nam,Xã Thử, Hà Nội,Số 3 Đường Mẫu, Hà Nội,,2028-10-10,93,,Thiếu mặt sau; Số căn cước chưa được xác nhận,7.jpg;",
+		"Căn cước: Số căn cước,Mã số thuế,Họ tên,Ngày sinh,Giới tính,Quốc tịch,Quê quán / Nơi đăng ký khai sinh,Nơi thường trú / Nơi cư trú,Ngày cấp,Ngày hết hạn,Độ tin cậy (%),Đã đối chiếu,Cần xem lại,Tệp ảnh;",
+		"000190000018,000190000018,NGUYỄN THỊ MẪU,1990-01-15,Nữ,Việt Nam,Xã Mẫu, Hà Nội,Số 1 Đường Mẫu, Hà Nội,2021-06-01,Không thời hạn,95,số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính,,2.jpg, 10.jpg;",
+		"000205000018,000205000018,TRẦN VĂN THỬ,2005-02-20,Nam,Việt Nam,Phường Thử, Hà Nội,Số 2 Đường Mẫu, Hà Nội,2024-08-01,2045-02-20,96,số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính, ngày hết hạn,,3.jpg, 5.jpg;",
+		",,,,,,,,,,0,,Không đọc được ảnh,4.jpg;",
+		",,,,,,,,2019-03-05,,48,,Không biết của ai,6.jpg;",
+		"000088000018,000088000018,LÊ VĂN MẪU,1988-10-10,Nam,Việt Nam,Xã Thử, Hà Nội,Số 3 Đường Mẫu, Hà Nội,,2028-10-10,93,,Thiếu mặt sau; Số căn cước chưa được xác nhận,7.jpg;",
 	}, " ")
 	if got := b.sheets(run, "show"); len(got) != 1 || got[0] != want {
 		t.Errorf("got  %q\nwant %q", got, want)

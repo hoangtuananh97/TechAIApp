@@ -107,7 +107,7 @@ func (b bench) cardRows(run string) (rows [][]string) {
 		b.t.Fatal(sheets, err)
 	}
 	for _, r := range sheets[0].Rows {
-		row := make([]string, 13)
+		row := make([]string, 14)
 		for i, c := range r.Cells {
 			row[i] = cellText(c)
 		}
@@ -117,7 +117,7 @@ func (b bench) cardRows(run string) (rows [][]string) {
 }
 
 // lone is the row of a photo that gives no values.
-func lone(why, file string) []string { return append(make([]string, 9), "0", "", why, file) }
+func lone(why, file string) []string { return append(make([]string, 10), "0", "", why, file) }
 
 func (b bench) hasRows(run string, want ...[]string) {
 	b.t.Helper()
@@ -126,7 +126,7 @@ func (b bench) hasRows(run string, want ...[]string) {
 	}
 }
 
-var mau = []string{"000190000018", "NGUYỄN THỊ MẪU", "1990-01-15", "Nữ", "Việt Nam", "Xã Mẫu, Hà Nội", "Số 1 Đường Mẫu, Hà Nội", "2021-06-01", "Không thời hạn", "95",
+var mau = []string{"000190000018", "000190000018", "NGUYỄN THỊ MẪU", "1990-01-15", "Nữ", "Việt Nam", "Xã Mẫu, Hà Nội", "Số 1 Đường Mẫu, Hà Nội", "2021-06-01", "Không thời hạn", "95",
 	"số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính", ""}
 
 func TestCardsBecomeATable(t *testing.T) {
@@ -134,17 +134,19 @@ func TestCardsBecomeATable(t *testing.T) {
 	run := b.readCards("anh 10.jpg", "front", "anh 2.jpg", "back")
 	b.until(run, "done")
 	b.hasRows(run, append(slices.Clone(mau), "anh 2.jpg, anh 10.jpg"))
-	if got, want := b.cardRows(run)[0], []string{"Số căn cước", "Họ tên", "Ngày sinh", "Giới tính", "Quốc tịch", "Quê quán / Nơi đăng ký khai sinh", "Nơi thường trú / Nơi cư trú",
+	if got, want := b.cardRows(run)[0], []string{"Số căn cước", "Mã số thuế", "Họ tên", "Ngày sinh", "Giới tính", "Quốc tịch", "Quê quán / Nơi đăng ký khai sinh", "Nơi thường trú / Nơi cư trú",
 		"Ngày cấp", "Ngày hết hạn", "Độ tin cậy (%)", "Đã đối chiếu", "Cần xem lại", "Tệp ảnh"}; !slices.Equal(got, want) {
 		t.Errorf("%q", got)
 	}
 	// In Excel the number is a text, so its zeros stay, and a day is a date.
 	x := b.workbook(run)
 	sheet := x.GetSheetName(0)
-	if kind, err := x.GetCellType(sheet, "A2"); err != nil || kind != excelize.CellTypeSharedString && kind != excelize.CellTypeInlineString {
-		t.Error("the number is not a text", kind, err)
+	for _, cell := range []string{"A2", "B2"} { // the tax code is the same number
+		if kind, err := x.GetCellType(sheet, cell); err != nil || kind != excelize.CellTypeSharedString && kind != excelize.CellTypeInlineString {
+			t.Error("the number is not a text", cell, kind, err)
+		}
 	}
-	if shown, err := x.GetCellValue(sheet, "C2"); err != nil || shown != "15/01/1990" {
+	if shown, err := x.GetCellValue(sheet, "D2"); err != nil || shown != "15/01/1990" {
 		t.Error(shown, err)
 	}
 }
@@ -212,7 +214,7 @@ func TestAPhotoIsReadAgainOnlyOnce(t *testing.T) {
 		t.Error(v.Code, v.Errors)
 	}
 	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"),
-		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "95", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
+		[]string{"000190000018", "000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "95", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
 	if r.fronts.Load() != 2 {
 		t.Error(r.fronts.Load())
 	}
@@ -228,7 +230,7 @@ func TestAPhotoThatIsReadLater(t *testing.T) {
 		t.Error(v.Code)
 	}
 	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"),
-		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "95", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
+		[]string{"000190000018", "000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "95", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
 	r.busy.Store(false)
 	if err := b.Resume(t.Context(), run); err != nil {
 		t.Fatal(err)
@@ -257,7 +259,7 @@ func TestANameIsNeverAFormula(t *testing.T) {
 	run := b.readCards("a.jpg", "formula")
 	b.until(run, "done")
 	x := b.workbook(run)
-	for cell, want := range map[string]string{"B2": "=SUM(A)", "G2": "=1+1"} {
+	for cell, want := range map[string]string{"C2": "=SUM(A)", "H2": "=1+1"} {
 		shown, err := x.GetCellValue(x.GetSheetName(0), cell)
 		formula, bad := x.GetCellFormula(x.GetSheetName(0), cell)
 		if err != nil || bad != nil || shown != want || formula != "" {
@@ -298,7 +300,7 @@ func TestOnlyCardsArePutTogether(t *testing.T) {
 		if code != c.code {
 			t.Errorf("%s: %q", c.card, code)
 		}
-		if g, ok := res["b"].Grid(); c.code == "" && (!ok || len(g.Columns) != 13 || len(g.Rows) != 1 || g.Rows[0][0] != "000190000018" || g.Rows[0][1] != nil || g.Rows[0][12] != "a.jpg") {
+		if g, ok := res["b"].Grid(); c.code == "" && (!ok || len(g.Columns) != 14 || len(g.Rows) != 1 || g.Rows[0][0] != "000190000018" || g.Rows[0][2] != nil || g.Rows[0][13] != "a.jpg") {
 			t.Errorf("%+v", g)
 		}
 	}
@@ -310,7 +312,7 @@ func TestCardsInEnglish(t *testing.T) {
 	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodePicture)
 	b.until(run, "done")
 	rows := b.cardRows(run)
-	if got := rows[0]; got[0] != "ID number" || got[11] != "To check" || rows[2][11] != "The photo could not be read" {
+	if got := rows[0]; got[0] != "ID number" || got[12] != "To check" || rows[2][12] != "The photo could not be read" {
 		t.Errorf("%q", rows)
 	}
 	noVietnamese(t)

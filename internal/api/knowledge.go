@@ -28,6 +28,8 @@ type KnowledgeAdding struct {
 	Files int    `json:"files"`
 }
 
+const piecesOfAPage = 3 // about 2500 letters
+
 // Added is what became of the chosen documents.
 type Added struct {
 	Sources []knowledge.Source `json:"sources"` // also those that could not be read, with the reason
@@ -40,6 +42,12 @@ func (c *Core) openKnowledge() error {
 		return err
 	}
 	c.library = knowledge.New(c.store.DB, worker)
+	c.library.Limits = func() knowledge.Limits {
+		return knowledge.Limits{
+			File: int64(c.settings.Int("knowledge.file_mb")) << 20, Sources: c.settings.Int("knowledge.documents"), Pieces: c.settings.Int("knowledge.document_pieces"),
+			SetPieces: c.settings.Int("knowledge.set_pieces"), Vectors: c.settings.Int("knowledge.vectors"),
+		}
+	}
 	return nil
 }
 
@@ -75,19 +83,26 @@ func (s *KnowledgeService) Sources(ctx context.Context, set string) Result[[]kno
 	return with(s.core, "Sources", func() ([]knowledge.Source, error) {
 		list, err := s.core.library.Sources(ctx, set)
 		for i := range list {
-			explain(&list[i])
+			s.core.explain(&list[i])
 		}
 		return list, err
 	})
 }
 
 // explain says in words why a document could not be read.
-func explain(s *knowledge.Source) {
-	if s.Error != "" {
+func (c *Core) explain(s *knowledge.Source) {
+	switch s.Error {
+	case "":
+	case parsers.CodeFormat:
+		s.Reason = lang.T("App chưa đọc được loại tệp này.")
+	case parsers.CodeTooBig:
+		s.Reason = lang.T("Tệp này lớn hơn %d MB. Bạn tách nhỏ hoặc nén lại rồi thêm nhé.", c.settings.Int("knowledge.file_mb"))
+	case parsers.CodeBlocks:
+		s.Reason = lang.T("Tài liệu này dài quá, app chỉ nhận khoảng %d trang chữ. Bạn tách nhỏ rồi thêm nhé.", c.settings.Int("knowledge.document_pieces")/piecesOfAPage)
+	case knowledge.CodeSetFull:
+		s.Reason = lang.T("Bộ này không còn đủ chỗ cho tài liệu này. Bạn tạo thêm một bộ khác nhé.")
+	default:
 		s.Reason = failure(&parsers.Error{Code: s.Error}).Message
-		if s.Error == parsers.CodeFormat {
-			s.Reason = lang.T("App chưa đọc được loại tệp này.")
-		}
 	}
 }
 
@@ -114,7 +129,7 @@ func (s *KnowledgeService) AddFiles(ctx context.Context, set string) Result[*Add
 		for i, p := range paths {
 			name := filepath.Base(p)
 			c.emit("knowledge.adding", KnowledgeAdding{set, name, i + 1, len(paths)})
-			body, err := picked(p)
+			body, err := picked(p, c.library.Limits().File)
 			if err != nil {
 				return out, err
 			}
@@ -125,7 +140,7 @@ func (s *KnowledgeService) AddFiles(ctx context.Context, set string) Result[*Add
 			case err != nil:
 				return out, err
 			default:
-				explain(&one)
+				c.explain(&one)
 				out.Sources = append(out.Sources, one)
 			}
 		}
@@ -134,13 +149,13 @@ func (s *KnowledgeService) AddFiles(ctx context.Context, set string) Result[*Add
 }
 
 // picked reads a file that comes from the system's dialog. A byte more than allowed is kept, so that the reader can say that it is too big.
-func picked(path string) ([]byte, error) {
+func picked(path string, most int64) ([]byte, error) {
 	f, err := files.OpenPicked(path)
 	if err != nil {
 		return nil, err
 	}
 	defer f.Close()
-	body, err := io.ReadAll(io.LimitReader(f, parsers.DefaultLimits.File+1))
+	body, err := io.ReadAll(io.LimitReader(f, most+1))
 	if err != nil {
 		return nil, files.ErrUnavailable
 	}

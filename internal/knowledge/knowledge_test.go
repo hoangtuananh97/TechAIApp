@@ -3,6 +3,7 @@ package knowledge
 import (
 	"context"
 	"errors"
+	"fmt"
 	"slices"
 	"strings"
 	"testing"
@@ -132,6 +133,44 @@ func TestCutKeepsColumnsAndPlaces(t *testing.T) {
 	}
 	if last := got[len(got)-1]; last.place != "Ghi chú" {
 		t.Error(last.place)
+	}
+}
+
+func TestAPieceBeginsWithTheEndOfTheOneBefore(t *testing.T) {
+	sentence := func(n int) string {
+		return fmt.Sprintf("Câu số %d nói khá dài về việc giao hàng cho khách ở xa thành phố.", n)
+	}
+	long := ""
+	for n := range 60 {
+		long += sentence(n) + " "
+	}
+	got := cut("[Trang 1/2]\n" + long + "\nHợp đồng này được gia hạn khi hai bên\n\n[Trang 2/2]\nđồng ý bằng văn bản.\n# Phụ lục\nGiá thuê kho.\n[Trang 3/3]\n")
+	for i, p := range got {
+		if n := len([]rune(p.text)); n > pieceSize {
+			t.Error(i, n)
+		}
+	}
+	n := len(got)
+	if n < 6 || got[n-1] != (piece{"trang 2, Phụ lục", "# Phụ lục\nGiá thuê kho."}) {
+		t.Fatalf("a heading begins anew, and an empty page gives nothing: %+v", got[n-1])
+	}
+	if want := (piece{"trang 2", "Hợp đồng này được gia hạn khi hai bên\nđồng ý bằng văn bản."}); got[n-2] != want {
+		t.Errorf("a sentence over two pages: %+v", got[n-2])
+	}
+	for i := 1; i < n-2; i++ {
+		first, _, _ := strings.Cut(got[i].text, "\n")
+		if !strings.HasSuffix(got[i-1].text, first) || !strings.HasPrefix(first, "Câu số") {
+			t.Errorf("piece %d begins with %q, after %q", i, first, got[i-1].text[len(got[i-1].text)-90:])
+		}
+	}
+	for line, want := range map[string]string{
+		"Ngắn thôi.": "Ngắn thôi.",
+		strings.Repeat("dài ", 60) + "hết. Câu cuối.": "Câu cuối.",
+		strings.Repeat("a", 200):                      "",
+	} {
+		if got := ending(line); got != want {
+			t.Errorf("%q", got)
+		}
 	}
 }
 

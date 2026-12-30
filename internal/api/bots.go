@@ -5,6 +5,7 @@ import (
 	"context"
 	"errors"
 	"io"
+	"slices"
 
 	"localai/internal/agent"
 	"localai/internal/bots"
@@ -38,7 +39,50 @@ func (c *Core) who(ctx context.Context, b bots.Bot) (chat.Who, error) {
 
 // tools gives an assistant what it may do in the allowed folders and on the web, and the words that tell it so. The words are empty when there is neither.
 // One that may not use files gets no web either: it is only there to talk, and can only look at the clock.
+// The knowledge sets are apart from that: they were chosen for it one by one.
 func (c *Core) tools(ctx context.Context, b bots.Bot) (*agent.Tools, bots.Abilities, error) {
+	t, can, err := c.filesAndWeb(ctx, b)
+	if err != nil {
+		return nil, can, err
+	}
+	known, err := c.knowledgeOf(ctx, b)
+	if err != nil {
+		return nil, can, err
+	}
+	t.Know(known)
+	can.Knowledge = t.AboutKnowledge()
+	return t, can, nil
+}
+
+// knowledgeOf returns the sets of an assistant that are still there, or nil when it has none.
+func (c *Core) knowledgeOf(ctx context.Context, b bots.Bot) (*agent.Knowledge, error) {
+	if len(b.Sets) == 0 {
+		return nil, nil
+	}
+	list, err := c.library.List(ctx)
+	if err != nil {
+		return nil, err
+	}
+	var sets, names []string
+	for _, s := range list {
+		if slices.Contains(b.Sets, s.ID) && len(sets) < bots.MaxSets {
+			sets, names = append(sets, s.ID), append(names, s.Name)
+		}
+	}
+	if len(sets) == 0 {
+		return nil, nil
+	}
+	return &agent.Knowledge{Names: names, Find: func(ctx context.Context, text string) ([]agent.Piece, error) {
+		hits, err := c.library.Find(ctx, sets, text)
+		out := make([]agent.Piece, len(hits))
+		for i, h := range hits {
+			out[i] = agent.Piece{ID: h.Piece, Document: h.Source, Name: h.Name, Place: h.Place, Text: h.Text}
+		}
+		return out, err
+	}}, nil
+}
+
+func (c *Core) filesAndWeb(ctx context.Context, b bots.Bot) (*agent.Tools, bots.Abilities, error) {
 	if b.Access != bots.Read && b.Access != bots.Write {
 		return agent.Bare(), bots.Abilities{}, nil
 	}

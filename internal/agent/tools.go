@@ -43,7 +43,10 @@ type Tools struct {
 	repeats int
 	onFiles bool // a file or folder was looked at for this answer
 	online  *online
-	names   []string // of files and folders that the instructions show the model, as nameOf writes them
+	sources []Source // of the web and of knowledge sets, numbered from 1
+
+	knowledge *Knowledge
+	names     []string // of files and folders that the instructions show the model, as nameOf writes them
 }
 
 // Ask shows the step to the person and returns the answer.
@@ -121,6 +124,9 @@ const (
 // List returns the tools that make sense here.
 func (t *Tools) List() []llm.Tool {
 	out := []llm.Tool{{Name: GetTime, Description: lang.T("Xem ngày giờ hiện tại ở chỗ người dùng, dạng ISO 8601 có múi giờ."), Parameters: schema([]string{}, "")}}
+	if t.HasKnowledge() {
+		out = append(out, knowledgeTool())
+	}
 	if t.HasFolders() {
 		out = append(out, t.fileTools()...)
 	}
@@ -263,7 +269,7 @@ var ErrNoAnswer = errors.New("nobody answered")
 // Run does one call and returns what the model is told. show is called when the step changed; ask asks the person, and nothing is written
 // or sent to the internet without a yes, unless the person gave it for the conversation.
 func (t *Tools) Run(ctx context.Context, call llm.Call, s *Step, show func(), ask Ask) string {
-	s.Tool, s.State, s.Sites = call.Name, Running, []Site{}
+	s.Tool, s.State, s.Sites, s.Numbers = call.Name, Running, []Site{}, []int{}
 	a, err := arguments(call.Args)
 	if err == nil {
 		key := call.Name + "\x00" + call.Args
@@ -274,7 +280,7 @@ func (t *Tools) Run(ctx context.Context, call llm.Call, s *Step, show func(), as
 		t.called[key] = true
 	}
 	result := ""
-	if err == nil && OnFiles(call.Name) && !t.HasFolders() {
+	if err == nil && (call.Name == SearchKnowledge && !t.HasKnowledge() || call.Name != SearchKnowledge && OnFiles(call.Name) && !t.HasFolders()) {
 		err = no(badRequest, "Không có công cụ tên này.")
 	}
 	if err == nil {
@@ -283,6 +289,8 @@ func (t *Tools) Run(ctx context.Context, call llm.Call, s *Step, show func(), as
 			now := clock.Now()
 			s.Detail = now.Format(time.RFC3339)
 			result = s.Detail + " (" + lang.Weekday(now) + ")"
+		case SearchKnowledge:
+			result, err = t.searchKnowledge(ctx, a, s, show)
 		case ListFolder:
 			result, err = t.list(ctx, a, s, show)
 		case SearchFiles:
@@ -311,7 +319,7 @@ func (t *Tools) Run(ctx context.Context, call llm.Call, s *Step, show func(), as
 	}
 	if err == nil {
 		s.State = Done
-		t.onFiles = t.onFiles || OnFiles(call.Name)
+		t.onFiles = t.onFiles || s.ReadFiles()
 		return result
 	}
 	var r *refused
@@ -335,6 +343,8 @@ func (t *Tools) Run(ctx context.Context, call llm.Call, s *Step, show func(), as
 		r = refuse(timeout, "Người dùng chưa trả lời nên tệp vẫn như cũ. Nói để họ nhờ lại khi cần.")
 	case OnWeb(call.Name):
 		r = webFailure(err)
+	case call.Name == SearchKnowledge:
+		r = refuse(unavailable, "Hiện không tra được bộ tri thức. Hãy nói thật và trả lời bằng những gì bạn đã có.")
 	case errors.Is(err, context.DeadlineExceeded):
 		r = refuse(timeout, "Việc này mất quá nhiều thời gian nên đã dừng. Hãy làm phần nhỏ hơn.")
 	case errors.Is(err, files.ErrUnavailable), errors.Is(err, files.ErrNoGrant):

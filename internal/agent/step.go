@@ -1,5 +1,6 @@
 // Package agent lets a model work in the folders the person allowed: look, search, read, and change files after the person said yes.
 // It can tell the time, which every assistant may ask for.
+// It can look into the knowledge sets the person gave the assistant.
 // It can also search the web and read pages, as far as the person allowed that in the conversation.
 // There is no tool that deletes or runs programs, and nothing a model writes or reads can give it a right.
 package agent
@@ -26,6 +27,8 @@ const (
 	WebSearch   = "web_search"
 	WebRead     = "web_read"
 	GetTime     = "get_time"
+
+	SearchKnowledge = "search_knowledge"
 )
 
 // Reasons why a step on the web asks the person.
@@ -64,13 +67,15 @@ type Step struct {
 	State StepState `json:"state"`
 	Code  string    `json:"code"`  // why it failed: see the codes in tools.go
 	Path  string    `json:"path"`  // begins with the name of the folder: "Hợp đồng/2026/a.docx"
-	Query string    `json:"query"` // search_files; of web_search the exact words that are sent
+	Query string    `json:"query"` // search_files and search_knowledge; of web_search the exact words that are sent
 	// Lines that were read, or that a change takes away. From is To+1 when lines are only added after To.
 	From  int `json:"from"`
 	To    int `json:"to"`
 	Total int `json:"total"` // lines of the whole file, or how many things were found
 	// Detail are the names or places that were found, one on each line. Of get_time it is the moment.
 	Detail string `json:"detail"`
+	// Numbers are what the answer calls what this step gave it, as in [1]: the page of web_read, or the pieces of search_knowledge in the order of Detail.
+	Numbers []int `json:"numbers"`
 	// Before and After are the lines that change. A new file has only After.
 	Before string `json:"before"`
 	After  string `json:"after"`
@@ -90,7 +95,12 @@ type Step struct {
 // Changes says whether a tool changes files.
 func Changes(tool string) bool { return tool == EditFile || tool == CreateFile }
 
-// OnFiles says whether a tool looks at folders and files.
+// ReadFiles says whether a step told the model something out of files of the person.
+func (s Step) ReadFiles() bool {
+	return s.State == Done && OnFiles(s.Tool) && (s.Tool != SearchKnowledge || s.Total > 0)
+}
+
+// OnFiles says whether a tool looks at files of the person, in folders or in knowledge sets.
 func OnFiles(tool string) bool { return tool != GetTime && !OnWeb(tool) }
 
 // OnWeb says whether a tool reaches the internet.

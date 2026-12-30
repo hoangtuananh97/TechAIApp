@@ -69,6 +69,8 @@ var words = map[string]string{
 // tables are texts that stand on their own and are looked up where they are used. The value says where.
 var tables = map[string]string{
 	"internal/agent/look.go: onlyData":                    "read, search",
+	"internal/agent/knowledge.go: aboutKnowledge":         "AboutKnowledge",
+	"internal/agent/knowledge.go: onlyDocuments":          "searchKnowledge",
 	"internal/agent/web.go: aboutWeb":                     "Prompt",
 	"internal/agent/web.go: onlyWeb":                      "webSearch, webRead",
 	"internal/api/result.go: known":                       "failure",

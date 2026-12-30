@@ -26,9 +26,10 @@ type Index struct {
 	o Options
 
 	turn   chan struct{} // one question at a time
-	engine *engine       // these three belong to who has the turn
+	engine *engine       // these four belong to who has the turn
 	dir    string
 	spaces map[string]*space
+	asks   int // questions so far. They give the order: the clock of Windows can stand still between two of them
 
 	mu      sync.Mutex
 	running *engine // the same as engine, for Close
@@ -38,7 +39,7 @@ type Index struct {
 
 type space struct {
 	have  map[int64]bool
-	asked time.Time
+	asked int // the number of the last question
 }
 
 // New starts nothing.
@@ -108,7 +109,8 @@ func (x *Index) find(ctx context.Context, name string, ids []int64, load Load, v
 			missing = append(missing, id)
 		}
 	}
-	x.spaces[name], s.asked = s, time.Now()
+	x.asks++
+	x.spaces[name], s.asked = s, x.asks
 	if err := x.makeRoom(name, len(ids)); err != nil {
 		return nil, err
 	}
@@ -150,7 +152,7 @@ func (x *Index) makeRoom(wanted string, size int) error {
 				continue
 			}
 			all += len(s.have)
-			if oldest == "" || s.asked.Before(x.spaces[oldest].asked) {
+			if oldest == "" || s.asked < x.spaces[oldest].asked {
 				oldest = name
 			}
 		}

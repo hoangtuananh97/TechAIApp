@@ -48,7 +48,7 @@ func TestANumberBehindASpoiledLabel(t *testing.T) {
 	}
 }
 
-// No label tells this number, but the birth year and the sex on the card fit it.
+// The label is the first thing a small photo spoils, while the twelve digits stay readable. The birth year and the sex must not speak against them.
 func TestANumberWithoutItsLabel(t *testing.T) {
 	for _, text := range []string{"S6MN.: 000190000018", "50IN.: 000190000018", "000190000018"} {
 		same(t, with("Số / No", at(text, 400, 180, 900)), oldValues)
@@ -57,9 +57,26 @@ func TestANumberWithoutItsLabel(t *testing.T) {
 		same(t, with("Số / No", at(text, 400, 180, 900)), but(idcard.Number, ""))
 	}
 	same(t, with("Số / No", at("S6MN.: 000190000018", 400, 180, 900), at("000190000019", 400, 700, 900)), but(idcard.Number, "")) // which one?
-	lines := slices.DeleteFunc(with("Số / No", at("S6MN.: 000190000018", 400, 180, 900)), func(s parsers.Spot) bool { return strings.Contains(s.Text, "Ngày sinh") })
-	if got := idcard.Read(lines).Values[idcard.Number]; got != "" { // nothing confirms it
-		t.Fatal(got)
+	for i, c := range []struct {
+		text, want string
+		gone       []string
+	}{
+		{"S6MN.: 000190000018", "000190000018", []string{"Ngày sinh"}},
+		{"S6MN.: 000190000018", "000190000018", []string{"Ngày sinh", "Giới tính"}},
+		// Here the label came back as digits, so something on the card has to say which ones are the number.
+		{"SốIN8 000190000018", "000190000018", nil},
+		{"56108 000190000018", "000190000018", []string{"Giới tính"}},
+		{"56108 000190000018", "", []string{"Ngày sinh", "Giới tính"}},
+		{"56108 000185000018", "", nil},
+		{"8000190000018", "", nil},
+		{"S6MN.: 000190\t000018", "", nil},
+	} {
+		lines := slices.DeleteFunc(with("Số / No", at(c.text, 400, 180, 900)), func(s parsers.Spot) bool {
+			return slices.ContainsFunc(c.gone, func(g string) bool { return strings.Contains(s.Text, g) })
+		})
+		if got := idcard.Read(lines).Values[idcard.Number]; got != c.want {
+			t.Errorf("%d: %q, want %q", i, got, c.want)
+		}
 	}
 	if s := idcard.Read([]parsers.Spot{at("Số TK: 000190000018", 0, 0, 500)}); s.Trouble != idcard.NotACard {
 		t.Fatal(s)
@@ -67,7 +84,7 @@ func TestANumberWithoutItsLabel(t *testing.T) {
 }
 
 func TestADayBehindASpoiledLabel(t *testing.T) {
-	for _, text := range []string{"Ngày sinh / Dale of beth 15/01/1990", "Ngày sinh I Dale of beth: 15/01/1990", "Ngày sinh / Dale of beth: 15/01/1990"} {
+	for _, text := range []string{"Ngày sinh / Dale of beth 15/01/1990", "Ngày sinh I Dale of beth: 15/01/1990", "Ngày sinh ( Dodo of birmh: 15/01/1990", "Ngày sinh / Dale of beth: 15/01/1990"} {
 		same(t, with("Ngày sinh", at(text, 400, 310, 950)), oldValues)
 	}
 	same(t, with("Ngày sinh", at("Ngày sinh / Dale of beth", 400, 310, 700), at("15/01/1990", 720, 310, 950)), oldValues)
@@ -94,4 +111,54 @@ func TestATextBehindASpoiledLabel(t *testing.T) {
 	same(t, with("Họ và tên", at("Họ và tên / Fuf r TRẦN THỬ", 400, 230, 700)), but(idcard.Name, ""))
 	same(t, with("Quê quán", at("Quê quán / P1aoe 0f 0r1g1n", 400, 390, 760)), but(idcard.Origin, ""))
 	same(t, with("Nơi thường trú", at("Nơi thường trú: 1 Lê Lợi", 400, 470, 980)), but(idcard.Home, "1 Lê Lợi Đường Mẫu, Phường Thử, Hà Nội"))
+}
+
+func TestTheSexInFrontOfASpoiledLabel(t *testing.T) {
+	lines := slices.DeleteFunc(slices.Clone(oldFront), func(s parsers.Spot) bool {
+		return strings.Contains(s.Text, "Quốc tịch") || strings.Contains(s.Text, "Giới tính")
+	})
+	for text, want := range map[string]string{
+		"Giói tĩnh / Sex. Nữ Quớc txch / Natonalty Việt Nam": "Nữ",
+		"Giới tính / Sex. NỮ Quxc txch./ Namnalo Việt Nam":   "Nữ",
+		"Giới tính / Sex: Nam Quxc txch":                     "Nam",
+		"Giới tính / Sex: Nờ Quxc txch / Natonalty Vist Nam": "", // the Nam of the country
+	} {
+		if got := idcard.Read(append(slices.Clone(lines), at(text, 400, 350, 1050))).Values[idcard.Sex]; got != want {
+			t.Errorf("%s: %q, want %q", text, got, want)
+		}
+	}
+}
+
+// What looks like the number but cannot be trusted is kept apart: a person corrects a digit faster than typing all of them.
+func TestTheNumberAsItWasSeen(t *testing.T) {
+	for i, c := range []struct{ text, want string }{
+		{"Số / No.: 00019000001", "00019000001"},
+		{"Số / No.: 0001900000181", "0001900000181"},
+		{"SốIN..: 000 190 000 01", "00019000001"},
+		{"S6MN.: 000185000018", "000185000018"}, // another year than the card says
+		{"56108 000185000018", "000185000018"},
+		{"Số / No.: 00019", ""},        // too little to be of use
+		{"a15012030", ""},              // rather a day without its "/"
+		{"Số / No.: 000190000018", ""}, // this one is sure enough to be the number itself
+	} {
+		s := idcard.Read(with("Số / No", at(c.text, 400, 180, 900)))
+		if s.Seen != c.want || !s.Valid() || c.want != "" && s.Values[idcard.Number] != "" {
+			t.Errorf("%d: %q %q, want %q", i, s.Seen, s.Values[idcard.Number], c.want)
+		}
+	}
+	if s := idcard.Read(with("Số / No", at("Số / No.: 00019000001", 400, 180, 900), at("00019000002", 400, 700, 900))); s.Seen != "" { // which one?
+		t.Error(s.Seen)
+	}
+	few := []parsers.Spot{at("56* 000190000018", 400, 180, 900), at("Quốc tịch / Nationality: Việt Nam", 400, 350, 1050)}
+	if s := idcard.Read(few); s.Seen != "000190000018" || s.Front { // hardly a label was read, so nothing says that this is the front
+		t.Error(s)
+	}
+	if s := idcard.Read(append(few, at("Ngày cấp / Date of issue: 04/03/2021", 400, 500, 900))); s.Seen != "" { // the back has other numbers
+		t.Error(s)
+	}
+	for _, seen := range []string{"12a", "=1+1", strings.Repeat("1", 21)} {
+		if s := (idcard.Side{Values: map[idcard.Field]string{}, Seen: seen}); s.Valid() {
+			t.Error(seen)
+		}
+	}
 }

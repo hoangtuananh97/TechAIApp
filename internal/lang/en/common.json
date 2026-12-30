@@ -20,6 +20,8 @@
   "Không đọc được ảnh": "The photo could not be read",
   "Không phải căn cước": "Not an ID card",
   "Có nhiều thẻ trong một ảnh": "Several cards in one photo",
+  "Số căn cước đọc ra %d chữ số, thẻ phải có 12": "The ID number was read with %d digits, a card has 12",
+  "Số căn cước chưa chắc đúng, so lại với thẻ": "The ID number may be wrong, compare it with the card",
   "Không đọc được đủ 12 số căn cước": "Could not read all 12 digits of the ID number",
   "Không biết của ai": "Not known whose it is",
   "Thiếu mặt trước": "The front is missing",

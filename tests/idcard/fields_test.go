@@ -213,7 +213,7 @@ func TestOtherPictures(t *testing.T) {
 
 func TestASideIsKeptAsJSON(t *testing.T) {
 	raw, err := json.Marshal(idcard.Side{Front: true, Values: map[idcard.Field]string{idcard.Sex: "Nam"}, Zone: &idcard.Zone{Number: "000190000018"}})
-	want := `{"front":true,"back":false,"new":false,"values":{"sex":"Nam"},"zone":{"number":"000190000018","born":"","sex":"","expires":"","name":""},"small":false,"trouble":""}`
+	want := `{"front":true,"back":false,"new":false,"values":{"sex":"Nam"},"zone":{"number":"000190000018","born":"","sex":"","expires":"","name":""},"seen":"","small":false,"trouble":""}`
 	if err != nil || string(raw) != want {
 		t.Fatal(string(raw), err)
 	}

@@ -414,6 +414,7 @@ func (s *WorkflowService) fileNode(ctx context.Context, call, id, node string, f
 func (c *Core) takeAll(ctx context.Context, id, node string, paths, endings []string, most int64) ([]flow.FileRef, error) {
 	ctx, stop := c.whileListening(ctx) // closing the app must not wait for a large copy
 	defer stop()
+	before := c.flows.Picked()
 	out := []flow.FileRef{}
 	for i, p := range paths {
 		f, err := c.take(ctx, p, endings, most, func(done, size int64) {
@@ -421,7 +422,9 @@ func (c *Core) takeAll(ctx context.Context, id, node string, paths, endings []st
 		})
 		if err != nil {
 			for _, f := range out {
-				_ = c.flows.Forget(context.WithoutCancel(ctx), f.ID)
+				if !before[f.ID] { // the same content may stand in a form already
+					_ = c.flows.Forget(context.WithoutCancel(ctx), f.ID)
+				}
 			}
 			return nil, err
 		}

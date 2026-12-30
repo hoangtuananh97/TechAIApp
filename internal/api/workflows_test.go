@@ -2,7 +2,6 @@ package api
 
 import (
 	"encoding/json"
-	"errors"
 	"io/fs"
 	"os"
 	"path/filepath"
@@ -248,46 +247,111 @@ func TestAFolderIsPicked(t *testing.T) {
 	}
 }
 
-func TestAFolderWithAFileThatCannotBeOpened(t *testing.T) {
+// pictures is a service whose workflow shows the pictures of a folder. Its data is in the folder that comes back.
+func pictures(t *testing.T, d *desktop) (s *WorkflowService, id, data string) {
+	t.Helper()
 	if runtime.GOOS == "windows" || os.Getuid() == 0 {
 		t.Skip("a file cannot be closed to reading here")
 	}
-	data := filepath.Join(t.TempDir(), "LocalAI")
-	d := &desktop{pick: t.TempDir()}
+	data = filepath.Join(t.TempDir(), "LocalAI")
 	c := New(data)
 	c.System, c.Models = d, &llmtest.Model{Size: 8192}
 	c.Open(t.Context())
-	defer c.Close()
-	s := NewWorkflowService(c)
+	t.Cleanup(c.Close)
+	s = NewWorkflowService(c)
 	v := s.Create(t.Context(), "Ảnh")
 	if !v.OK {
 		t.Fatal(v.Error)
 	}
 	g := *v.Data.Graph
-	g.Nodes = []flow.Node{{ID: "on", Type: "in.files@1", Params: map[string]json.RawMessage{"types": json.RawMessage(`["picture"]`), "folder": json.RawMessage(`true`)}}}
+	g.Nodes = []flow.Node{{ID: "on", Type: "in.files@1", Params: map[string]json.RawMessage{"types": json.RawMessage(`["picture"]`), "folder": json.RawMessage(`true`)}}, {ID: "show", Type: "out.show@1"}}
+	g.Edges = []flow.Edge{{From: "on", Out: "f", To: "show", In: "v"}}
 	if r := s.Save(t.Context(), g); !r.OK {
 		t.Fatal(r.Error)
 	}
-	const first = "the first picture of the folder"
-	if err := errors.Join(os.WriteFile(filepath.Join(d.pick, "1.jpg"), []byte(first), 0o600), os.WriteFile(filepath.Join(d.pick, "2.jpg"), []byte("x"), 0)); err != nil {
+	return s, g.ID, data
+}
+
+// put writes a picture into the folder that is picked next.
+func (d *desktop) put(t *testing.T, name, content string, mode os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(d.pick, name), []byte(content), mode); err != nil {
 		t.Fatal(err)
 	}
-	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); r.OK || r.Data != nil {
+}
+
+// copies counts the files with the content.
+func copies(t *testing.T, data, content string) (n int) {
+	t.Helper()
+	err := filepath.WalkDir(data, func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if string(b) == content {
+			n++
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestAFolderWithAFileThatCannotBeOpened(t *testing.T) {
+	d := &desktop{pick: t.TempDir()}
+	s, id, data := pictures(t, d)
+	const first = "the first picture of the folder"
+	d.put(t, "1.jpg", first, 0o600)
+	d.put(t, "2.jpg", "x", 0)
+	if r := s.PickFolderFiles(t.Context(), id, "on"); r.OK || r.Data != nil {
 		t.Fatalf("%+v %+v", r.Data, r.Error)
 	}
 	if !slices.Contains(d.events, "workflow.copying") {
 		t.Fatal("the first file was never copied")
 	}
-	err := filepath.WalkDir(data, func(path string, e fs.DirEntry, err error) error {
-		if err != nil || e.IsDir() {
-			return err
-		}
-		if b, err := os.ReadFile(path); err != nil || string(b) == first {
-			return errors.Join(err, errors.New("a copy is left: "+path))
-		}
-		return nil
-	})
+	if n := copies(t, data, first); n != 0 {
+		t.Error(n, "copies are left")
+	}
+}
+
+func TestAPickThatFailsKeepsWhatWasChosenBefore(t *testing.T) {
+	d := &desktop{pick: t.TempDir()}
+	s, id, data := pictures(t, d)
+	const before, added = "chosen before", "added to the folder later"
+	d.put(t, "1.jpg", before, 0o600)
+	r := s.PickFolderFiles(t.Context(), id, "on")
+	if !r.OK || len(r.Data.Files) != 1 {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.put(t, "2.jpg", added, 0o600)
+	d.put(t, "3.jpg", added, 0o600)
+	d.put(t, "4.jpg", "x", 0)
+	if r := s.PickFolderFiles(t.Context(), id, "on"); r.OK {
+		t.Fatalf("%+v", r.Data)
+	}
+	if n := copies(t, data, before); n != 1 {
+		t.Error(n, "copies of what was chosen before")
+	}
+	if n := copies(t, data, added); n != 0 {
+		t.Error(n, "copies of what the failed pick brought in")
+	}
+	form, err := json.Marshal(r.Data.Files)
 	if err != nil {
 		t.Fatal(err)
+	}
+	run := s.Start(t.Context(), id, flow.StartOptions{Form: map[string]json.RawMessage{"on": form}})
+	if !run.OK || run.Data.Run == "" {
+		t.Fatalf("%+v %+v", run.Data, run.Error)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		v := s.View(t.Context(), run.Data.Run)
+		if v.OK && v.Data.State == "done" {
+			break
+		}
+		if !v.OK || v.Data.State == "failed" || time.Now().After(end) {
+			t.Fatalf("%+v %+v", v.Data, v.Error)
+		}
 	}
 }

@@ -49,6 +49,7 @@ type Side struct {
 	New     bool             `json:"new"`    // the card in use since 1/7/2024
 	Values  map[Field]string `json:"values"` // only what was found; days as 2006-01-02
 	Zone    *Zone            `json:"zone"`
+	Seen    string           `json:"seen"`    // digits that look like the number but cannot be trusted; "" when Values has it
 	Small   bool             `json:"small"`   // the letters are so small that marks are easily read wrong
 	Trouble string           `json:"trouble"` // "", or why there are no values; then Values is empty
 }
@@ -56,6 +57,9 @@ type Side struct {
 // Valid says whether a Side that was data in between is still like one from Read. Merge relies on the form of its values.
 func (s *Side) Valid() bool {
 	if s.Values == nil || !slices.Contains([]string{"", NotACard, ManyCards, Unreadable}, s.Trouble) {
+		return false
+	}
+	if len(s.Seen) > longestSeen || strings.Trim(s.Seen, "0123456789") != "" {
 		return false
 	}
 	return !slices.ContainsFunc(Fields, func(f Field) bool {
@@ -67,6 +71,7 @@ func (s *Side) Valid() bool {
 const (
 	longestLine  = 1000 // letters; no line of a card comes near
 	longestValue = 300
+	longestSeen  = 20 // digits
 )
 
 // How far the next piece of a value may stand, in heights of the taller of the two lines. Real photos will settle both.
@@ -140,6 +145,9 @@ func Read(lines []parsers.Spot) Side {
 			s.Values[Number] = n
 		}
 	}
+	if (s.Front || !s.Back) && s.Trouble == "" && s.Values[Number] == "" {
+		s.Seen = p.seen()
+	}
 	for f := range unsure { // two different answers, and nothing tells which is right
 		delete(s.Values, f)
 	}
@@ -167,6 +175,27 @@ func (p page) lone(born, sex string) (out string) {
 			continue
 		}
 		if yearFits, sexFits := suits(n, born, sex); !yearFits || !sexFits {
+			continue
+		}
+		if out != "" && n != out {
+			return ""
+		}
+		out = n
+	}
+	return out
+}
+
+// longRun is enough digits in a row to be the number, and more than a day has.
+var longRun = regexp.MustCompile(`\d(?: *\d){8,}`)
+
+// seen is what looks like the number, whether or not it has 12 digits; "" when two lines differ.
+func (p page) seen() (out string) {
+	for _, l := range p {
+		n := strings.ReplaceAll(longRun.FindString(l.Text), " ", "")
+		if m := behindDigits.FindStringSubmatch(l.Text); m != nil {
+			n = m[1]
+		}
+		if n == "" || len(n) > longestSeen {
 			continue
 		}
 		if out != "" && n != out {

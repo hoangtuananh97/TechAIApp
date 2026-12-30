@@ -352,3 +352,29 @@ func TestHowSureARowIs(t *testing.T) {
 		}
 	}
 }
+
+func TestANumberThatWasOnlySeenIsToldInTheRow(t *testing.T) {
+	seen := func(number string) *idcard.Side {
+		s := altered(front(), idcard.Number, "")
+		s.Seen = number
+		return s
+	}
+	for number, c := range map[string]struct {
+		why  string
+		sure int
+	}{
+		"00019000001":   {"Số căn cước đọc ra 11 chữ số, thẻ phải có 12", 81},
+		"0001900000181": {"Số căn cước đọc ra 13 chữ số, thẻ phải có 12", 81},
+		"000185000018":  {"Số căn cước chưa chắc đúng, so lại với thẻ", 88},
+	} {
+		r := one(t, idcard.Shot{File: "a.jpg", Side: seen(number)})
+		looks(t, r, c.why)
+		if r.Values[idcard.Number] != number || r.Sure != c.sure {
+			t.Errorf("%q %d, want %q %d", r.Values[idcard.Number], r.Sure, number, c.sure)
+		}
+	}
+	// It never decides which pictures belong together.
+	if rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: seen("000185000018")}, {File: "b.jpg", Side: seen("000185000018")}, {File: "c.jpg", Side: back()}}); len(rows) != 3 {
+		t.Error(rows)
+	}
+}

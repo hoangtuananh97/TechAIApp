@@ -210,6 +210,14 @@ func rowOf(shots []Shot) Row {
 	switch {
 	case number == "" && first.Back && !first.Front:
 		look(lang.T("Không biết của ai"))
+	case number == "" && first.Seen != "":
+		row.Values[Number] = first.Seen
+		if n := len(first.Seen); n != 12 {
+			look(lang.T("Số căn cước đọc ra %d chữ số, thẻ phải có 12", n))
+		} else {
+			look(lang.T("Số căn cước chưa chắc đúng, so lại với thẻ"))
+			doubtful[Number] = true
+		}
 	case number == "":
 		look(lang.T("Không đọc được đủ 12 số căn cước"))
 	default:
@@ -281,7 +289,7 @@ func sure(row Row, used []*Side, doubtful map[Field]bool) int {
 		count++
 		free := f == Name || f == Origin || f == Home
 		switch {
-		case row.Values[f] == "":
+		case row.Values[f] == "", f == Number && len(row.Values[f]) != 12:
 		case doubtful[f]:
 			sum += sureHalf
 		case free && slices.ContainsFunc(used, func(s *Side) bool { return s.Small && s.printed(f) != "" }):

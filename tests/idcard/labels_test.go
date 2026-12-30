@@ -128,3 +128,37 @@ func TestTheSexInFrontOfASpoiledLabel(t *testing.T) {
 		}
 	}
 }
+
+// What looks like the number but cannot be trusted is kept apart: a person corrects a digit faster than typing all of them.
+func TestTheNumberAsItWasSeen(t *testing.T) {
+	for i, c := range []struct{ text, want string }{
+		{"Số / No.: 00019000001", "00019000001"},
+		{"Số / No.: 0001900000181", "0001900000181"},
+		{"SốIN..: 000 190 000 01", "00019000001"},
+		{"S6MN.: 000185000018", "000185000018"}, // another year than the card says
+		{"56108 000185000018", "000185000018"},
+		{"Số / No.: 00019", ""},        // too little to be of use
+		{"a15012030", ""},              // rather a day without its "/"
+		{"Số / No.: 000190000018", ""}, // this one is sure enough to be the number itself
+	} {
+		s := idcard.Read(with("Số / No", at(c.text, 400, 180, 900)))
+		if s.Seen != c.want || !s.Valid() || c.want != "" && s.Values[idcard.Number] != "" {
+			t.Errorf("%d: %q %q, want %q", i, s.Seen, s.Values[idcard.Number], c.want)
+		}
+	}
+	if s := idcard.Read(with("Số / No", at("Số / No.: 00019000001", 400, 180, 900), at("00019000002", 400, 700, 900))); s.Seen != "" { // which one?
+		t.Error(s.Seen)
+	}
+	few := []parsers.Spot{at("56* 000190000018", 400, 180, 900), at("Quốc tịch / Nationality: Việt Nam", 400, 350, 1050)}
+	if s := idcard.Read(few); s.Seen != "000190000018" || s.Front { // hardly a label was read, so nothing says that this is the front
+		t.Error(s)
+	}
+	if s := idcard.Read(append(few, at("Ngày cấp / Date of issue: 04/03/2021", 400, 500, 900))); s.Seen != "" { // the back has other numbers
+		t.Error(s)
+	}
+	for _, seen := range []string{"12a", "=1+1", strings.Repeat("1", 21)} {
+		if s := (idcard.Side{Values: map[idcard.Field]string{}, Seen: seen}); s.Valid() {
+			t.Error(seen)
+		}
+	}
+}

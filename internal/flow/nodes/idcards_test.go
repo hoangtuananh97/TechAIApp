@@ -239,6 +239,55 @@ func TestAPhotoThatIsReadLater(t *testing.T) {
 	b.hasRows(run, append(slices.Clone(mau), "a.jpg, b.jpg"))
 }
 
+// Photos are added to an earlier run by a new one with the old photos and the new. Only the new ones are read.
+func TestAddingAPhotoReadsOnlyThatOne(t *testing.T) {
+	r := &stumblingReader{}
+	b := cardBench(t, r)
+	first := b.readCards("a.jpg", "front")
+	v := b.until(first, "done")
+	if v.Files != 1 || v.First != "a.jpg" || !v.More {
+		t.Errorf("%+v", v.RunInfo)
+	}
+	var photos []json.RawMessage
+	if err := json.Unmarshal(v.Options.Form["f"], &photos); err != nil {
+		t.Fatal(err)
+	}
+	form, _ := json.Marshal(append(photos, json.RawMessage(b.file("b.jpg", []byte("back")))))
+	second, problems, err := b.Start(t.Context(), v.Workflow, flow.StartOptions{Form: map[string]json.RawMessage{"f": form}})
+	if err != nil || second == "" {
+		t.Fatal(problems, err)
+	}
+	b.until(second, "done")
+	b.hasRows(second, append(slices.Clone(mau), "a.jpg, b.jpg"))
+	if r.fronts.Load() != 1 || r.other.Load() != 1 {
+		t.Error("read again", r.fronts.Load(), r.other.Load())
+	}
+	// Without the first run the second one still has everything.
+	if err := b.Remove(t.Context(), first); err != nil {
+		t.Fatal(err)
+	}
+	runs, err := b.Runs(t.Context(), v.Workflow)
+	if err != nil || len(runs) != 1 || runs[0].Files != 2 || runs[0].First != "a.jpg" {
+		t.Errorf("%+v %v", runs, err)
+	}
+	b.hasRows(second, append(slices.Clone(mau), "a.jpg, b.jpg"))
+	f, err := b.File(b.chosen(second, "f")[0])
+	if err != nil {
+		t.Fatal("the photo is gone", err)
+	}
+	_ = f.Close()
+}
+
+// chosen are the files that were chosen for a run.
+func (b bench) chosen(run, node string) (refs []flow.FileRef) {
+	b.t.Helper()
+	v, err := b.View(b.t.Context(), run)
+	if err != nil || json.Unmarshal(v.Options.Form[node], &refs) != nil {
+		b.t.Fatal(err)
+	}
+	return refs
+}
+
 func TestAPhotoWithoutWords(t *testing.T) {
 	b := cardBench(t, cardReader{})
 	run := b.readCards("a.jpg", "blank")

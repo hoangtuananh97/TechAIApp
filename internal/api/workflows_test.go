@@ -2,8 +2,11 @@ package api
 
 import (
 	"encoding/json"
+	"errors"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
 	"slices"
 	"strings"
 	"testing"
@@ -242,5 +245,49 @@ func TestAFolderIsPicked(t *testing.T) {
 		if r := s.PickFolderFiles(t.Context(), g.ID, node); r.OK || r.Error.Code != "workflow_node_gone" {
 			t.Fatalf("%s %+v %+v", node, r.Data, r.Error)
 		}
+	}
+}
+
+func TestAFolderWithAFileThatCannotBeOpened(t *testing.T) {
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("a file cannot be closed to reading here")
+	}
+	data := filepath.Join(t.TempDir(), "LocalAI")
+	d := &desktop{pick: t.TempDir()}
+	c := New(data)
+	c.System, c.Models = d, &llmtest.Model{Size: 8192}
+	c.Open(t.Context())
+	defer c.Close()
+	s := NewWorkflowService(c)
+	v := s.Create(t.Context(), "Ảnh")
+	if !v.OK {
+		t.Fatal(v.Error)
+	}
+	g := *v.Data.Graph
+	g.Nodes = []flow.Node{{ID: "on", Type: "in.files@1", Params: map[string]json.RawMessage{"types": json.RawMessage(`["picture"]`), "folder": json.RawMessage(`true`)}}}
+	if r := s.Save(t.Context(), g); !r.OK {
+		t.Fatal(r.Error)
+	}
+	const first = "the first picture of the folder"
+	if err := errors.Join(os.WriteFile(filepath.Join(d.pick, "1.jpg"), []byte(first), 0o600), os.WriteFile(filepath.Join(d.pick, "2.jpg"), []byte("x"), 0)); err != nil {
+		t.Fatal(err)
+	}
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); r.OK || r.Data != nil {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	if !slices.Contains(d.events, "workflow.copying") {
+		t.Fatal("the first file was never copied")
+	}
+	err := filepath.WalkDir(data, func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		if b, err := os.ReadFile(path); err != nil || string(b) == first {
+			return errors.Join(err, errors.New("a copy is left: "+path))
+		}
+		return nil
+	})
+	if err != nil {
+		t.Fatal(err)
 	}
 }

@@ -2,6 +2,7 @@ package idcard
 
 import (
 	"cmp"
+	"math"
 	"regexp"
 	"slices"
 	"strings"
@@ -95,7 +96,7 @@ func Read(lines []parsers.Spot) Side {
 	s := Side{Values: map[Field]string{}, Small: small(lines)}
 	var p page
 	var texts []string
-	for _, l := range ordered(lines) {
+	for _, l := range ordered(parted(lines)) {
 		texts = append(texts, l.Text)
 		if !inZone(l.Text) {
 			l.Text = first(l.Text, longestLine)
@@ -181,6 +182,24 @@ func small(lines []parsers.Spot) bool {
 	return len(heights) > 0 && heights[len(heights)/2] < smallLetters
 }
 
+var behindDay = regexp.MustCompile(`^(.*?\d[\d/]{5,})\s+\pL{2}`)
+
+// parted cuts a line behind a day in it. The day a card ends stands left of the address, and the reader may take both for one line.
+// Pieces that belong together still stand beside each other and are joined again. The place of the cut goes by the share of the letters.
+func parted(lines []parsers.Spot) (out []parsers.Spot) {
+	for _, l := range lines {
+		if m := behindDay.FindStringSubmatch(l.Text); m != nil && !inZone(l.Text) {
+			day := l
+			day.Text = m[1]
+			day.Right = l.Left + (l.Right-l.Left)*float64(utf8.RuneCountInString(m[1]))/float64(utf8.RuneCountInString(l.Text))
+			l.Text, l.Left = strings.TrimSpace(l.Text[len(m[1]):]), day.Right
+			out = append(out, day)
+		}
+		out = append(out, l)
+	}
+	return out
+}
+
 // ordered puts lines in the order one reads them: row by row, and each row from the left.
 func ordered(lines []parsers.Spot) []parsers.Spot {
 	out := slices.Clone(lines)
@@ -193,7 +212,10 @@ func ordered(lines []parsers.Spot) []parsers.Spot {
 	return out
 }
 
-func sameRow(a, b parsers.Spot) bool { return share(a.Top, a.Bottom, b.Top, b.Bottom) }
+// sameRow also looks at the middles: on a small card the box of a line reaches far into the next row.
+func sameRow(a, b parsers.Spot) bool {
+	return share(a.Top, a.Bottom, b.Top, b.Bottom) && math.Abs(a.Top+a.Bottom-b.Top-b.Bottom) <= min(a.Bottom-a.Top, b.Bottom-b.Top)
+}
 
 func sameColumn(a, b parsers.Spot) bool { return share(a.Left, a.Right, b.Left, b.Right) }
 
@@ -349,7 +371,7 @@ func (m mark) withoutHalf(text string) string {
 		if !l.english || l.field != m.field {
 			continue
 		}
-		most := (len(l.letters) + 3) / 4 // more than elsewhere: the label and the "/" in front say what these words are
+		most := len(l.letters)/5 + 1 // more than elsewhere: the label and the "/" in front say what these words are
 		for _, w := range words {
 			wrong := parsers.Distance(l.letters, letters[:w.letters.to])
 			if part := float64(wrong) / float64(len(l.letters)); wrong <= most && part < best {
@@ -360,6 +382,9 @@ func (m mark) withoutHalf(text string) string {
 	if end >= 0 {
 		return rest[end:]
 	}
+	if rest, ok := m.behindPlace(rest, letters, words); ok {
+		return rest
+	}
 	if at := strings.IndexAny(rest, "0123456789"); at >= 0 && !m.field.free() && utf8.RuneCountInString(trimmed(rest[:at])) <= longestHalf {
 		return rest[at:]
 	}
@@ -367,6 +392,25 @@ func (m mark) withoutHalf(text string) string {
 		return "" // a card prints names in capitals, so this is still the label
 	}
 	return text
+}
+
+const placeOf = "place of"
+
+// behindPlace cuts a text behind "Place of" and one more word, when that word is about as long as the one of the label.
+func (m mark) behindPlace(text string, letters []rune, words []word) (string, bool) {
+	if len(words) < 3 || parsers.Distance([]rune(placeOf), letters[:words[1].letters.to]) > 2 {
+		return "", false
+	}
+	third := words[2]
+	for _, l := range labels {
+		if l.field != m.field || !strings.HasPrefix(l.text, placeOf) {
+			continue
+		}
+		if d := len(l.letters) - len(placeOf) - 1 - (third.letters.to - third.letters.from); -2 <= d && d <= 2 {
+			return text[third.bytes.to:], true
+		}
+	}
+	return "", false
 }
 
 func capitals(word string) bool {

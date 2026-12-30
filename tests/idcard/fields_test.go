@@ -356,3 +356,23 @@ func TestSmallLettersAreSeen(t *testing.T) {
 		t.Fatal("small letters are not seen")
 	}
 }
+
+// The last day of the card stands left of the address, and both may be read as one line.
+func TestTheLastDayIsNotPartOfTheAddress(t *testing.T) {
+	lines := slices.DeleteFunc(slices.Clone(oldFront), func(s parsers.Spot) bool {
+		return strings.Contains(s.Text, "Có giá trị") || strings.Contains(s.Text, "Đường Mẫu")
+	})
+	for text, day := range map[string]string{"coon o15/01/203": "", "a15012030": "", "Có giá trị đến: 15/01/2030": "2030-01-15"} {
+		same(t, append(slices.Clone(lines), at(text+" Đường Mẫu, Phường Thử, Hà Nội", 130, 505, 900)), but(idcard.Expires, day))
+	}
+}
+
+// The lines of a small card are drawn close together: the address begins a little left of its label and reaches into its row.
+func TestTheNextLabelEndsAValueWhateverReachesIntoItsRow(t *testing.T) {
+	spot := func(text string, left, top, right, bottom float64) parsers.Spot {
+		return parsers.Spot{Text: text, Left: left, Top: top, Right: right, Bottom: bottom}
+	}
+	same(t, []parsers.Spot{spot("Quê quán / Place of origin", 382, 524, 566, 548), spot("Xã Mẫu, Hà Nội", 376, 538, 700, 571),
+		spot("Nơi thường trú / Place of residence: Số 1", 380, 565, 696, 589), spot("Đường Mẫu, Hà Nội", 362, 576, 637, 623)},
+		map[idcard.Field]string{idcard.Origin: "Xã Mẫu, Hà Nội", idcard.Home: "Số 1 Đường Mẫu, Hà Nội"})
+}

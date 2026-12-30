@@ -79,8 +79,11 @@ func TestATextBehindASpoiledLabel(t *testing.T) {
 	for _, text := range []string{"Quê quán / Place of ongi", "Quá quản / Place of crigo", "Quê quán I Place of ongih:"} {
 		same(t, with("Quê quán", at(text, 400, 390, 760)), oldValues)
 	}
-	for _, text := range []string{"Nơi thường trú / Place of res donoe Số 1", "Noi thường trừ / Place of resdo/ice Số 1", "Nơi thường trú / Face of restence: Số 1"} {
+	for _, text := range []string{"Nơi thường trú / Place of res donoe Số 1", "Noi thường trừ / Place of resdo/ice Số 1", "Nơi thường trú / Face of restence: Số 1", "Nơi thương trủ / Phce of rochooi Số 1", "Nơi thường trù / Plece of restere, Số 1"} {
 		same(t, with("Nơi thường trú", at(text, 400, 470, 980)), oldValues)
+	}
+	if got := idcard.Read(with("Nơi thường trú", at("Nơi thường trú / Place of res dencThôn 6", 400, 470, 980))).Values[idcard.Home]; got != "" { // better none than one without its beginning
+		t.Fatal(got)
 	}
 	lines := slices.DeleteFunc(slices.Clone(oldFront), func(s parsers.Spot) bool { return strings.Contains(s.Text, "Quốc tịch") })
 	i := slices.IndexFunc(lines, func(s parsers.Spot) bool { return strings.Contains(s.Text, "Giới tính") })

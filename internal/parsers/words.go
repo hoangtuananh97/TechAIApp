@@ -6,10 +6,11 @@ import (
 	"image"
 	"image/jpeg"
 	"math"
+	"slices"
 	"unicode/utf8"
 )
 
-// Spot is a line of text in a picture. The places are dots of the upright picture, with y growing downwards.
+// Spot is a line of text in a picture. The places are dots of the picture held so that its lines are level, with y growing downwards.
 type Spot struct {
 	Text                     string
 	Left, Top, Right, Bottom float64
@@ -47,11 +48,11 @@ func readSpots(file []byte) ([]Spot, int, error) {
 	turn := quarters(list, ways, float64(p.Rect.Dx()), float64(p.Rect.Dy()))
 	if turn != 0 {
 		p = turned(p, turn)
-		if list, _, err = read(); err != nil {
+		if list, ways, err = read(); err != nil {
 			return nil, 0, err
 		}
 	}
-	return spots(list, float64(p.Rect.Dx()), float64(p.Rect.Dy())), turn, nil
+	return spots(list, ways, float64(p.Rect.Dx()), float64(p.Rect.Dy())), turn, nil
 }
 
 // way is how a line runs, from its start to its end: shares of the picture, with y growing upwards.
@@ -90,12 +91,44 @@ func turned(p *image.RGBA, turn int) *image.RGBA {
 	return upright(p, [4]int{1, 6, 3, 8}[(turn%4+4)%4])
 }
 
-// spots turns shares of the picture with y growing upwards into dots with y growing downwards.
-func spots(list []word, w, h float64) []Spot {
+// spots turns shares of the picture with y growing upwards into dots with y growing downwards, and makes the lines of a
+// picture taken at a slant level: the system gives boxes along the edges of the picture, and slanted ones lie over each other.
+func spots(list []word, ways []way, w, h float64) []Spot {
+	tilt := slant(list, ways, w, h)
+	sin, cos := math.Sincos(tilt)
 	out := make([]Spot, 0, len(list))
-	for _, x := range list {
+	for i, a := range list {
 		// The conversions round each product on its own; without them some processors give places that are a hair off.
-		out = append(out, Spot{x.text, x.left * w, h - float64(x.top*h), x.right * w, h - float64(x.bottom*h)})
+		s := Spot{a.text, a.left * w, h - float64(a.top*h), a.right * w, h - float64(a.bottom*h)}
+		if tilt != 0 {
+			x, y := (s.Left+s.Right-w)/2, (s.Top+s.Bottom-h)/2
+			x, y = x*cos+y*sin+w/2, y*cos-x*sin+h/2
+			long, high := s.Right-s.Left, s.Bottom-s.Top
+			if own := ways[i].angle(w, h); ways[i] != (way{}) && math.Abs(own) < math.Pi/4 {
+				long = math.Hypot(ways[i].x*w, ways[i].y*h)
+				high = max(1, (high-long*math.Abs(math.Sin(own)))/math.Cos(own))
+			}
+			s.Left, s.Right, s.Top, s.Bottom = x-long/2, x+long/2, y-high/2, y+high/2
+		}
+		out = append(out, s)
 	}
 	return out
+}
+
+// angle is how far a line falls to the right, for y growing downwards.
+func (a way) angle(w, h float64) float64 { return math.Atan2(-a.y*h, a.x*w) }
+
+// slant is the angle of the middle letter.
+func slant(list []word, ways []way, w, h float64) float64 {
+	var angles []float64
+	for i, a := range ways {
+		for range utf8.RuneCountInString(list[i].text) {
+			angles = append(angles, a.angle(w, h))
+		}
+	}
+	if len(angles) == 0 {
+		return 0
+	}
+	slices.Sort(angles)
+	return angles[len(angles)/2]
 }

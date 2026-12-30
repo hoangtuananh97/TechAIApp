@@ -16,6 +16,7 @@ import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useAppEvent, type WorkflowCopying } from '../../lib/use-app-event';
 import { filesIn, type FormField } from './form-values';
+import { LONG_LIST } from './long-list';
 
 type Props = { workflow: string; field: FormField & { control: 'files' }; value: unknown; error?: string; /** how: the new value, made from what stands there now. It is asked at once. */ onChange: (how: (now: unknown) => FileRef | FileRef[] | undefined) => void; /** What the chosen files still need. */ children?: ReactNode };
 
@@ -88,15 +89,17 @@ export function FileField({ workflow, field: { node, name, hint, required, endin
             {last.skipped.length > 0 && <p>{t('flow.skipped', { n: formatCount(last.skipped.length), names: last.skipped.slice(0, NAMED).join(', ') + (last.skipped.length > NAMED ? ', …' : '') })}</p>}
           </div>
         )}
-        {files.slice(0, DRAWN).map((file) => (
-          <div key={keyOf(file)} className="flex min-w-0 items-center gap-3 rounded-xl border border-border px-3 py-2.5">
-            <FileThumb file={file} />
-            <b className="min-w-0 font-semibold [overflow-wrap:anywhere]">{file.name}</b>
-            <span className="flex-1"><Pill>{formatBytes(file.size)}</Pill></span>
-            <IconButton size="sm" icon={X} label={t('flow.drop_file', { name: file.name })} disabled={busy} onClick={() => keep((all) => all.filter((one) => keyOf(one) !== keyOf(file)))} />
-          </div>
-        ))}
-        {files.length > DRAWN && <p className="px-3 text-caption text-text-muted">{t('flow.files_more', { n: formatCount(files.length - DRAWN) })}</p>}
+        {files.length > 0 && <div className={cn(LONG_LIST, 'flex flex-col gap-2')}>
+          {files.slice(0, DRAWN).map((file) => (
+            <div key={keyOf(file)} className="flex min-w-0 shrink-0 items-center gap-3 rounded-xl border border-border px-3 py-2.5">
+              <FileThumb file={file} />
+              <b className="min-w-0 font-semibold [overflow-wrap:anywhere]">{file.name}</b>
+              <span className="flex-1"><Pill>{formatBytes(file.size)}</Pill></span>
+              <IconButton size="sm" icon={X} label={t('flow.drop_file', { name: file.name })} disabled={busy} onClick={() => keep((all) => all.filter((one) => keyOf(one) !== keyOf(file)))} />
+            </div>
+          ))}
+          {files.length > DRAWN && <p className="px-3 text-caption text-text-muted">{t('flow.files_more', { n: formatCount(files.length - DRAWN) })}</p>}
+        </div>}
         {(files.length === 0 || many) && (
           <div className={cn('flex flex-wrap items-center gap-3 rounded-xl border-[1.5px] border-dashed px-4', files.length ? 'py-2.5' : 'py-5', error ? 'border-error' : 'border-text-muted/60')}>
             {folder && <Button icon={FolderOpen} loading={byFolder.busy} disabled={busy} onClick={pickFolder}>{t('flow.pick_folder')}</Button>}

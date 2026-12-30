@@ -8,6 +8,7 @@ import { cn, FOCUS } from '../../lib/class-names';
 import { formatCount } from '../../lib/count-letters';
 import { t } from '../../lib/translate';
 import type { Graph } from './graph';
+import { LONG_LIST } from './long-list';
 import { PictureTile } from './picture-tile';
 import { readFiles } from './run-files';
 
@@ -23,10 +24,12 @@ export function RunPhotos({ graph, view }: { graph: Graph; view: RunView }) {
   const more = Math.min(STEP, photos.length - drawn);
   return (
     <Card title={t('reader.photos', { n: formatCount(photos.length) })} icon={Images}>
-      <ul className="flex flex-col gap-2">
-        {photos.slice(0, drawn).map((file, i) => <Photo key={i} file={file} open={open === i} onToggle={() => setOpen(open === i ? null : i)} />)}
-      </ul>
-      {more > 0 && <div className="mt-2"><Button size="sm" variant="ghost" onClick={() => setDrawn(drawn + STEP)}>{t('flow.see_more', { n: formatCount(more) })}</Button></div>}
+      <div className={LONG_LIST}>
+        <ul className="flex flex-col gap-2">
+          {photos.slice(0, drawn).map((file, i) => <Photo key={i} file={file} open={open === i} onToggle={() => setOpen(open === i ? null : i)} />)}
+        </ul>
+        {more > 0 && <div className="mt-2"><Button size="sm" variant="ghost" onClick={() => setDrawn(drawn + STEP)}>{t('flow.see_more', { n: formatCount(more) })}</Button></div>}
+      </div>
     </Card>
   );
 }

@@ -86,16 +86,12 @@ These licences cover the drawings only. The marks are trademarks of their owners
 | llama.cpp, transcribe.cpp | their releases on GitHub, listed in `scripts/engines.txt` | MIT; the texts are put into the packages |
 | Chroma 1.5.5, as the library of chroma-go-local 0.3.5 | the releases of chroma-go-local on GitHub, listed in `scripts/engines.txt` | Apache-2.0 for Chroma, MIT for the library around it: `scripts/chroma-LICENSE.txt` and `LICENSE`. The Rust packages compiled into it have their own licences: the texts have not been collected here |
 
-## Shipped only in the package for Windows on ARM
-
-| What | From | Licence |
-|---|---|---|
-| CUDA runtime 13 and cuBLAS (`cudart64_13.dll`, `cublas64_13.dll`, `cublasLt64_13.dll`) | the `cudart` archive of llama.cpp's release, listed in `scripts/engines.txt` | NVIDIA CUDA EULA. All three are in its list of files that may be passed on (Attachment A). The archive holds no licence text, so `scripts/windows/NVIDIA-CUDA-LICENSE.txt` goes into the package; it is the one in NVIDIA's package `nvidia-cublas` 13.11.0.59 on PyPI |
-
 ## Fetched when the person asks for it, not shipped
 
 | What | From | Licence |
 |---|---|---|
+| llama.cpp b13368 with CUDA, only for computers with an NVIDIA card, by itself after the first model | its releases on GitHub, addresses in `internal/cuda/builds.go` | MIT |
+| CUDA runtime 13 and cuBLAS, together with it | the `cudart` archives of the same releases | NVIDIA CUDA EULA. The libraries are in its list of files that may be passed on (Attachment A); our packages do not hold them |
 | Basalt 0.11.0 | its releases on GitHub | MIT; third parties in `THIRD_PARTY_LICENSES` of the archive |
 | cuBLAS 13.1.1.3 (13.11.0.59 on Windows on ARM) | NVIDIA's package on PyPI | NVIDIA CUDA EULA. The two libraries are in its list of files that may be passed on (Attachment A); the app still takes them from NVIDIA and keeps `License.txt` beside them |
 | Python 3.13.18 | python-build-standalone on GitHub | PSF-2.0, with parts under other permissive licences: the texts have not been collected here |

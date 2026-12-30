@@ -9,6 +9,7 @@ import { FileField } from './file-field';
 import { readField, shownValue, toForm, type FormField } from './form-values';
 import type { Graph } from './graph';
 import { ReadingCard } from './reading-card';
+import { RunPhotos } from './run-photos';
 import { canResume } from './run-states';
 import { isShown, readSegments, withValue } from './setting-values';
 import { Manifest, Setting } from '../../api/localai/internal/flow';
@@ -232,10 +233,11 @@ describe('a run that reads photos', () => {
   const CHECK = /so lại số tiền với giấy/;
   const CARDS = [/^Tên và địa chỉ có thể sai dấu/, /^Ảnh và bảng còn được giữ/];
   const graphOf = (type: string) => ({ format: 1, id: 'w', rev: 1, name: '', nodes: [{ id: 'files', type: 'in.files@1', pos: [0, 0] }, { id: 'read', type, pos: [0, 0] }], edges: ['files.f>read.f'] }) as Graph;
-  const show = (type: string, state: string, node: object) => {
+  const show = (type: string, state: string, node: object, names = ['mat-truoc.jpg', 'mat-sau.jpg'], Shown = ReadingCard) => {
     vi.mocked(Service.Thumb).mockResolvedValue({ ok: true, data: '', error: null });
-    const view = RunView.createFrom({ id: 'r', workflow: 'w', rev: 1, state, progress: 0, created_at: '', options: { form: { files: ['mat-truoc.jpg', 'mat-sau.jpg'].map((name) => ({ id: 'same', name, size: 1 })) } }, nodes: [{ node: 'read', done: 0, failed: 0, ...node }], errors: [] });
-    render(<ReadingCard graph={graphOf(type)} view={view} />);
+    vi.mocked(Service.Picture).mockResolvedValue({ ok: true, data: 'data:image/jpeg;base64,AA', error: null });
+    const view = RunView.createFrom({ id: 'r', workflow: 'w', rev: 1, state, progress: 0, created_at: '', options: { form: { files: names.map((name) => ({ id: 'same', name, size: 1 })) } }, nodes: [{ node: 'read', done: 0, failed: 0, ...node }], errors: [] });
+    render(<Shown graph={graphOf(type)} view={view} />);
   };
 
   it('tells what to check and what is kept after it read ID cards', () => {
@@ -253,6 +255,22 @@ describe('a run that reads photos', () => {
     await act(async () => show('id.read@1', 'running', { state: 'running', items: 2, done: 1 }));
     screen.getByText('Ảnh đang đọc');
     screen.getByText('mat-sau.jpg');
+  });
+  it('still lists the photos afterwards and shows one large', async () => {
+    await act(async () => show('id.read@1', 'done', { state: 'done', done: 2 }, ['a.jpg', 'b.jpg', 'giay.pdf'], RunPhotos));
+    screen.getByText('Ảnh đã chọn (2)');
+    expect(screen.queryByText('giay.pdf')).toBeNull();
+    expect(Service.Picture).not.toHaveBeenCalled();
+    await act(async () => fireEvent.click(screen.getByRole('button', { name: /b\.jpg/ })));
+    expect(Service.Picture).toHaveBeenCalledExactlyOnceWith({ id: 'same', name: 'b.jpg', size: 1 });
+    screen.getByRole('img', { name: 'b.jpg' });
+  });
+  it('draws many photos in parts', async () => {
+    await act(async () => show('id.read@1', 'done', { state: 'done', done: 45 }, Array.from({ length: 45 }, (_, i) => `${i}.jpg`), RunPhotos));
+    expect(screen.getAllByRole('listitem')).toHaveLength(20);
+    await act(async () => fireEvent.click(screen.getByText('Xem thêm 20')));
+    await act(async () => fireEvent.click(screen.getByText('Xem thêm 5')));
+    expect(screen.getAllByRole('listitem')).toHaveLength(45);
   });
 });
 

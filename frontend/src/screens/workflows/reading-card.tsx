@@ -1,27 +1,16 @@
 import { Eye } from 'lucide-react';
-import type { FileRef, RunView } from '../../api/localai/internal/flow';
+import type { RunView } from '../../api/localai/internal/flow';
 import { Card } from '../../components/card';
 import { FileThumb, isPicture } from '../../components/file-thumb';
 import { Note } from '../../components/note';
 import { t } from '../../lib/translate';
-import { filesIn } from './form-values';
-import { isRecord, kindOfNode, readWire, type Graph } from './graph';
+import { readFiles } from './run-files';
+import { kindOfNode, type Graph } from './graph';
 import { hasOutput } from './run-look';
-
-const READERS = ['doc.read', 'id.read'];
-
-/** The chosen files that go into each node that reads documents or ID cards. */
-function readersOf(graph: Graph, view: RunView): { node: string; files: FileRef[] }[] {
-  const form: unknown = view.options?.form;
-  return graph.nodes.filter(({ type }) => READERS.includes(kindOfNode(type))).map(({ id }) => {
-    const from = graph.edges.map(readWire).find((wire) => wire.to === id && wire.in === 'f')?.from ?? '';
-    return { node: id, files: isRecord(form) ? filesIn(form[from]) : [] };
-  });
-}
 
 /** The photo that is being read, and afterwards a word of care about what came out of photos. */
 export function ReadingCard({ graph, view }: { graph: Graph; view: RunView }) {
-  const readers = readersOf(graph, view);
+  const readers = readFiles(graph, view);
   for (const { node, files } of readers) {
     const state = view.nodes.find((one) => one.node === node);
     const file = files[(state?.done ?? 0) + (state?.failed ?? 0)];

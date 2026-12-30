@@ -33,6 +33,7 @@ const PICKING = outfits({ runs: [outfitRun('waiting_confirm', { dress: { items: 
 const without = (change) => outfits({ needs: NEEDS.map((one) => ({ ...one, ...change(one) })) });
 const settle = (page) => page.waitForTimeout(500);
 const cards = (more) => photos({ installed: true, used_for: ['ocr'] }, { graphs: [CARDS], ...more });
+const CARDS_DONE = cards({ outputs: { show: { result: { kind: 'file', data: { id: 'cards.xlsx', name: 'Căn cước.xlsx', size: 9_400 } } } }, runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] });
 const folder = async (page) => { await use(CARDS.name)(page); await button(page, 'Chọn thư mục').click(); await page.waitForTimeout(200); };
 const MINE = 'Biên bản họp giao ban';
 const READY = 'Biên bản cuộc họp';
@@ -110,7 +111,9 @@ export const WORKFLOW_VIEWS = [
     await folder(page);
     await sendEvent(page, 'workflow.copying', { workflow: CARDS.id, node: 'files', name: SIDES[11].name, file: 12, files: 25, done: 1_200_000, size: SIDES[11].size });
   }],
-  ['workflow-cards-done', cards({ outputs: { show: { result: { kind: 'file', data: { id: 'cards.xlsx', name: 'Căn cước.xlsx', size: 9_400 } } } }, runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] }), last(CARDS.name)],
+  ['workflow-cards-done', CARDS_DONE, last(CARDS.name)],
+  ['workflow-cards-photos', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, SIDES[1].name).click(); await button(page, SIDES[0].name).scrollIntoViewIfNeeded(); await page.waitForTimeout(400); }],
+  ['workflow-cards-photos-end', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, 'Xem thêm 5').scrollIntoViewIfNeeded(); await page.waitForTimeout(200); }],
   ['workflow-running', flows({ runs: [RUNS.running] }), async (page) => {
     await use(READY)(page); // a run that goes on is opened by itself
     await page.waitForTimeout(250);

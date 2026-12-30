@@ -27,6 +27,9 @@ const (
 	MaxCall  = 20
 	MaxSoul  = 1500
 
+	// MaxSets is how many knowledge sets one assistant may look into. With more, the pieces of one crowd out those of another.
+	MaxSets = 5
+
 	maxFolders = 100
 )
 
@@ -59,6 +62,8 @@ type Bot struct {
 	Access   Access `json:"access"`
 	// Folders are the ids of the allowed folders it may use. Empty: all of them.
 	Folders []string `json:"folders"`
+	// Sets are the ids of the knowledge sets it looks into. Empty: none. They have nothing to do with Access.
+	Sets []string `json:"sets"`
 }
 
 // Access is what an assistant may do in the folders the person allowed.
@@ -86,11 +91,11 @@ func New(ctx context.Context, db *sql.DB) (*Bots, error) {
 	return b, b.put(ctx, builtIn())
 }
 
-const columns = `id, name, avatar, about, calls_self, calls_you, soul, template_id, model_id, access, folders_json, (SELECT count(*) FROM chat_session WHERE bot_id = bot.id)`
+const columns = `id, name, avatar, about, calls_self, calls_you, soul, template_id, model_id, access, folders_json, (SELECT count(*) FROM chat_session WHERE bot_id = bot.id), (SELECT json_group_array(set_id) FROM bot_set WHERE bot_id = bot.id)`
 
 func read(scan func(...any) error) (b Bot, err error) {
-	var folders string
-	if err = scan(&b.ID, &b.Name, &b.Avatar, &b.About, &b.CallsSelf, &b.CallsYou, &b.Soul, &b.Template, &b.Model, &b.Access, &folders, &b.Chats); err != nil {
+	var folders, sets string
+	if err = scan(&b.ID, &b.Name, &b.Avatar, &b.About, &b.CallsSelf, &b.CallsYou, &b.Soul, &b.Template, &b.Model, &b.Access, &folders, &b.Chats, &sets); err != nil {
 		return b, err
 	}
 	if b.ID == BuiltIn { // while its first texts stand, it speaks the language of the app
@@ -101,7 +106,7 @@ func read(scan func(...any) error) (b Bot, err error) {
 			}
 		}
 	}
-	return b, json.Unmarshal([]byte(folders), &b.Folders)
+	return b, errors.Join(json.Unmarshal([]byte(folders), &b.Folders), json.Unmarshal([]byte(sets), &b.Sets))
 }
 
 // List returns the assistant of the app first, then the others in the order they were made.
@@ -140,7 +145,7 @@ func (b *Bots) Save(ctx context.Context, one Bot) (Bot, error) {
 	if one.Access != Read && one.Access != Write {
 		one.Access = None
 	}
-	if len(one.Folders) > maxFolders {
+	if len(one.Folders) > maxFolders || len(one.Sets) > MaxSets {
 		return Bot{}, ErrTooLong
 	}
 	if one.ID == "" {
@@ -160,13 +165,28 @@ func (b *Bots) put(ctx context.Context, one Bot) error {
 	if err != nil {
 		return err
 	}
-	_, err = b.db.ExecContext(ctx, `INSERT INTO bot (id, name, avatar, about, calls_self, calls_you, soul, template_id, model_id, access, folders_json, created_at, updated_at)
+	tx, err := b.db.BeginTx(ctx, nil)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback()
+	if _, err := tx.ExecContext(ctx, `INSERT INTO bot (id, name, avatar, about, calls_self, calls_you, soul, template_id, model_id, access, folders_json, created_at, updated_at)
 		VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?, ?)
 		ON CONFLICT (id) DO UPDATE SET name = excluded.name, avatar = excluded.avatar, about = excluded.about, calls_self = excluded.calls_self,
 			calls_you = excluded.calls_you, soul = excluded.soul, template_id = excluded.template_id, model_id = excluded.model_id,
 			access = excluded.access, folders_json = excluded.folders_json, updated_at = excluded.updated_at`,
-		one.ID, one.Name, one.Avatar, one.About, one.CallsSelf, one.CallsYou, one.Soul, one.Template, one.Model, one.Access, string(folders), now, now)
-	return err
+		one.ID, one.Name, one.Avatar, one.About, one.CallsSelf, one.CallsYou, one.Soul, one.Template, one.Model, one.Access, string(folders), now, now); err != nil {
+		return err
+	}
+	if _, err := tx.ExecContext(ctx, `DELETE FROM bot_set WHERE bot_id = ?`, one.ID); err != nil {
+		return err
+	}
+	for _, set := range one.Sets { // one that was deleted meanwhile is left out
+		if _, err := tx.ExecContext(ctx, `INSERT OR IGNORE INTO bot_set (bot_id, set_id) SELECT ?, id FROM knowledge_set WHERE id = ?`, one.ID, set); err != nil {
+			return err
+		}
+	}
+	return tx.Commit()
 }
 
 // Copy makes a second assistant like an existing one.

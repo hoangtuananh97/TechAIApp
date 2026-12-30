@@ -91,3 +91,24 @@ func (m *model) explain(ctx context.Context, r *running, err error) error {
 	}
 	return err
 }
+
+// Embed implements llm.Embedder for a model that was opened with Launch.Embed.
+func (m *model) Embed(ctx context.Context, texts []string) ([][]float32, error) {
+	if !m.e.launch.Embed {
+		return nil, failed("no_vectors")
+	}
+	if err := lock(ctx, m.e.turn); err != nil {
+		return nil, err
+	}
+	defer func() { <-m.e.turn }()
+	r, err := m.ready(ctx)
+	if err != nil {
+		return nil, err
+	}
+	out, err := r.c.embed(ctx, texts)
+	if err != nil {
+		return nil, m.explain(ctx, r, err)
+	}
+	m.e.crashes.Store(0)
+	return out, nil
+}

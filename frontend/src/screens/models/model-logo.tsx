@@ -3,11 +3,14 @@ import { BrandLogo, type BrandName } from '../../components/brand-logo';
 import { cn } from '../../lib/class-names';
 import { t, type TextKey } from '../../lib/translate';
 
-/** Whose model it is, by the start of the family's name in the catalogue. SEA-LION is built on Qwen and has no mark of its own here. */
-const MAKERS: [start: string, logo: BrandName, maker?: TextKey][] = [
+/** Whose model it is, by the start of the family's name in the catalogue. SEA-LION is built on Qwen and has no mark of its own here, and neither has BAAI. */
+const MAKERS: [start: string, logo: BrandName | null, maker?: TextKey][] = [
   ['sea-lion', 'qwen', 'maker.sea_lion'],
   ['qwen', 'qwen', 'maker.qwen'],
   ['gemma', 'gemma', 'maker.gemma'],
+  ['embeddinggemma', 'gemma', 'maker.gemma'],
+  ['multilingual-e5', 'microsoft', 'maker.microsoft'],
+  ['bge', null, 'maker.baai'],
   ['hy-mt', 'hunyuan', 'maker.hunyuan'],
   ['whisper', 'openai', 'maker.whisper'],
   ['nemotron', 'nvidia'],
@@ -39,7 +42,7 @@ export function ModelLogo({ family, round = false, dim = false, size = 'md' }: L
         dim && 'opacity-80',
       )}
     >
-      {known ? <BrandLogo name={known[1]} className={round ? 'size-[56%]' : MARK[size]} /> : <Box className="size-1/2" aria-hidden />}
+      {known?.[1] ? <BrandLogo name={known[1]} className={round ? 'size-[56%]' : MARK[size]} /> : <Box className="size-1/2" aria-hidden />}
     </span>
   );
 }

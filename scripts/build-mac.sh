@@ -1,5 +1,5 @@
 #!/bin/sh
-# Builds the app for this Mac, unsigned for release. Usage: [VERSION=1.2.3] scripts/build-mac.sh <output folder> [unpacked llama.cpp folder] [unpacked transcribe.cpp folder]
+# Builds the app for this Mac, unsigned for release. Usage: [VERSION=1.2.3] scripts/build-mac.sh <output folder> [unpacked llama.cpp folder] [unpacked transcribe.cpp folder] [folder with the library of Chroma]
 set -eu
 cd "$(dirname "$0")/.."
 out="${1:?give an output folder}"
@@ -50,6 +50,15 @@ if [ -n "${3:-}" ]; then
   cat "$3/licenses/LICENSE" "$3/licenses/ggml/LICENSE" "$3"/licenses/src/third_party/*/LICENSE > "$app/Contents/Resources/transcribe.cpp-LICENSE.txt"
   find "$speech" -type f -exec codesign --force --sign - {} +
 fi
+if [ -n "${4:-}" ]; then
+  vectors="$app/Contents/MacOS/vectors"
+  rm -rf "$vectors"
+  mkdir -p "$vectors"
+  cp "$4/libchroma_shim.dylib" "$vectors/"
+  cp scripts/chroma-LICENSE.txt "$app/Contents/Resources/"
+  codesign --force --sign - "$vectors/libchroma_shim.dylib"
+fi
 codesign --force --sign - "$app"
 [ -n "${2:-}" ] && [ -n "${3:-}" ] || echo "WITHOUT ENGINES: no model can run in this app. Give both folders to put them in." >&2
+[ -n "${4:-}" ] || echo "WITHOUT CHROMA: this app searches documents by their words only." >&2
 echo "$app"

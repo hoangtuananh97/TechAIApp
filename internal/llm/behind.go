@@ -24,6 +24,9 @@ type Behind struct {
 	live   map[*behind]bool
 }
 
+// Wait returns when the person needs no model any more. It is for work with a model of its own, which only has to leave the computer to the person.
+func (b *Behind) Wait(ctx context.Context) error { return b.wait(ctx) }
+
 // First returns a source for the person's own questions.
 func (b *Behind) First(s Source) Source { return ahead{b, s} }
 

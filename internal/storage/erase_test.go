@@ -21,7 +21,7 @@ func exists(path string) bool { _, err := os.Lstat(path); return err == nil }
 
 var ownNames = []string{
 	"models/qwen/a.gguf", "engines/llama/1.2/run", "runs/r1/output/x.docx", "flows/ab/" + strings.Repeat("ab", 32), "recordings/m1/mic.wav", "images/2026-12/p.png",
-	"fashion/clips/c.mp4", "bots/b1/avatar.png", "catalogue/list.json", "lan/cert", "cache/wazero-v1-arm64-darwin/1ac51a", "logs/app.log", "logs/app.log.2", "backups/app-0001-20261222-101112.000.db",
+	"fashion/clips/c.mp4", "bots/b1/avatar.png", "catalogue/list.json", "lan/cert", "cache/wazero-v1-arm64-darwin/1ac51a", "cache/vectors/ABC/chroma.sqlite3", "logs/app.log", "logs/app.log.2", "backups/app-0001-20261222-101112.000.db",
 }
 
 // ours makes a closed data folder with one file of every kind.
@@ -162,7 +162,7 @@ func TestSizes(t *testing.T) {
 		t.Fatal(err)
 	}
 	one := int64(len("nội dung"))
-	if n[Models] != one || n[Pictures] != 2*one || n[Logs] != 2*one || n[Others] != 5*one || n[Database] <= one {
+	if n[Models] != one || n[Pictures] != 2*one || n[Logs] != 2*one || n[Others] != 6*one || n[Database] <= one {
 		t.Fatal(n)
 	}
 	if n, err := Sizes(t.TempDir()); err != nil || n[Models] != 0 {

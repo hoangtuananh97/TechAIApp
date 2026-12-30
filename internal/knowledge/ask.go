@@ -48,7 +48,7 @@ func (l *Library) Ask(ctx context.Context, source llm.Source, set, text string) 
 	if text == "" || utf8.RuneCountInString(text) > mostQuestion {
 		return none, ErrQuestion
 	}
-	hits, err := l.Search(ctx, set, text, mostHits)
+	hits, err := l.find(ctx, set, text)
 	if err != nil || len(hits) == 0 {
 		return none, err // no model is loaded for nothing
 	}

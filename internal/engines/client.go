@@ -7,6 +7,7 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"math"
 	"net"
 	"net/http"
 	"net/netip"
@@ -26,6 +27,8 @@ const (
 	typeTooLong  = "exceed_context_size_error"
 	pathCount    = "/v1/chat/completions/input_tokens"
 	pathGenerate = "/v1/chat/completions"
+	pathEmbed    = "/v1/embeddings"
+	tooLarge     = "too large to process" // what the engine says of a text that does not fit in a batch
 )
 
 var (
@@ -116,7 +119,7 @@ type engineError struct {
 }
 
 func (e engineError) asError() error {
-	if e.Type == typeTooLong || strings.HasPrefix(e.Message, basaltTooLong) {
+	if e.Type == typeTooLong || strings.HasPrefix(e.Message, basaltTooLong) || strings.Contains(e.Message, tooLarge) {
 		return llm.ErrTooLong
 	}
 	return failed("refused")
@@ -296,4 +299,44 @@ func (c *client) count(ctx context.Context, r llm.Request) (int, error) {
 		return 0, failed(whyAnswer)
 	}
 	return *got.Tokens, nil
+}
+
+// embed asks for the vector of each text. They come back with length 1, whatever the engine did.
+func (c *client) embed(ctx context.Context, texts []string) ([][]float32, error) {
+	var got struct {
+		Data []struct {
+			Index  int       `json:"index"`
+			Vector []float32 `json:"embedding"`
+		} `json:"data"`
+	}
+	if err := c.call(ctx, http.MethodPost, pathEmbed, map[string]any{"input": texts, "encoding_format": "float"}, &got); err != nil {
+		return nil, err
+	}
+	out := make([][]float32, len(texts))
+	for _, d := range got.Data {
+		if d.Index < 0 || d.Index >= len(out) || out[d.Index] != nil || len(d.Vector) == 0 || len(d.Vector) != len(got.Data[0].Vector) || !normalize(d.Vector) {
+			return nil, failed(whyAnswer)
+		}
+		out[d.Index] = d.Vector
+	}
+	if len(got.Data) != len(texts) {
+		return nil, failed(whyAnswer)
+	}
+	return out, nil
+}
+
+// normalize gives a vector the length 1. It is false for one that has no direction.
+func normalize(v []float32) bool {
+	sum := 0.0
+	for _, x := range v {
+		sum += float64(x) * float64(x)
+	}
+	if sum == 0 || math.IsNaN(sum) || math.IsInf(sum, 0) {
+		return false
+	}
+	by := 1 / math.Sqrt(sum)
+	for i := range v {
+		v[i] = float32(float64(v[i]) * by)
+	}
+	return true
 }

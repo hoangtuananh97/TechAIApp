@@ -64,6 +64,7 @@ var keys = map[string]kind{
 	"models.translate": text("auto"),
 	"models.speech":    text("auto"),
 	"models.ocr":       text("auto"),
+	"models.embed":     text("auto"),
 
 	"chat.compact":                 choice("auto", "manual"),
 	"chat.compact_prepare_percent": number(60, 30, 90),
@@ -81,6 +82,12 @@ var keys = map[string]kind{
 	"power.keep_awake_during_runs":         onOff(true),
 	"history.keep":                         onOff(true),       // texts that were translated, texts read aloud and reports can be opened again; answers from documents always can
 	"speak.keep_gb":                        number(2, 1, 500), // room for what was read aloud; of older readings only the words stay
+	"knowledge.meaning":                    onOff(true),       // it only begins once a model for it is installed
+	"knowledge.file_mb":                    number(20, 1, 50), // of one document in a set; the readers take no more than 50
+	"knowledge.documents":                  number(100, 1, 500),
+	"knowledge.document_pieces":            number(2000, 100, 20_000), // about three to a page
+	"knowledge.set_pieces":                 number(10_000, 100, 100_000),
+	"knowledge.vectors":                    number(20_000, 100, 100_000), // pieces of all sets that are found by what they mean
 	"disk.min_free_gb":                     number(2, 1, 500),
 
 	"speech.keep_audio_after_transcription": choice("ask", "keep", "delete"),

@@ -56,6 +56,7 @@ export const fakeKnowledge = (more = {}) => ({
   sources: SOURCES,
   replies: [REPLIES.found], // one after the other; the last one stays
   hits: HITS,
+  meaning: { available: true, on: true, model: '', working: false, failed: false, full: false, sets: [] },
   added: { sources: [source('n1', 'bao-gia-ke-sat.pdf', 330_000), source('n2', 'danh-sach-ca-lam.csv', 8_100), UNREAD[1]], known: ['quy-trinh-giao-hang.docx'] }, // null: the person cancelled
   ...more,
 });
@@ -77,6 +78,7 @@ export function knowledgeCalls(state) {
     change(id, { sources: sources.length, updated_at: new Date().toISOString() });
   };
   return {
+    'KnowledgeService.Meaning': () => knowledge.meaning,
     'KnowledgeService.List': () => knowledge.sets.map((one) => ({ ...one, ...count(one.id) })),
     'KnowledgeService.Create': (name, about) => {
       const made = set('moi', name, about, 0, new Date().toISOString());

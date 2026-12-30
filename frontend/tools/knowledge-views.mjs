@@ -1,5 +1,6 @@
 // The states of the knowledge sets for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { sendEvent } from './fake-chats.mjs';
+import { modelsView } from './fake-models.mjs';
 import { ASKED, fakeKnowledge, LONG_SET, REPLIES, UNREAD } from './fake-knowledge.mjs';
 
 const know = (more) => ({ knowledge: fakeKnowledge(more) });
@@ -32,6 +33,15 @@ const more = (item) => async (page) => {
   await button(page, 'Thêm lựa chọn cho Vận hành kho').click();
   if (item) await page.getByRole('menuitem', { name: item }).click();
 };
+const FINDER = 'embeddinggemma-300m-q8';
+/** meaning: what differs in how documents are searched. finder: what differs about the suggested model. */
+const finding = (meaning = {}, finder = { installed: true, used_for: ['embed'] }, view = {}) => ({
+  ...know({ meaning: { ...fakeKnowledge().meaning, model: FINDER, sets: [{ set: 'kho', pieces: 420, ready: 420 }], ...meaning } }),
+  models: modelsView({ changes: { [FINDER]: finder }, ...view }),
+});
+const part = (more) => ({ sets: [{ set: 'kho', pieces: 420, ready: 163 }], ...more });
+const ways = then(open, (page) => button(page, 'Cách tìm').click());
+const both = then(ways, (page) => page.getByRole('radio', { name: 'Tìm theo chữ và ý nghĩa' }).click());
 const add = (page) => button(page, 'Thêm tài liệu').first().click();
 
 export const KNOWLEDGE_VIEWS = [
@@ -86,6 +96,15 @@ export const KNOWLEDGE_VIEWS = [
   ['knowledge-search-none', know(), search('khong co chu nay')],
   ['knowledge-menu', know(), then(enter(), more())],
   ['knowledge-rename', know(), then(enter(), more('Đổi tên và mô tả'))],
+  ['knowledge-ways', know(), ways],
+  ['knowledge-ways-both', know(), both],
+  ['knowledge-ways-getting', finding({ model: '' }, { download: { id: FINDER, state: 'running', bytes_done: 120_000_000, bytes_total: 333_590_944, speed: 9_000_000 } }), ways],
+  ['knowledge-ways-none', finding({ model: '' }, {}, { best: [] }), both],
+  ['knowledge-ways-used', finding(), then(ways, (page) => button(page, 'Nâng cao').click())],
+  ['knowledge-ways-preparing', finding(part({ working: true })), then(enter(), more('Cách tìm trong tài liệu'))],
+  ['knowledge-preparing', finding(part({ working: true })), enter()],
+  ['knowledge-prepare-failed', finding(part({ failed: true })), enter()],
+  ['knowledge-full', finding(part({ full: true })), enter()],
   ['knowledge-delete', know(), then(enter(), more('Xoá bộ này'))],
   ['knowledge-drop', know(), then(enter(), (page) => button(page, 'Bỏ bang-ke-kho-thang-12.xlsx khỏi bộ').click())],
 ];

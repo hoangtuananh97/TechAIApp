@@ -89,7 +89,7 @@ func (h *Hub) View(ctx context.Context) (View, error) {
 	for i := range list.Models {
 		md := &list.Models[i]
 		installed := files[md.ID] != ""
-		if h.o.SystemReads && serves(md, llm.Read) || !slices.ContainsFunc(Roles, func(r llm.Role) bool { return serves(md, r) }) || md.Status == catalogue.Withdrawn && !installed || md.Engine != "" && !installed && !h.suits(p, md) {
+		if h.o.SystemReads && serves(md, llm.Read) || h.o.NoFinder && serves(md, llm.Embed) && !installed || !slices.ContainsFunc(Roles, func(r llm.Role) bool { return serves(md, r) }) || md.Status == catalogue.Withdrawn && !installed || md.Engine != "" && !installed && !h.suits(p, md) {
 			continue
 		}
 		v := Model{
@@ -137,6 +137,12 @@ func mark(list []Model, id string, set func(*Model)) {
 // best suggests what to fetch for a role: among the starters if it has any that run here, and there among the models our tests passed,
 // or among all that can be fetched while none has.
 func (h *Hub) best(m fit.Machine, role llm.Role) string {
+	if role == llm.Embed {
+		if md := h.finder(m, nil); md != nil {
+			return md.ID
+		}
+		return ""
+	}
 	if id := h.bestOf(m, role, true); id != "" {
 		return id
 	}

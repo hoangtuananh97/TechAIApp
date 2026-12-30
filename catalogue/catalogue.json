@@ -1,8 +1,8 @@
 {
   "schema": 1,
-  "serial": 5,
-  "published": "2026-12-26",
-  "min_app_version": "0.1.1",
+  "serial": 6,
+  "published": "2026-12-30",
+  "min_app_version": "0.1.5",
   "engines": [
     {
       "id": "basalt-0.11.0-linux-x64",
@@ -3345,6 +3345,164 @@
         "licence",
         "memory"
       ]
+    },
+    {
+      "id": "multilingual-e5-small-q8",
+      "name_vi": "Multilingual E5 Small",
+      "family": "multilingual-e5-small",
+      "quant": "Q8_0",
+      "roles": [
+        "embed"
+      ],
+      "files": [
+        {
+          "name": "multilingual-e5-small-q8_0.gguf",
+          "part": "main",
+          "url": "https://huggingface.co/janusz-bit/multilingual-e5-small-gguf/resolve/57c0a8f1481a66ca991375e4f87311c9e4bd0cc5/multilingual-e5-small-q8_0.gguf",
+          "revision": "57c0a8f1481a66ca991375e4f87311c9e4bd0cc5",
+          "size": 132440544,
+          "sha256": "3a98dd889ee152d923991c60df2fad21e39f7441a5ee302a0a050d5137993b60"
+        }
+      ],
+      "memory": {
+        "peak_gib": 0.4,
+        "basis": "calculated"
+      },
+      "context": {
+        "default": 512,
+        "max": 512
+      },
+      "prefix": {
+        "question": "query: ",
+        "text": "passage: "
+      },
+      "quality": {
+        "tier": 1,
+        "label_vi": "Nhanh",
+        "gate": "not_run",
+        "gate_run": ""
+      },
+      "licence": {
+        "spdx": "MIT",
+        "url": "https://opensource.org/license/mit",
+        "read_from": "huggingface.co/janusz-bit/multilingual-e5-small-gguf/blob/57c0a8f1481a66ca991375e4f87311c9e4bd0cc5/README.md, field license; huggingface.co/intfloat/multilingual-e5-small, field license",
+        "notice_file": "",
+        "commercial_use": true,
+        "territory": "none",
+        "attribution": "notice",
+        "output_terms": "none",
+        "revenue_limit": "none",
+        "checked_by": "automated read of the model card",
+        "checked_on": "2026-12-30",
+        "paid_licence_ref": null
+      },
+      "min_engine": "1.2.0",
+      "status": "provisional",
+      "unverified": []
+    },
+    {
+      "id": "embeddinggemma-300m-q8",
+      "name_vi": "EmbeddingGemma 300M",
+      "family": "embeddinggemma-300m",
+      "quant": "Q8_0",
+      "roles": [
+        "embed"
+      ],
+      "files": [
+        {
+          "name": "embeddinggemma-300M-Q8_0.gguf",
+          "part": "main",
+          "url": "https://huggingface.co/ggml-org/embeddinggemma-300M-GGUF/resolve/0f741b5a6585bd53aeb15cd1372c56f2a0f65e12/embeddinggemma-300M-Q8_0.gguf",
+          "revision": "0f741b5a6585bd53aeb15cd1372c56f2a0f65e12",
+          "size": 333590944,
+          "sha256": "b5ce9d77a3fc4b3b39ccb5643c36777911cc4eb46a66962eadfa3f5f60490d63"
+        }
+      ],
+      "memory": {
+        "peak_gib": 0.8,
+        "basis": "calculated"
+      },
+      "context": {
+        "default": 2048,
+        "max": 2048
+      },
+      "prefix": {
+        "question": "task: search result | query: ",
+        "text": "title: none | text: "
+      },
+      "quality": {
+        "tier": 2,
+        "label_vi": "Cân bằng",
+        "gate": "not_run",
+        "gate_run": ""
+      },
+      "licence": {
+        "spdx": "LicenseRef-Gemma",
+        "url": "https://gemma.ai/resources/terms/",
+        "read_from": "gemma.ai/resources/terms, last modified 2026-04-01; huggingface.co/google/embeddinggemma-300m, field license; general.license in the file itself",
+        "notice_file": "",
+        "commercial_use": true,
+        "territory": "none",
+        "attribution": "notice: \"Gemma is provided under and subject to the Gemma Terms of Use found at gemma.ai/resources/terms\"",
+        "output_terms": "none on outputs; the Gemma Prohibited Use Policy binds every user",
+        "revenue_limit": "none",
+        "checked_by": "automated read of the model card",
+        "checked_on": "2026-12-30",
+        "paid_licence_ref": null
+      },
+      "min_engine": "1.2.0",
+      "status": "provisional",
+      "unverified": []
+    },
+    {
+      "id": "bge-m3-q8",
+      "name_vi": "BGE-M3",
+      "family": "bge-m3",
+      "quant": "Q8_0",
+      "roles": [
+        "embed"
+      ],
+      "files": [
+        {
+          "name": "bge-m3-q8_0.gguf",
+          "part": "main",
+          "url": "https://huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/resolve/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/bge-m3-q8_0.gguf",
+          "revision": "9eba04c5d75ba5a1595e45de734d36bef4e5cb98",
+          "size": 634553760,
+          "sha256": "aa473d51f451a22f0fcf39ba3330c14bed38a385712b1113440f69df4047a173"
+        }
+      ],
+      "memory": {
+        "peak_gib": 1.2,
+        "basis": "calculated"
+      },
+      "context": {
+        "default": 2048,
+        "max": 8192
+      },
+      "quality": {
+        "tier": 3,
+        "label_vi": "Chất lượng cao",
+        "gate": "not_run",
+        "gate_run": ""
+      },
+      "licence": {
+        "spdx": "MIT",
+        "url": "https://opensource.org/license/mit",
+        "read_from": "huggingface.co/ggml-org/bge-m3-Q8_0-GGUF/blob/9eba04c5d75ba5a1595e45de734d36bef4e5cb98/README.md, field license",
+        "notice_file": "",
+        "commercial_use": true,
+        "territory": "none",
+        "attribution": "notice",
+        "output_terms": "none",
+        "revenue_limit": "none",
+        "checked_by": "automated read of the model card",
+        "checked_on": "2026-12-30",
+        "paid_licence_ref": null
+      },
+      "min_engine": "1.2.0",
+      "status": "provisional",
+      "unverified": []
     },
     {
       "id": "silero-vad",

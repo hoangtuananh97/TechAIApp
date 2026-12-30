@@ -26,7 +26,7 @@ import (
 var ErrUnknown = errors.New("no such model for this work")
 
 // Roles are the kinds of work this package looks after. The other models of the catalogue come with their own work.
-var Roles = []llm.Role{llm.Chat, llm.Translate, llm.Speech, llm.Read}
+var Roles = []llm.Role{llm.Chat, llm.Translate, llm.Speech, llm.Read, llm.Embed}
 
 const probeTime = 5 * time.Second
 
@@ -46,8 +46,10 @@ type Options struct {
 	OnBroken func(id string)
 	// SystemReads is true where the system itself reads the words in pictures, so that no model is needed for it.
 	SystemReads bool
-	DB          *sql.DB
-	Version     string // of the app, which brings the engine
+	// NoFinder is true for a build that cannot use a model that finds text by its meaning.
+	NoFinder bool
+	DB       *sql.DB
+	Version  string // of the app, which brings the engine
 }
 
 // Hub is safe for use from several goroutines.
@@ -71,6 +73,7 @@ type opened struct {
 	expert   int64 // size of the experts of one layer
 	perToken int64 // memory of the window
 	key      string
+	embed    bool // it stays beside the others instead of making room for them
 	ready    bool
 	// The engine steps down when memory is short. This is the step it is at.
 	window  int
@@ -178,7 +181,7 @@ func (h *Hub) Resolve(ctx context.Context, role llm.Role) (engines.Launch, error
 	if o, ok := h.loaded[md.ID]; ok && o.serves(key, look) {
 		return o.launch, nil
 	}
-	m := h.freeNow(p)
+	m := h.freeNow(p, role == llm.Embed)
 	res := h.window(m, *md, level, fit.Ask{Measured: runs, Vision: look})
 	if res.Status == fit.Locked && !busy(res) {
 		return engines.Launch{}, llm.ErrNoMemory
@@ -196,8 +199,11 @@ func (h *Hub) Resolve(ctx context.Context, role llm.Role) (engines.Launch, error
 	if role == llm.Read {
 		l.Reader, l.Window = true, readWindow
 	}
+	if role == llm.Embed {
+		l.Embed, l.Window = true, md.Context.Default
+	}
 	h.loaded[md.ID] = opened{
-		launch: l, need: res.Need + res.InRAM - int64(l.Experts)*fm.ExpertSize, inRAM: int64(l.Experts) * fm.ExpertSize,
+		embed: l.Embed, launch: l, need: res.Need + res.InRAM - int64(l.Experts)*fm.ExpertSize, inRAM: int64(l.Experts) * fm.ExpertSize,
 		expert: fm.ExpertSize, perToken: fm.CachePer16k / (16 << 10), key: key,
 	}
 	return l, nil
@@ -251,6 +257,12 @@ func (h *Hub) choose(ctx context.Context, p hardware.Profile, role llm.Role, fil
 	}
 	if md := list.Find(chosen); md != nil && files[md.ID] != "" && serves(md, role) {
 		return md, nil
+	}
+	if role == llm.Embed {
+		if md := h.finder(whole(p), files); md != nil {
+			return md, nil
+		}
+		return nil, llm.ErrNoModel
 	}
 	if role == llm.Translate {
 		// The model of the chat translates when it is good at it: one download, and nothing to swap in the memory.
@@ -458,8 +470,9 @@ func whole(p hardware.Profile) fit.Machine {
 	return fit.Machine{Device: fit.Room{Total: mem.Total}, Unified: unified, RAM: fit.Room{Total: p.RAM.Total}}
 }
 
-// freeNow counts what other programs use. What our own loaded models hold counts as free: they leave before another one comes. h.mu is held.
-func (h *Hub) freeNow(p hardware.Profile) fit.Machine {
+// freeNow counts what other programs use. What our own loaded models hold counts as free: they leave before another one comes.
+// Only the model for vectors stays beside them, so neither counts for the other. h.mu is held.
+func (h *Hub) freeNow(p hardware.Profile, embed bool) fit.Machine {
 	mem, unified := p.ModelMemory()
 	m := fit.Machine{Device: fit.Room(mem), Unified: unified, RAM: fit.Room(p.RAM)}
 	give := func(r *fit.Room, n int64) {
@@ -468,7 +481,7 @@ func (h *Hub) freeNow(p hardware.Profile) fit.Machine {
 		}
 	}
 	for _, o := range h.loaded {
-		if !o.ready {
+		if !o.ready || o.embed != embed {
 			continue
 		}
 		used := o.need - int64(o.launch.Window-o.window)*o.perToken
@@ -502,6 +515,9 @@ func figures(md catalogue.Model) fit.Model {
 		case "vision":
 			out.Vision += f.Size
 		}
+	}
+	if serves(&md, llm.Embed) {
+		out.ContextMax = 0 // it reads one piece of a document at a time, so its window is not a choice
 	}
 	out.CardOnly = serves(&md, llm.Read) || md.Engine != ""
 	if md.Engine != "" {

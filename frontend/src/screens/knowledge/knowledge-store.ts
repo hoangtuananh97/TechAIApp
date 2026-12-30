@@ -1,4 +1,5 @@
-import { KnowledgeService, type Added } from '../../api/localai/internal/api';
+import { KnowledgeService, Meaning, type Added } from '../../api/localai/internal/api';
+import { State, type Progress } from '../../api/localai/internal/downloads';
 import { Answer, Set as KnowledgeSet, type Reply, type Source } from '../../api/localai/internal/knowledge';
 import { CallError, messageOf, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';
@@ -20,6 +21,8 @@ export type KnowledgeState = {
   unread: Record<string, string>;
   /** The sets that get documents now. Null until the first one is read: the person is still choosing. */
   adding: Record<string, KnowledgeAdding | null>;
+  /** How documents are searched. Null until it is known. */
+  meaning: Meaning | null;
 };
 
 export const isRunning = ({ outcome }: Exchange) => outcome.status === 'running';
@@ -32,12 +35,18 @@ export class KnowledgeStore extends Store<KnowledgeState> {
   private known = new Set<string>(); // sets whose earlier questions are here
 
   constructor() {
-    super({ list: { status: 'loading' }, sources: {}, exchanges: {}, unread: {}, adding: {} });
+    super({ list: { status: 'loading' }, sources: {}, exchanges: {}, unread: {}, adding: {}, meaning: null });
   }
 
   load = async () => {
     const list = await this.latest('', unwrap<KnowledgeSet[]>(KnowledgeService.List(), []));
     if (list) this.set({ list });
+  };
+
+  /** When this fails the page is as if only words were looked for, which always works. */
+  loadMeaning = async () => {
+    const meaning = await this.latest('meaning', unwrap(KnowledgeService.Meaning(), new Meaning()));
+    if (meaning?.status === 'ready') this.set({ meaning: meaning.data });
   };
 
   loadSources = async (set: string) => {
@@ -77,7 +86,13 @@ export class KnowledgeStore extends Store<KnowledgeState> {
 
   onChanged = ({ set }: { set: string }) => {
     void this.load();
+    void this.loadMeaning();
     if (this.state.sources[set]) void this.loadSources(set);
+  };
+
+  /** A model that came may be the one that finds by meaning. */
+  onProgress = ({ state }: Progress) => {
+    if (state === State.Done) void this.loadMeaning();
   };
 
   onAdding = (now: KnowledgeAdding) => {

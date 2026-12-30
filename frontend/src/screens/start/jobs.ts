@@ -2,9 +2,11 @@ import { AudioLines, Bot, ChartColumn, Clapperboard, FileText, IdCard, ImagePlus
 import type { TextKey } from '../../lib/translate';
 import type { Role } from '../models/model-actions';
 
+/** The kinds of work that a step shows a model for. */
+type Doing = Exclude<Role, 'embed'>;
 /** Who does a step: the person's own model for a kind of work, a model that is planned, the app without any model, or macOS. */
-export type Doer = Role | 'app' | 'macos' | { family: string; name: string };
-export const isRole = (by: Doer): by is Role => typeof by === 'string' && by !== 'app' && by !== 'macos';
+export type Doer = Doing | 'app' | 'macos' | { family: string; name: string };
+export const isRole = (by: Doer): by is Doing => typeof by === 'string' && by !== 'app' && by !== 'macos';
 export type Step = { label: TextKey; by: Doer };
 export type Opens = 'chat' | 'text' | 'document' | 'bots' | 'transcribe' | 'meeting' | 'knowledge' | 'reports' | 'proofread' | 'papers' | 'cards' | 'try-on' | 'make-image' | 'edit-image' | 'voice';
 

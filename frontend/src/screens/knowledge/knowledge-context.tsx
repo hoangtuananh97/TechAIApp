@@ -1,4 +1,4 @@
-import { createContext, useContext, useState, useSyncExternalStore, type ReactNode } from 'react';
+import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAppEvent } from '../../lib/use-app-event';
 import { KnowledgeStore, type KnowledgeState } from './knowledge-store';
 
@@ -8,6 +8,10 @@ export function KnowledgeProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => new KnowledgeStore());
   useAppEvent('knowledge.adding', store.onAdding);
   useAppEvent('knowledge.changed', store.onChanged);
+  useAppEvent('knowledge.meaning', store.loadMeaning);
+  useAppEvent('models.changed', store.loadMeaning);
+  useAppEvent('download.progress', store.onProgress);
+  useEffect(() => void store.loadMeaning(), [store]);
   return <Context value={store}>{children}</Context>;
 }
 

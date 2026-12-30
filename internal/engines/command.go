@@ -55,6 +55,11 @@ func arguments(l Launch, s step, addr netip.AddrPort) []string {
 		// The option takes a list with commas, so a path is quoted. Without the second one, some devices would hold the whole table in memory.
 		a = append(a, "--shard", `"`+strings.ReplaceAll(l.Table, `"`, `""`)+`"`, "--lazy-mode", "on")
 	}
+	if l.Embed {
+		// A text is read in one piece, so the batch has to hold a whole window. How the vector is made of it stands in the model.
+		window := strconv.Itoa(s.window)
+		return append(append(a, "--embeddings", "--batch-size", window, "--ubatch-size", window), tag...)
+	}
 	if l.Reader {
 		return append(append(a, "--mmproj", l.Vision, "--special"), tag...) // without the last one the places are left out
 	}

@@ -89,6 +89,10 @@ func (c *Core) makeRoom() {
 		c.engines.Rest()
 		c.ear.Rest()
 	}
+	if c.finders != nil {
+		c.finders.Rest()
+		c.index.Rest()
+	}
 }
 
 // together says whether the model for a role may stay loaded beside something that needs so many bytes. One at a time is the rule: two that work at once are too much for most computers, also when the memory would do.

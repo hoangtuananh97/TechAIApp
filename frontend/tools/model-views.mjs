@@ -27,6 +27,7 @@ export const MODEL_VIEWS = [
   ['models-speech-used', { models: modelsView({ changes: { [EARS]: { installed: true, used_for: ['speech'] } } }) }, (page) => down(page, 'Whisper Large v3')],
   ['models-reader', {}, (page) => down(page, 'PaddleOCR-VL 1.8')],
   ['models-reader-used', { models: modelsView({ changes: { 'paddleocr-vl-1.8': { installed: true, used_for: ['ocr'] } } }) }, (page) => down(page, 'PaddleOCR-VL 1.8')],
+  ['models-finder', {}, (page) => down(page, 'BGE-M3')],
   ['models-own-engine', { models: modelsView({ machine: 'rtx5090', usable: 30 * 1024 ** 3, best: ['gemma-4-26b-a4b-q4'], fast: true, changes: { 'gemma-4-26b-a4b-basalt': { installed: true, broken: true } } }) }, async (page) => {
     await page.getByRole('button', { name: 'Mô hình', exact: true }).click();
     await page.getByRole('article', { name: /Gemma 4 26B/ }).first().getByRole('button', { name: 'Nâng cao' }).click();

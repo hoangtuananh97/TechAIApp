@@ -9,17 +9,27 @@ import (
 
 	"github.com/zalando/go-keyring"
 
+	"localai/internal/engines"
 	"localai/internal/hardware"
 	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
 	"localai/internal/parsers"
+	"localai/internal/vectors"
 )
 
 func TestMain(m *testing.M) {
+	engines.Supervise()
+	if len(os.Args) > 1 && (os.Args[1] == "--model" || os.Args[1] == "--list-devices") {
+		meaningEngine()
+		return
+	}
 	if len(os.Args) == 3 && os.Args[1] == "worker" { // the test program plays the app that reads documents
 		run := parsers.RunWorker
-		if os.Args[2] == "hardware" {
+		switch os.Args[2] {
+		case "hardware":
 			run = hardware.RunChild
+		case "vectors":
+			run = vectors.RunChild
 		}
 		if run(os.Stdin, os.Stdout) != nil {
 			os.Exit(1)

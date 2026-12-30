@@ -16,11 +16,24 @@ import (
 )
 
 const (
-	mostName    = 200    // letters
-	mostAbout   = 1000   // letters
-	mostSources = 500    // in one set
-	mostPieces  = 20_000 // of one document
+	mostName  = 200  // letters
+	mostAbout = 1000 // letters
 )
+
+// CodeSetFull is the reason of a document that has more pieces than its set has room for.
+const CodeSetFull = "set_full"
+
+// Limits keep the sets at a size that every computer can search quickly. Sets that are larger already stay as they are.
+type Limits struct {
+	File      int64 // bytes of a document
+	Sources   int   // documents in a set
+	Pieces    int   // pieces of a document
+	SetPieces int   // pieces in a set
+	Vectors   int   // pieces of all sets that can be found by what they mean; the rest is only found by its words
+}
+
+// DefaultLimits apply when New is given none.
+var DefaultLimits = Limits{File: 20 << 20, Sources: 100, Pieces: 2000, SetPieces: 10_000, Vectors: 20_000}
 
 var (
 	ErrName  = errors.New("a set needs a name that is not too long")
@@ -62,9 +75,15 @@ type Reader interface {
 type Library struct {
 	db     *sql.DB
 	reader Reader
+	// Limits is asked each time, so that a changed setting counts at once.
+	Limits func() Limits
+	// Near returns the vectors of a set whose meaning is nearest to a text, the nearest first, or none. It may be nil. A Preparer has one.
+	Near func(ctx context.Context, set, text string, most int) []int64
 }
 
-func New(db *sql.DB, r Reader) *Library { return &Library{db, r} }
+func New(db *sql.DB, r Reader) *Library {
+	return &Library{db: db, reader: r, Limits: func() Limits { return DefaultLimits }}
+}
 
 func checked(name, about string) (string, string, error) {
 	name, about = strings.Join(strings.Fields(name), " "), strings.TrimSpace(about)
@@ -171,21 +190,26 @@ func (l *Library) Drop(ctx context.Context, source string) error {
 
 // Add reads a document into a set. One that cannot be read stays in the list with the reason, so that the person sees what is missing.
 func (l *Library) Add(ctx context.Context, set, name, path string, file []byte) (Source, error) {
+	limits := l.Limits()
 	sum := sha256.Sum256(file)
 	s := Source{ID: rand.Text(), Name: name, Size: int64(len(file)), CreatedAt: time.Now().Truncate(time.Second)}
-	var known, failed, count int
-	err := l.db.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(sum = ?1 AND error_code = ''), 0), coalesce(sum(sum = ?1 AND error_code <> ''), 0) FROM knowledge_source WHERE set_id = ?2`, hex.EncodeToString(sum[:]), set).Scan(&count, &known, &failed)
+	var known, failed, count, there int
+	err := l.db.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(sum = ?1 AND error_code = ''), 0), coalesce(sum(sum = ?1 AND error_code <> ''), 0),
+		(SELECT count(*) FROM knowledge_piece JOIN knowledge_source o ON o.id = source_id WHERE o.set_id = ?2) FROM knowledge_source WHERE set_id = ?2`, hex.EncodeToString(sum[:]), set).Scan(&count, &known, &failed, &there)
 	switch {
 	case err != nil:
 		return s, err
 	case known > 0:
 		return s, ErrTwice
-	case count-failed >= mostSources:
+	case count-failed >= limits.Sources:
 		return s, ErrFull
 	}
-	pieces, err := l.read(ctx, name, file)
+	pieces, err := l.read(ctx, name, file, limits)
 	if ctx.Err() != nil {
 		return s, ctx.Err()
+	}
+	if err == nil && there+len(pieces) > limits.SetPieces {
+		pieces, err = nil, &parsers.Error{Code: CodeSetFull}
 	}
 	if p := (*parsers.Error)(nil); errors.As(err, &p) {
 		s.Error = p.Code
@@ -224,7 +248,10 @@ func (l *Library) Add(ctx context.Context, set, name, path string, file []byte) 
 	return s, tx.Commit()
 }
 
-func (l *Library) read(ctx context.Context, name string, file []byte) ([]piece, error) {
+func (l *Library) read(ctx context.Context, name string, file []byte, limits Limits) ([]piece, error) {
+	if int64(len(file)) > limits.File {
+		return nil, &parsers.Error{Code: parsers.CodeTooBig, Value: limits.File}
+	}
 	format, err := parsers.ReadableFormat(name)
 	if err != nil {
 		return nil, err
@@ -237,7 +264,7 @@ func (l *Library) read(ctx context.Context, name string, file []byte) ([]piece, 
 	switch {
 	case len(pieces) == 0:
 		return nil, &parsers.Error{Code: parsers.CodeEmpty}
-	case len(pieces) > mostPieces:
+	case len(pieces) > limits.Pieces:
 		return nil, &parsers.Error{Code: parsers.CodeBlocks}
 	}
 	return pieces, nil

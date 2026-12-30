@@ -14,6 +14,7 @@ Every row needs its copyright and licence text in the app's licence page and in 
 | Module | Version | Licence | Source |
 |---|---|---|---|
 | Go standard library | the toolchain's | BSD-3-Clause | `LICENSE` in GOROOT |
+| github.com/amikos-tech/chroma-go-local | v0.3.5 | MIT | `LICENSE` of the repository; the module holds only the word in its README |
 | github.com/coder/websocket | v1.8.14 | ISC | `LICENSE.txt` |
 | github.com/danieljoos/wincred | v1.2.3 | MIT | `LICENSE` (Windows only) |
 | github.com/dustin/go-humanize | v1.1.0 | MIT | `LICENSE` |
@@ -23,6 +24,7 @@ Every row needs its copyright and licence text in the app's licence page and in 
 | github.com/google/uuid | v1.6.0 | BSD-3-Clause | `LICENSE` |
 | github.com/mattn/go-isatty | v0.0.24 | MIT | `LICENSE` |
 | github.com/ncruces/go-strftime | v1.1.0 | MIT | `LICENSE` |
+| github.com/pkg/errors | v0.9.1 | BSD-2-Clause | `LICENSE` |
 | github.com/remyoudompheng/bigfft | v0.0.0-20230129092748-24d4a6f8daec | BSD-3-Clause | `LICENSE` |
 | github.com/wailsapp/wails/v3 | v3.1.0 | MIT; ISC for one part | `LICENSE`, `internal/go-common-file-dialog/LICENSE` (MIT), `internal/webview2/webviewloader/LICENSE` (ISC) |
 | github.com/jolestar/go-commons-pool/v2 | v2.1.2 | Apache-2.0 | `LICENSE` |
@@ -63,10 +65,18 @@ Every row needs its copyright and licence text in the app's licence page and in 
 |---|---|---|
 | Marks of Qwen, Gemma, Hunyuan, NVIDIA | @lobehub/icons-static-svg 1.40.0 | MIT, as declared by the package |
 | Marks of AMD, Apple, Intel | simple-icons 13.21.0 | CC0-1.0, as declared by the package |
+| Mark of Microsoft | Drawn here: its four squares | The mark belongs to Microsoft |
 | Faces of assistants: `assistant`, `orca-*` | Orca by Stably AI | MIT, text in `frontend/public/avatars/ORCA-LICENSE.txt` |
 | Faces of assistants: `person-*` (fictional people) | Made with an AI tool for this project | Approved for use by the maintainers |
 
 These licences cover the drawings only. The marks are trademarks of their owners; they only name whose model or graphics card it is.
+
+## Libraries shipped beside the program
+
+| What | From | Licence |
+|---|---|---|
+| llama.cpp, transcribe.cpp | their releases on GitHub, listed in `scripts/engines.txt` | MIT; the texts are put into the packages |
+| Chroma 1.5.5, as the library of chroma-go-local 0.3.5 | the releases of chroma-go-local on GitHub, listed in `scripts/engines.txt` | Apache-2.0 for Chroma, MIT for the library around it: `scripts/chroma-LICENSE.txt` and `LICENSE`. The Rust packages compiled into it have their own licences: the texts have not been collected here |
 
 ## Fetched when the person asks for it, not shipped
 

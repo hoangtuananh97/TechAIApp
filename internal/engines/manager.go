@@ -35,6 +35,7 @@ type Launch struct {
 	Experts, MaxExperts int
 	Device              string // a name from --list-devices; empty lets the engine choose
 	Reader              bool   // only reads the words in pictures: it needs the graphics device, and its answers hold marks for the places
+	Embed               bool   // only turns texts into vectors
 	Basalt              bool   // Binary is Basalt instead of llama-server. File holds the part for pictures too.
 }
 

@@ -52,7 +52,14 @@ jobs:
         run: test -z "$(gofmt -l cmd internal catalogue tests | tee /dev/stderr)"
       - name: Vet
         run: go vet ./...
+      - name: Library of Chroma, for the tests that search with it
+        shell: bash
+        run: |
+          case "$RUNNER_OS" in macOS) system=mac ;; Windows) system=windows ;; *) system=linux ;; esac
+          scripts/get-engines.sh "$system" "$RUNNER_TEMP/engines" vectors
       - name: Tests
+        env:
+          LOCALAI_VECTORS: ${{ runner.temp }}/engines/vectors
         run: go test ./...
 
   scripts:

@@ -1,4 +1,4 @@
-import { AudioLines, Check, Info, Languages, Lightbulb, MessageSquare, ScanText } from 'lucide-react';
+import { AudioLines, Check, Info, Languages, Lightbulb, MessageSquare, ScanText, TextSearch } from 'lucide-react';
 import { useState } from 'react';
 import type { Model } from '../../api/localai/internal/models';
 import { Note } from '../../components/note';
@@ -7,7 +7,7 @@ import { chatThatTranslates, familiesFor } from './families';
 import { FamilyCard } from './family-card';
 import type { Role } from './model-actions';
 
-const ICONS = { chat: MessageSquare, translate: Languages, speech: AudioLines, ocr: ScanText };
+const ICONS = { chat: MessageSquare, translate: Languages, speech: AudioLines, ocr: ScanText, embed: TextSearch };
 
 /** The models for one kind of work, with the suggestion for this machine on top. */
 export function RoleGroup({ models, role }: { models: Model[]; role: Role }) {
@@ -32,7 +32,7 @@ export function RoleGroup({ models, role }: { models: Model[]; role: Role }) {
           {best ? t('models.chat_translates_text', { best: best.name }) : t('models.chat_translates_only')}
         </Note>
       )}
-      {enough ? <Note tone="muted" icon={Check} title={t('models.chat_translates', { name: enough.name })}>{t('models.chat_translates_well')}</Note> : suggested ? <FamilyCard levels={suggested} role={role} suggested /> : <Note tone="muted" icon={Info} title={t('models.none_fits_title')}>{t('models.none_fits_text')}</Note>}
+      {enough ? <Note tone="muted" icon={Check} title={t('models.chat_translates', { name: enough.name })}>{t('models.chat_translates_well')}</Note> : suggested ? <FamilyCard levels={suggested} role={role} suggested /> : <Note tone="muted" icon={Info} title={t('models.none_fits_title')}>{t(role === 'embed' ? 'meaning.none_fits_text' : 'models.none_fits_text')}</Note>}
       {others.length > 0 && (
         <>
           {!enough && <h3 className="text-caption font-medium text-text-muted">{t('models.others')}</h3>}

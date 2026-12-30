@@ -1,6 +1,6 @@
 #!/bin/sh
 # Builds a Windows x64 folder on any system, unsigned, for trying the app out. Usage: [VERSION=1.2.3] scripts/build-windows.sh <output folder>
-# The engines are not part of it: unpack llama-server into the folder "engine" and transcribe.cpp into the folder "speech", next to the program.
+# The engines are not part of it: unpack llama-server into the folder "engine" and transcribe.cpp into the folder "speech", and the library of Chroma into the folder "vectors", next to the program.
 set -eu
 cd "$(dirname "$0")/.."
 out="${1:?give an output folder}/LocalAI-windows"
@@ -8,7 +8,7 @@ version=${VERSION:-0.0.0-dev} # without a version the app never updates itself
 numbers=${version%%-*}
 scripts/make-bindings.sh
 (cd frontend && pnpm install --frozen-lockfile && pnpm run build)
-mkdir -p "$out/engine" "$out/speech"
+mkdir -p "$out/engine" "$out/speech" "$out/vectors"
 field() { sed -n "s/.*\"$1\": *\"\([^\"]*\)\".*/\1/p" internal/brand/brand.json; }
 name=$(field name)
 # Go puts a file with this ending into the program: the icon, the name that Windows shows (it reads none without the two versions), and the manifest.

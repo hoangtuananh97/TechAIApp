@@ -51,7 +51,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: engines, key: "engines-mac-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh mac engines
-      - run: scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech"
+      - run: scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
       - name: Sign without a certificate, pack
         run: |
           mkdir packages
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: engines, key: "engines-linux-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh linux engines
-      - run: scripts/build-deb.sh packages "$PWD/engines/engine" "$PWD/engines/speech"
+      - run: scripts/build-deb.sh packages "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
       - name: Try the package
         run: |
           sudo apt-get install -yq --no-install-recommends ./packages/*.deb
@@ -106,7 +106,7 @@ jobs:
         with: { path: engines, key: "engines-windows-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh windows engines
       - run: scripts/build-windows.sh out
-      - run: scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech packages/techaiapp-windows-x64-setup.exe
+      - run: scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech engines/vectors packages/techaiapp-windows-x64-setup.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: windows, path: packages/*.exe, if-no-files-found: error, compression-level: 0, retention-days: 7 }
 

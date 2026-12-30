@@ -148,7 +148,7 @@ var known = []struct {
 	{&parsers.Error{Code: parsers.CodeTime}, "parse_time", "App đọc tệp này quá lâu nên đã dừng lại."},
 	{knowledge.ErrName, "knowledge_name", "Bạn đặt cho bộ này một cái tên ngắn gọn nhé."},
 	{knowledge.ErrGone, "knowledge_gone", "Bộ hoặc tài liệu này không còn nữa."},
-	{knowledge.ErrFull, "knowledge_full", "Bộ này đã có 500 tài liệu. Bạn tạo thêm một bộ khác nhé."},
+	{knowledge.ErrFull, "knowledge_full", "Bộ này đã đủ số tài liệu. Bạn tạo thêm một bộ khác nhé."},
 	{knowledge.ErrQuestion, "knowledge_question", "Bạn gõ câu hỏi ngắn gọn giúp nhé."},
 	{&parsers.Error{Code: parsers.CodeEmpty}, "document_empty", "Tệp này không có chữ nào."},
 	{&parsers.Error{Code: parsers.CodeNoWords}, "picture_no_words", "App không thấy chữ nào trong ảnh này."},

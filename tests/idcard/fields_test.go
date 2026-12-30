@@ -95,6 +95,16 @@ func TestTheBackOfTheNewCard(t *testing.T) {
 	same(t, newBack, map[idcard.Field]string{idcard.Home: "Số 1 Đường Mẫu, Hà Nội", idcard.Origin: "Phường Thử, Hà Nội", idcard.Issued: "2024-08-01", idcard.Expires: "2030-01-15"})
 }
 
+func TestTheNewCardIsKnownByItsEnglishLabels(t *testing.T) {
+	back := []parsers.Spot{at("Place of residence:", 100, 100, 500), at("Place of birth:", 100, 180, 600), at("Date of issue: 01/08/2024", 100, 260, 700)}
+	front := []parsers.Spot{at("Personal identification number", 400, 180, 1000), at("000190000018", 400, 220, 700)}
+	for _, lines := range [][]parsers.Spot{back, front} {
+		if s := idcard.Read(lines); !s.New {
+			t.Error(s)
+		}
+	}
+}
+
 func TestTheFrontOfTheNewCard(t *testing.T) {
 	lines := []parsers.Spot{
 		at("Số định danh cá nhân / Personal identification number", 400, 180, 1000), at("000190000018", 400, 220, 700),

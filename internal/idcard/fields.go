@@ -108,7 +108,7 @@ func Read(lines []parsers.Spot) Side {
 		for k, m := range l.marks {
 			seen = true
 			s.Front = s.Front || m.field == Name
-			s.New = s.New || m.has(newNumber) || m.has(newHome) || m.has(newOrigin)
+			s.New = s.New || slices.ContainsFunc(newOnly, m.has)
 			s.Back = s.Back || m.field == Issued || m.field == "" || m.has(newHome)
 			v := p.value(i, k)
 			if old := s.Values[m.field]; v != "" && old != "" && old != v {

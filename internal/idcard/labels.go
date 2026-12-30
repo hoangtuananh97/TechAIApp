@@ -20,6 +20,9 @@ const (
 	newOrigin = "noi dang ky khai sinh"
 )
 
+// newOnly are printed on the card in use since 1/7/2024 and on no older one. Either half of a label may be the one that is read.
+var newOnly = []string{newNumber, "personal identification number", "ho, chu dem va ten khai sinh", newHome, newOrigin, "place of birth"}
+
 // label is a printed text that a field stands behind. A label without a field only ends the value above it.
 type label struct {
 	field   Field

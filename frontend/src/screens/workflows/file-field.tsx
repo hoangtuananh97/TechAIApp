@@ -1,6 +1,6 @@
-import { FolderOpen, X } from 'lucide-react';
+import { Files, FolderOpen, X } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
-import { WorkflowService } from '../../api/localai/internal/api';
+import { WorkflowService, type PickedFolder } from '../../api/localai/internal/api';
 import type { FileRef } from '../../api/localai/internal/flow';
 import { Button } from '../../components/button';
 import { Card } from '../../components/card';
@@ -9,6 +9,7 @@ import { IconButton } from '../../components/icon-button';
 import { Pill } from '../../components/pill';
 import { ProgressBar } from '../../components/progress-bar';
 import { cn } from '../../lib/class-names';
+import { formatCount } from '../../lib/count-letters';
 import { formatBytes } from '../../lib/format';
 import { unwrap } from '../../lib/call';
 import { t } from '../../lib/translate';
@@ -18,28 +19,56 @@ import { filesIn, type FormField } from './form-values';
 
 type Props = { workflow: string; field: FormField & { control: 'files' }; value: unknown; error?: string; onChange: (value: FileRef | FileRef[] | undefined) => void; /** What the chosen files still need. */ children?: ReactNode };
 
+/** So many files are drawn. Each photo among them starts a process that makes it small. */
+const DRAWN = 20;
+/** So many names of files that were left out are told. */
+const NAMED = 3;
+/** Two files with the same content have the same id. */
+const keyOf = ({ id, name }: FileRef) => `${id} ${name}`;
+
 /** The files for one node. Go opens the dialog and keeps a copy, so nothing here knows a path. */
-export function FileField({ workflow, field: { node, name, hint, required, endings, many, max_size }, value, error, onChange, children }: Props) {
-  const { busy, run } = useAction();
+export function FileField({ workflow, field: { node, name, hint, required, endings, many, folder, max_size }, value, error, onChange, children }: Props) {
+  const byFiles = useAction();
+  const byFolder = useAction();
+  const busy = byFiles.busy || byFolder.busy;
   const files = filesIn(value);
+  /** What the last pick gave, when it was a folder. */
+  const [last, setLast] = useState<PickedFolder | null>(null);
   const [copying, setCopying] = useState<WorkflowCopying | null>(null);
   useAppEvent('workflow.copying', useCallback((event: WorkflowCopying) => { if (event.workflow === workflow && event.node === node) setCopying(event); }, [workflow, node]));
-  const pick = () => {
+  // Go also forgets what no run needs by itself, so nobody has to hear when this fails.
+  const keep = (left: FileRef[]) => {
+    const gone = new Set(files.map(({ id }) => id));
+    left.forEach(({ id }) => gone.delete(id));
+    gone.forEach((id) => void unwrap(WorkflowService.ForgetFile(id), false).catch(() => {}));
+    onChange(many ? left : left[0]);
+  };
+  const add = (picked: FileRef[]) => {
+    if (!many) return keep(picked.slice(0, 1));
+    const all = [...new Map([...files, ...picked].map((file) => [keyOf(file), file])).values()];
+    if (all.length > files.length) keep(all);
+  };
+  const pickFiles = () => {
     setCopying(null);
-    void run(async () => {
+    void byFiles.run(async () => {
       const picked = await unwrap(WorkflowService.PickFiles(workflow, node), []);
       if (picked.length === 0) return; // cancelled
-      const [first] = picked;
-      if (!many) forget(files);
-      onChange(many ? [...files, ...picked] : first);
+      setLast(null);
+      add(picked);
     });
   };
-  // Go also forgets what no run needs by itself, so nobody has to hear when this fails.
-  const forget = (gone: FileRef[]) => gone.forEach(({ id }) => void unwrap(WorkflowService.ForgetFile(id), false).catch(() => {}));
-  const drop = (file: FileRef) => {
-    forget([file]);
-    const left = files.filter(({ id }) => id !== file.id);
-    onChange(many ? left : undefined);
+  const pickFolder = () => {
+    setCopying(null);
+    void byFolder.run(async () => {
+      const picked = await unwrap(WorkflowService.PickFolderFiles(workflow, node), null);
+      if (!picked) return; // cancelled
+      setLast(picked);
+      add(picked.files);
+    });
+  };
+  const dropAll = () => {
+    setLast(null);
+    keep([]);
   };
   const kinds = [...new Set(endings.map((ending) => ending.replace('.', '').toUpperCase()))];
   const about = [kinds.slice(0, 6).join(', ') + (kinds.length > 6 ? '…' : ''), t('flow.up_to', { size: formatBytes(max_size) })].filter(Boolean).join(' · ');
@@ -47,17 +76,31 @@ export function FileField({ workflow, field: { node, name, hint, required, endin
     <Card title={required ? name : t('flow.not_required', { name })}>
       {hint && <p className="-mt-1.5 mb-2.5 text-caption text-text-muted">{hint}</p>}
       <div className="flex flex-col gap-2">
-        {files.map((file) => (
-          <div key={file.id} className="flex min-w-0 items-center gap-3 rounded-xl border border-border px-3 py-2.5">
+        {files.length > 1 && (
+          <div className="flex items-center gap-3">
+            <span className="min-w-0 flex-1 text-[13px] tabular-nums text-text-secondary">{t('flow.files_total', { n: formatCount(files.length), size: formatBytes(files.reduce((sum, { size }) => sum + size, 0)) })}</span>
+            <Button size="sm" variant="ghost" disabled={busy} onClick={dropAll}>{t('flow.drop_all')}</Button>
+          </div>
+        )}
+        {last && (last.files.length === 0 || last.skipped.length > 0) && (
+          <div role="status" className="text-caption text-text-secondary [overflow-wrap:anywhere]">
+            {last.files.length === 0 && <p>{t('flow.folder_empty')}</p>}
+            {last.skipped.length > 0 && <p>{t('flow.skipped', { n: formatCount(last.skipped.length), names: last.skipped.slice(0, NAMED).join(', ') + (last.skipped.length > NAMED ? ', …' : '') })}</p>}
+          </div>
+        )}
+        {files.slice(0, DRAWN).map((file) => (
+          <div key={keyOf(file)} className="flex min-w-0 items-center gap-3 rounded-xl border border-border px-3 py-2.5">
             <FileThumb file={file} />
             <b className="min-w-0 font-semibold [overflow-wrap:anywhere]">{file.name}</b>
             <span className="flex-1"><Pill>{formatBytes(file.size)}</Pill></span>
-            <IconButton size="sm" icon={X} label={t('flow.drop_file', { name: file.name })} disabled={busy} onClick={() => drop(file)} />
+            <IconButton size="sm" icon={X} label={t('flow.drop_file', { name: file.name })} disabled={busy} onClick={() => keep(files.filter((one) => one !== file))} />
           </div>
         ))}
+        {files.length > DRAWN && <p className="px-3 text-caption text-text-muted">{t('flow.files_more', { n: formatCount(files.length - DRAWN) })}</p>}
         {(files.length === 0 || many) && (
           <div className={cn('flex flex-wrap items-center gap-3 rounded-xl border-[1.5px] border-dashed px-4', files.length ? 'py-2.5' : 'py-5', error ? 'border-error' : 'border-text-muted/60')}>
-            <Button icon={FolderOpen} loading={busy} onClick={pick}>{t(many ? 'flow.pick_files' : 'flow.pick_file')}</Button>
+            {folder && <Button icon={FolderOpen} loading={byFolder.busy} disabled={busy} onClick={pickFolder}>{t('flow.pick_folder')}</Button>}
+            <Button icon={folder ? Files : FolderOpen} loading={byFiles.busy} disabled={busy} onClick={pickFiles}>{t(many ? 'flow.pick_files' : 'flow.pick_file')}</Button>
             <span className="min-w-0 text-caption text-text-muted" title={kinds.join(', ')}>{about}</span>
           </div>
         )}

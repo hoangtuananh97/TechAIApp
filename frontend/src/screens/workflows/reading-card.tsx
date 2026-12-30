@@ -8,10 +8,12 @@ import { filesIn } from './form-values';
 import { isRecord, kindOfNode, readWire, type Graph } from './graph';
 import { hasOutput } from './run-look';
 
-/** The chosen files that go into each node that reads documents. */
+const READERS = ['doc.read', 'id.read'];
+
+/** The chosen files that go into each node that reads documents or ID cards. */
 function readersOf(graph: Graph, view: RunView): { node: string; files: FileRef[] }[] {
   const form: unknown = view.options?.form;
-  return graph.nodes.filter(({ type }) => kindOfNode(type) === 'doc.read').map(({ id }) => {
+  return graph.nodes.filter(({ type }) => READERS.includes(kindOfNode(type))).map(({ id }) => {
     const from = graph.edges.map(readWire).find((wire) => wire.to === id && wire.in === 'f')?.from ?? '';
     return { node: id, files: isRecord(form) ? filesIn(form[from]) : [] };
   });
@@ -41,5 +43,10 @@ export function ReadingCard({ graph, view }: { graph: Graph; view: RunView }) {
   }
   const photos = readers.filter(({ node }) => hasOutput(view.nodes.find((one) => one.node === node)?.state)).flatMap(({ files }) => files.filter(({ name }) => isPicture(name))).length;
   if (view.state !== 'done' || photos === 0) return null;
-  return <Note tone="warn" icon={Eye} title={t('reader.read', { n: String(photos) })}>{t('reader.check')}</Note>;
+  const cards = graph.nodes.some(({ type }) => kindOfNode(type) === 'id.read');
+  return (
+    <Note tone="warn" icon={Eye} title={t('reader.read', { n: String(photos) })}>
+      {cards ? <><p>{t('reader.check_cards')}</p><p className="mt-1">{t('reader.keep_cards')}</p></> : t('reader.check')}
+    </Note>
+  );
 }

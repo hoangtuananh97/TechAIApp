@@ -4,12 +4,13 @@ import { sendEvent } from './fake-chats.mjs';
 import { modelsView } from './fake-models.mjs';
 import { editPack, fakePictures } from './fake-pictures.mjs';
 import { LACKS, opened, TWO_SUMS } from './fake-reports.mjs';
-import { ALL_READY, fakeWorkflows, firstOf, MEETING, mine, NEEDS, OUTFIT_OUTPUTS, OUTFITS, outfitRun, PICK, QUESTION, RUNS, SHOP, TO_TABLE } from './fake-workflows.mjs';
+import { ALL_READY, CARDS, done, fakeWorkflows, firstOf, MEETING, mine, NEEDS, OUTFIT_OUTPUTS, OUTFITS, outfitRun, PICK, QUESTION, run, RUNS, SHOP, TO_TABLE } from './fake-workflows.mjs';
 
 const models = modelsView({ changes: { 'gemma-4-e2b-q4': { installed: true, used_for: ['chat'] }, 'whisper-large-v3-q8': { installed: true, used_for: ['speech'] } } });
 const READER = 'paddleocr-vl-1.8';
 const PHOTOS = [{ id: 'a1', name: 'hoa-don-vai.jpg', size: 286_000 }, { id: 'a2', name: 'phieu-quan-ca-phe.jpg', size: 94_000 }, { id: 'a3', name: 'hoa-don-0121.pdf', size: 41_000 }];
 const photos = (change, more) => ({ models: modelsView({ changes: { 'gemma-4-e2b-q4': { installed: true, used_for: ['chat'] }, [READER]: change } }), workflows: fakeWorkflows({ picked: PHOTOS, ...more }) });
+const SIDES = Array.from({ length: 25 }, (_, i) => ({ id: `c${i}`, name: `can-cuoc-${String(Math.floor(i / 2) + 1).padStart(2, '0')}-mat-${i % 2 ? 'sau' : 'truoc'}.jpg`, size: 2_100_000 + i * 37_000 }));
 const flows = (more) => ({ models, workflows: fakeWorkflows(more) });
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' });
 export const open = (page) => page.getByRole('navigation').first().getByRole('button', { name: /^Quy trình/ }).click();
@@ -31,6 +32,8 @@ const FILMING = outfits({ runs: [outfitRun('running', { dress: { items: 3, done:
 const PICKING = outfits({ runs: [outfitRun('waiting_confirm', { dress: { items: 3, done: 3 }, check: { state: 'asking', done: 0 } }, { finished_at: undefined })], questions: [PICK] });
 const without = (change) => outfits({ needs: NEEDS.map((one) => ({ ...one, ...change(one) })) });
 const settle = (page) => page.waitForTimeout(500);
+const cards = (more) => photos({ installed: true, used_for: ['ocr'] }, { graphs: [CARDS], ...more });
+const folder = async (page) => { await use(CARDS.name)(page); await button(page, 'Chọn thư mục').click(); await page.waitForTimeout(200); };
 const MINE = 'Biên bản họp giao ban';
 const READY = 'Biên bản cuộc họp';
 const TABLE = 'Nhiều giấy tờ thành một bảng';
@@ -98,6 +101,15 @@ export const WORKFLOW_VIEWS = [
   ['workflow-photos-locked', photos({ fit: { model: READER, status: 'locked', reasons: [{ code: 'memory_too_small', values: { need: 3.1e9, usable: 0 } }], lowest: { gpu: 4, mac: 8, ram: 0 } } }), use(TABLE)],
   ['workflow-photos-reading', photos({ installed: true, used_for: ['ocr'] }, { runs: [{ ...RUNS.running, workflow: 'documents-to-table', options: { form: { files: PHOTOS } }, nodes: [{ node: 'read', state: 'running', items: 3, done: 1, failed: 0 }] }] }), async (page) => { await use(TABLE)(page); await page.getByText('Ảnh đang đọc').waitFor(); await page.waitForTimeout(200); }],
   ['workflow-photos-done', photos({ installed: true, used_for: ['ocr'] }, { runs: [{ ...RUNS.partial, code: '', errors: [], options: { form: { files: PHOTOS } }, nodes: RUNS.partial.nodes.map((one) => ({ ...one, failed: 0 })) }] }), last(TABLE)],
+  ['workflow-folder', cards(), use(CARDS.name)],
+  ['workflow-folder-many', cards({ folder: { files: SIDES, skipped: ['IMG_2041.HEIC', 'Ảnh chụp căn cước của cả phòng kinh doanh khu vực miền Nam, bản gửi lại lần hai ngày 28 tháng 12.HEIC', 'danh-sach-nhan-vien.xlsx', 'IMG_2044.HEIC', 'ghi-chu.txt'] } }), folder],
+  ['workflow-folder-end', cards({ folder: { files: SIDES, skipped: [] } }), async (page) => { await folder(page); await page.getByText('và 5 tệp nữa').scrollIntoViewIfNeeded(); }],
+  ['workflow-folder-empty', cards({ folder: { files: [], skipped: ['IMG_2041.HEIC', 'ghi-chu.txt'] } }), folder],
+  ['workflow-folder-copying', { ...cards(), never: ['WorkflowService.PickFolderFiles'] }, async (page) => {
+    await folder(page);
+    await sendEvent(page, 'workflow.copying', { workflow: CARDS.id, node: 'files', name: SIDES[11].name, file: 12, files: 25, done: 1_200_000, size: SIDES[11].size });
+  }],
+  ['workflow-cards-done', cards({ runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] }), last(CARDS.name)],
   ['workflow-running', flows({ runs: [RUNS.running] }), async (page) => {
     await use(READY)(page); // a run that goes on is opened by itself
     await page.waitForTimeout(250);

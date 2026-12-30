@@ -8,7 +8,7 @@ export type FormField = { node: string; name: string; hint: string; required: bo
   | { control: 'number'; least?: number; most?: number; unit: string; start?: number }
   | { control: 'switch'; start: boolean }
   | { control: 'choice' | 'choices'; options: string[] }
-  | { control: 'files'; endings: string[]; many: boolean; max_size: number; /** The workflow wants photos too. */ photos: boolean; /** The node that makes a report of the file, or nothing, and the place of the file in it. */ report: string; table: number }
+  | { control: 'files'; endings: string[]; many: boolean; /** A whole folder can be chosen too. */ folder: boolean; max_size: number; /** The workflow wants photos too. */ photos: boolean; /** The node that makes a report of the file, or nothing, and the place of the file in it. */ report: string; table: number }
 );
 export type FormValues = Record<string, unknown>;
 
@@ -32,7 +32,7 @@ export function readField({ node, type, settings: s, endings, many, max_size, re
     case 'in.media':
     case 'in.image':
     case 'in.images':
-      return { ...same, control: 'files', endings: endings ?? [], many, max_size, photos: Array.isArray(s.types) && s.types.includes('picture'), report: report ?? '', table: table ?? 0 };
+      return { ...same, control: 'files', endings: endings ?? [], many, folder: s.folder === true, max_size, photos: Array.isArray(s.types) && s.types.includes('picture'), report: report ?? '', table: table ?? 0 };
     case 'flow.value': // a fixed value that may also be changed here
       if (s.kind === 'number') return { ...same, control: 'number', unit: '', start: amount(s.value) };
       if (s.kind === 'bool') return { ...same, control: 'switch', start: s.value === true };

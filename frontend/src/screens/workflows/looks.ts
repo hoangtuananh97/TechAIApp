@@ -1,4 +1,4 @@
-import { ArrowDownWideNarrow, AudioLines, BetweenVerticalStart, Calculator, Captions, ChartColumn, Clapperboard, Columns3, Combine, Eraser, FileAudio, FileChartColumn, FilePen, FileSpreadsheet, FileText, FileUp, Files, Filter, Grid3x3, Hand, HandCoins, Hash, Image, ImagePlus, Images, Languages, LayoutTemplate, List, ListChecks, ListOrdered, ListPlus, Merge, MessageSquare, Monitor, MousePointerClick, Pin, Rows3, Sheet, Shirt, Sigma, SpellCheck, Split, Table, TextCursorInput, ToggleRight, WandSparkles, Wallet, Workflow, type LucideIcon } from 'lucide-react';
+import { ArrowDownWideNarrow, AudioLines, BetweenVerticalStart, Calculator, Captions, ChartColumn, Clapperboard, Columns3, Combine, Eraser, FileAudio, FileChartColumn, FilePen, FileSpreadsheet, FileText, FileUp, Files, Filter, Grid3x3, Hand, HandCoins, Hash, Image, ImagePlus, Images, Languages, LayoutTemplate, List, ListChecks, ListOrdered, ListPlus, Merge, MessageSquare, Monitor, MousePointerClick, Pin, Rows3, ScanText, Sheet, Shirt, Sigma, SpellCheck, Split, Table, TextCursorInput, ToggleRight, WandSparkles, Wallet, Workflow, type LucideIcon } from 'lucide-react';
 import { t, type TextKey } from '../../lib/translate';
 
 /** The icons Go names in its nodes and workflows. A name that is not here gets the common one. */
@@ -6,7 +6,7 @@ const ICONS: Record<string, LucideIcon> = {
   'arrow-down-wide-narrow': ArrowDownWideNarrow, 'audio-lines': AudioLines, 'between-vertical-start': BetweenVerticalStart, calculator: Calculator, captions: Captions, 'chart-column': ChartColumn,
   'columns-3': Columns3, combine: Combine, eraser: Eraser, 'file-audio': FileAudio, 'file-pen': FilePen, 'file-spreadsheet': FileSpreadsheet, 'file-text': FileText, 'file-up': FileUp, files: Files, filter: Filter,
   'grid-3x3': Grid3x3, hand: Hand, hash: Hash, languages: Languages, 'layout-template': LayoutTemplate, list: List, 'list-checks': ListChecks, 'list-ordered': ListOrdered, 'list-plus': ListPlus, merge: Merge,
-  'message-square': MessageSquare, monitor: Monitor, 'mouse-pointer-click': MousePointerClick, pin: Pin, 'rows-3': Rows3, sheet: Sheet, sigma: Sigma, 'spell-check': SpellCheck, split: Split, table: Table,
+  'message-square': MessageSquare, monitor: Monitor, 'mouse-pointer-click': MousePointerClick, pin: Pin, 'rows-3': Rows3, 'scan-text': ScanText, sheet: Sheet, sigma: Sigma, 'spell-check': SpellCheck, split: Split, table: Table,
   'text-cursor-input': TextCursorInput, 'toggle-right': ToggleRight, 'file-chart-column': FileChartColumn, 'hand-coins': HandCoins, wallet: Wallet,
   image: Image, images: Images, 'image-plus': ImagePlus, 'wand-sparkles': WandSparkles, shirt: Shirt, clapperboard: Clapperboard,
 };

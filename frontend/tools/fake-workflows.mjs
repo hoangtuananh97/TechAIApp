@@ -9,9 +9,26 @@ import { photo as takenPhoto } from './fake-photos.mjs';
 const read = (path) => JSON.parse(readFileSync(join(import.meta.dirname, path), 'utf8'));
 const READY = '../../internal/flow/nodes/ready';
 const GROUPS = ['Văn phòng', 'Bảng tính', 'Nội dung và marketing'];
-export const MANIFESTS = read('fake-manifests.json');
+/** The steps that read ID cards, until Go has them and they stand in the file. */
+const CARD_STEPS = [
+  { type: 'id.read', version: 1, group: 'doc', icon: 'scan-text', title_vi: 'Đọc căn cước', about_vi: 'Ảnh một mặt thẻ thành các mục', inputs: [{ id: 'f', title_vi: 'Ảnh', kinds: ['file'] }], outputs: [{ id: 'd', title_vi: 'Một mặt thẻ', kind: 'json' }], settings: [], can: {} },
+  { type: 'id.table', version: 1, group: 'doc', icon: 'table', title_vi: 'Ghép hai mặt', about_vi: 'Hai mặt của một thẻ thành một dòng', inputs: [{ id: 'd', title_vi: 'Các mặt thẻ', kinds: ['json'], whole: true }], outputs: [{ id: 'b', title_vi: 'Bảng', kind: 'table' }], settings: [], can: {} },
+];
+export const MANIFESTS = [...read('fake-manifests.json'), ...CARD_STEPS];
 export const MEETING = read(`${READY}/meeting-minutes.json`);
 export const TO_TABLE = read(`${READY}/documents-to-table.json`);
+/** Photos of ID cards, a whole folder at once. */
+export const CARDS = {
+  format: 1, id: 'cards', rev: 1, name: 'Ảnh căn cước thành bảng Excel', about: 'Đọc ảnh hai mặt căn cước rồi ghép thành một bảng', icon: 'scan-text', group: 'Văn phòng',
+  nodes: [
+    { id: 'files', type: 'in.files@1', params: { name: 'Ảnh căn cước', types: ['picture'], folder: true, max: 1000, hint: 'Chụp cả hai mặt. App tự ghép hai mặt theo số.' }, pos: [0, 0] },
+    { id: 'read', type: 'id.read@1', pos: [300, 0] },
+    { id: 'pairs', type: 'id.table@1', pos: [600, 0] },
+    { id: 'excel', type: 'table.write@1', pos: [900, 0] },
+    { id: 'show', type: 'out.show@1', params: { name: 'Bảng Excel' }, pos: [1200, 0] },
+  ],
+  edges: ['files.f>read.f', 'read.d>pairs.d', 'pairs.b>excel.b_1', 'excel.f>show.v'],
+};
 const TRANSLATE = read(`${READY}/translate-documents.json`);
 /** All that come with the app. */
 export const ALL_READY = readdirSync(join(import.meta.dirname, READY)).filter((name) => name.endsWith('.json')).map((name) => read(`${READY}/${name}`)).sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
@@ -45,7 +62,7 @@ function viewOf(graph, state) {
   };
 }
 
-const done = (graph, states = {}) => graph.nodes.filter((node) => !node.disabled).map((node) => ({ node: node.id, state: 'done', done: 1, failed: 0, ...states[node.id] }));
+export const done = (graph, states = {}) => graph.nodes.filter((node) => !node.disabled).map((node) => ({ node: node.id, state: 'done', done: 1, failed: 0, ...states[node.id] }));
 export const run = (id, workflow, state, more = {}) => ({ id, workflow, rev: 1, state, progress: state === 'done' ? 1 : 0.4, created_at: AT, ...(state !== 'running' && state !== 'queued' && { finished_at: '2026-12-22T09:21:30+07:00' }), options: { form: {} }, nodes: done(MEETING), errors: [], ...more });
 const waiting = (...ids) => Object.fromEntries(ids.map((id) => [id, { state: 'waiting', done: 0 }]));
 const LATER = waiting('sum', 'facts', 'form', 'file', 'minutes', 'script', 'said', 'changes');
@@ -112,6 +129,7 @@ export const fakeWorkflows = (more = {}) => ({
   pinned: [],
   startProblems: [], // what Start finds wrong with the form
   picked: null, // files the dialog gives; null: one that fits
+  folder: null, // what choosing a folder gives; null: the person cancelled
   imported: { ...TO_TABLE, id: 'imported', name: LONG }, // null: the person cancelled
   outputs: OUTPUTS,
   answers: [], // what the person said
@@ -155,6 +173,7 @@ export function workflowCalls(state) {
     'WorkflowService.Export': () => 'Biên bản cuộc họp.json',
     'WorkflowService.Import': () => all.imported && add(all.imported),
     'WorkflowService.PickFiles': (id, node) => all.picked ?? [find(id).nodes.find((one) => one.id === node).type.startsWith('in.media') ? { id: 'f1', name: 'hop-giao-ban-thu-hai.m4a', size: 41_000_000 } : { id: 'f1', name: 'hoa-don-thang-12.pdf', size: 210_000 }],
+    'WorkflowService.PickFolderFiles': () => all.folder,
     'WorkflowService.PictureNeeds': () => all.needs,
     'WorkflowService.Picture': ({ id }) => takenPhoto(id, 'image/jpeg'),
     'WorkflowService.Clip': ({ id }) => takenPhoto(id, 'video/mp4'),

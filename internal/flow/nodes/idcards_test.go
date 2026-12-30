@@ -61,6 +61,23 @@ func (r *busyReader) Words(ctx context.Context, file []byte) ([]parsers.Spot, in
 	return r.cardReader.Words(ctx, file)
 }
 
+// stumblingReader fails on the fronts a number of times without any fault of the photo.
+type stumblingReader struct {
+	cardReader
+	code          string
+	stumbles      int32
+	fronts, other atomic.Int32
+}
+
+func (r *stumblingReader) Words(ctx context.Context, file []byte) ([]parsers.Spot, int, error) {
+	if string(file) != "front" {
+		r.other.Add(1)
+	} else if r.fronts.Add(1) <= r.stumbles {
+		return nil, 0, &parsers.Error{Code: r.code}
+	}
+	return r.cardReader.Words(ctx, file)
+}
+
 const cardNodes = `{"id":"f","type":"in.files@1","params":{"types":["picture"]}},{"id":"r","type":"id.read@1"},{"id":"t","type":"id.table@1"},{"id":"w","type":"table.write@1"},` + showZ
 
 var cardWires = []string{"f.f>r.f", "r.d>t.r", "f.f>t.f", "t.b>w.b_1", "w.f>z.v"}
@@ -170,6 +187,35 @@ func TestAPhotoThatStopsTheReader(t *testing.T) {
 		t.Error(v.Code, codes)
 	}
 	b.hasRows(run, append(slices.Clone(mau), "a.jpg, c.jpg"), lone("Không đọc được ảnh", "b.jpg"), lone("Không đọc được ảnh", "d.jpg"), lone("Không đọc được ảnh", "e.jpg"))
+}
+
+func TestAPhotoIsReadAgainWhenTheReaderStumbles(t *testing.T) {
+	for _, code := range []string{parsers.CodeCrashed, parsers.CodeTime, parsers.CodeMemory} {
+		r := &stumblingReader{code: code, stumbles: 1}
+		b := cardBench(t, r)
+		run := b.readCards("a.jpg", "front", "b.jpg", "back")
+		if v := b.ends(run, "done"); v.Code != "" || len(v.Errors) != 0 {
+			t.Error(code, v.Code, v.Errors)
+		}
+		b.hasRows(run, append(slices.Clone(mau), "a.jpg, b.jpg"))
+		if r.fronts.Load() != 2 || r.other.Load() != 1 {
+			t.Error(code, r.fronts.Load(), r.other.Load())
+		}
+	}
+}
+
+func TestAPhotoIsReadAgainOnlyOnce(t *testing.T) {
+	r := &stumblingReader{code: parsers.CodeCrashed, stumbles: 100}
+	b := cardBench(t, r)
+	run := b.readCards("a.jpg", "front", "b.jpg", "back")
+	if v := b.ends(run, "done"); v.Code != "partial" || len(v.Errors) != 1 || v.Errors[0].Code != parsers.CodeCrashed {
+		t.Error(v.Code, v.Errors)
+	}
+	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"),
+		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
+	if r.fronts.Load() != 2 {
+		t.Error(r.fronts.Load())
+	}
 }
 
 // A late photo joins its other side, and nothing is left of the row it had alone.

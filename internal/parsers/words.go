@@ -17,9 +17,12 @@ type Spot struct {
 
 // Words returns the lines of text the system finds in a picture, with their places. A picture without words gives none.
 // A picture that lies on its side or upside down is turned upright first: turned is by how many quarters clockwise,
-// and the places are those in the upright picture.
+// and the places are those in the upright picture. It gets the time of a scan: the first read after a new build of the
+// app takes long, and a reader that is stopped before the end loses that work.
 func (w *Worker) Words(ctx context.Context, file []byte) (lines []Spot, turned int, err error) {
-	a, _, err := w.ask(ctx, request{Format: Picture, Limits: w.Limits, Words: true}, file)
+	q := request{Format: Picture, Limits: w.Limits, Words: true}
+	q.Limits.Time = w.Limits.ScanTime
+	a, _, err := w.ask(ctx, q, file)
 	return a.Spots, a.Turned, err
 }
 

@@ -8,6 +8,7 @@ import (
 	"image/png"
 	"slices"
 	"testing"
+	"time"
 
 	xfont "golang.org/x/image/font"
 	"golang.org/x/image/font/gofont/goregular"
@@ -128,6 +129,19 @@ func TestSpotsGrowDownwards(t *testing.T) {
 	got := spots([]word{{"a", 0.1, 0.5, 0.8, 0.9}}, 1000, 500)
 	if want := []Spot{{"a", 100, 50, 500, 100}}; !slices.Equal(got, want) {
 		t.Fatal(got)
+	}
+}
+
+// The first read after a new build takes long, and a reader that is stopped before the end loses that work.
+func TestReadingAPhotoGetsTheTimeOfAScan(t *testing.T) {
+	var photo bytes.Buffer
+	if err := png.Encode(&photo, image.NewGray(image.Rect(0, 0, 300, 300))); err != nil {
+		t.Fatal(err)
+	}
+	w := worker("worker")
+	w.Limits.Time = time.Millisecond // far too short to read it
+	if _, _, err := w.Words(t.Context(), photo.Bytes()); code(err) == CodeTime {
+		t.Fatal(err)
 	}
 }
 

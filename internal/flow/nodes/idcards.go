@@ -34,6 +34,8 @@ func idRead(reader Reader) flow.Definition {
 				f := flow.Fail(p.Code)
 				f.Halt = true
 				return nil, f
+			case p != nil && slices.Contains([]string{parsers.CodeCrashed, parsers.CodeTime, parsers.CodeMemory}, p.Code):
+				return nil, &flow.Failure{Code: p.Code} // the reader stumbled, not the photo: not final, so it is read again
 			default:
 				return nil, told(err)
 			}

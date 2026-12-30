@@ -33,7 +33,15 @@ const PICKING = outfits({ runs: [outfitRun('waiting_confirm', { dress: { items: 
 const without = (change) => outfits({ needs: NEEDS.map((one) => ({ ...one, ...change(one) })) });
 const settle = (page) => page.waitForTimeout(500);
 const cards = (more) => photos({ installed: true, used_for: ['ocr'] }, { graphs: [CARDS], ...more });
-const CARDS_DONE = cards({ outputs: { show: { result: { kind: 'file', data: { id: 'cards.xlsx', name: 'Căn cước.xlsx', size: 9_400 } } } }, runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] });
+/** Made-up people: the numbers start with 000, which no place has. */
+const PEOPLE = { kind: 'table', data: {
+  columns: ['Số căn cước', 'Mã số thuế', 'Họ tên', 'Ngày sinh', 'Giới tính', 'Quốc tịch', 'Quê quán / Nơi đăng ký khai sinh', 'Nơi thường trú / Nơi cư trú', 'Ngày cấp', 'Ngày hết hạn', 'Độ tin cậy (%)', 'Đã đối chiếu', 'Cần xem lại', 'Tệp ảnh'],
+  rows: [['NGUYỄN THỊ MẪU', 'Nữ', '0001900000'], ['TRẦN VĂN THỬ', 'Nam', '0000900000'], ['LÊ HOÀNG PHƯƠNG THẢO MẪU', 'Nữ', '0001950000']].flatMap(([name, sex, number], i) => [
+    [`${number}18`, `${number}18`, name, '1990-01-15', sex, 'Việt Nam', 'Xã Mẫu, Huyện Thử, Hà Nội', `Số ${i + 1} Đường Mẫu, Phường Thử Nghiệm, Thành phố Hà Nội`, '2021-06-01', 'Không thời hạn', 95, 'số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính', null, `can-cuoc-0${i + 1}-mat-truoc.jpg, can-cuoc-0${i + 1}-mat-sau.jpg`],
+    [`${number}25`, null, name, '1985-01-15', sex, 'Việt Nam', null, null, null, '2030-01-15', 61, null, 'Thiếu mặt sau; Năm sinh không khớp số căn cước', `can-cuoc-1${i}-mat-truoc.jpg`],
+  ]),
+} };
+const CARDS_DONE = cards({ outputs: { table: { b: PEOPLE }, show: { result: { kind: 'file', data: { id: 'cards.xlsx', name: 'Căn cước.xlsx', size: 9_400 } } } }, runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] });
 const folder = async (page) => { await use(CARDS.name)(page); await button(page, 'Chọn thư mục').click(); await page.waitForTimeout(200); };
 const MINE = 'Biên bản họp giao ban';
 const READY = 'Biên bản cuộc họp';
@@ -113,6 +121,7 @@ export const WORKFLOW_VIEWS = [
     await sendEvent(page, 'workflow.copying', { workflow: CARDS.id, node: 'files', name: SIDES[11].name, file: 12, files: 25, done: 1_200_000, size: SIDES[11].size });
   }],
   ['workflow-cards-done', CARDS_DONE, last(CARDS.name)],
+  ['workflow-cards-table', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, 'Xem nội dung').click(); await page.getByText('Bảng căn cước', { exact: true }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(300); }],
   ['workflow-cards-photos', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, SIDES[1].name).click(); await button(page, SIDES[0].name).scrollIntoViewIfNeeded(); await page.waitForTimeout(400); }],
   ['workflow-cards-photos-end', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, 'Xem thêm 5').scrollIntoViewIfNeeded(); await page.waitForTimeout(200); }],
   ['workflow-running', flows({ runs: [RUNS.running] }), async (page) => {

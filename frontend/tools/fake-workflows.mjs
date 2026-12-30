@@ -12,6 +12,8 @@ const GROUPS = ['Văn phòng', 'Bảng tính', 'Nội dung và marketing'];
 export const MANIFESTS = read('fake-manifests.json');
 export const MEETING = read(`${READY}/meeting-minutes.json`);
 export const TO_TABLE = read(`${READY}/documents-to-table.json`);
+/** Photos of ID cards, a whole folder at once. */
+export const CARDS = read(`${READY}/id-cards-to-table.json`);
 const TRANSLATE = read(`${READY}/translate-documents.json`);
 /** All that come with the app. */
 export const ALL_READY = readdirSync(join(import.meta.dirname, READY)).filter((name) => name.endsWith('.json')).map((name) => read(`${READY}/${name}`)).sort((a, b) => GROUPS.indexOf(a.group) - GROUPS.indexOf(b.group));
@@ -30,7 +32,10 @@ export const mine = (more = {}) => ({
   ...more,
 });
 
-const ENDINGS = { 'in.media': ['.mp3', '.m4a', '.wav', '.mp4', '.mov'], 'in.files': ['.docx', '.pdf', '.xlsx', '.txt', '.md'], 'in.file': ['.xlsx', '.xls', '.csv'], 'in.image': ['.jpg', '.jpeg', '.png', '.webp'], 'in.images': ['.jpg', '.jpeg', '.png', '.webp'] };
+/** The endings of each choice in `types`, as in internal/flow/nodes/files.go. */
+const TYPES = { word: ['.docx'], pdf: ['.pdf'], excel: ['.xlsx', '.xlsm'], csv: ['.csv', '.tsv'], web: ['.html', '.htm'], text: ['.txt', '.md', '.markdown'], picture: ['.jpg', '.jpeg', '.png', '.webp'] };
+const ENDINGS = { 'in.media': ['.mp3', '.m4a', '.wav', '.mp4', '.mov'], 'in.file': ['.xlsx', '.xls', '.csv'], 'in.image': TYPES.picture, 'in.images': TYPES.picture };
+const endingsOf = (kind, { types }) => (kind === 'in.files' ? types.flatMap((one) => TYPES[one]) : ENDINGS[kind] ?? []);
 const reportOf = ({ edges }, { id }) => (edges.includes(`${id}.f>read.f`) && edges.includes('read.b>sum.b') ? { report: 'sum', table: 0 } : edges.includes(`${id}.f>read2.f`) && edges.includes('read2.b>sum.b2') ? { report: 'sum', table: 1 } : { report: '', table: 0 });
 function viewOf(graph, state) {
   const settingsOf = (node) => ({ ...Object.fromEntries((kindOf(node.type)?.settings ?? []).filter((one) => one.default !== undefined).map((one) => [one.id, one.default])), ...node.params });
@@ -38,14 +43,14 @@ function viewOf(graph, state) {
   return {
     source: BUILT_IN.includes(graph.id) ? 'builtin' : graph.id === 'imported' ? 'imported' : 'mine',
     graph,
-    form: nodes('form').map((node) => ({ node: node.id, type: node.type, settings: settingsOf(node), endings: ENDINGS[node.type.split('@')[0]] ?? [], many: /^in\.(files|images)/.test(node.type), max_size: 2_147_483_648, ...reportOf(graph, node) })),
+    form: nodes('form').map((node) => ({ node: node.id, type: node.type, settings: settingsOf(node), endings: endingsOf(node.type.split('@')[0], settingsOf(node)), many: /^in\.(files|images)/.test(node.type), max_size: 2_147_483_648, ...reportOf(graph, node) })),
     results: nodes('result').map((node) => ({ node: node.id, name: settingsOf(node).name })),
     problems: state.workflows.problems[graph.id] ?? [],
     pinned: state.workflows.pinned,
   };
 }
 
-const done = (graph, states = {}) => graph.nodes.filter((node) => !node.disabled).map((node) => ({ node: node.id, state: 'done', done: 1, failed: 0, ...states[node.id] }));
+export const done = (graph, states = {}) => graph.nodes.filter((node) => !node.disabled).map((node) => ({ node: node.id, state: 'done', done: 1, failed: 0, ...states[node.id] }));
 export const run = (id, workflow, state, more = {}) => ({ id, workflow, rev: 1, state, progress: state === 'done' ? 1 : 0.4, created_at: AT, ...(state !== 'running' && state !== 'queued' && { finished_at: '2026-12-22T09:21:30+07:00' }), options: { form: {} }, nodes: done(MEETING), errors: [], ...more });
 const waiting = (...ids) => Object.fromEntries(ids.map((id) => [id, { state: 'waiting', done: 0 }]));
 const LATER = waiting('sum', 'facts', 'form', 'file', 'minutes', 'script', 'said', 'changes');
@@ -112,6 +117,7 @@ export const fakeWorkflows = (more = {}) => ({
   pinned: [],
   startProblems: [], // what Start finds wrong with the form
   picked: null, // files the dialog gives; null: one that fits
+  folder: null, // what choosing a folder gives; null: the person cancelled
   imported: { ...TO_TABLE, id: 'imported', name: LONG }, // null: the person cancelled
   outputs: OUTPUTS,
   answers: [], // what the person said
@@ -155,6 +161,7 @@ export function workflowCalls(state) {
     'WorkflowService.Export': () => 'Biên bản cuộc họp.json',
     'WorkflowService.Import': () => all.imported && add(all.imported),
     'WorkflowService.PickFiles': (id, node) => all.picked ?? [find(id).nodes.find((one) => one.id === node).type.startsWith('in.media') ? { id: 'f1', name: 'hop-giao-ban-thu-hai.m4a', size: 41_000_000 } : { id: 'f1', name: 'hoa-don-thang-12.pdf', size: 210_000 }],
+    'WorkflowService.PickFolderFiles': () => all.folder,
     'WorkflowService.PictureNeeds': () => all.needs,
     'WorkflowService.Picture': ({ id }) => takenPhoto(id, 'image/jpeg'),
     'WorkflowService.Clip': ({ id }) => takenPhoto(id, 'video/mp4'),

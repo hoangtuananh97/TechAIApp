@@ -243,7 +243,7 @@ func (l library) Get(ctx context.Context, id string, rev int) (*Workflow, error)
 	return lang.Data(w), nil
 }
 
-// List returns all workflows, the one changed last first.
+// List returns all workflows that this app has, the one changed last first.
 func (l library) List(ctx context.Context) ([]Info, error) {
 	rows, err := l.db.QueryContext(ctx, `SELECT id, source, name, coalesce(graph_json ->> '$.about', ''), coalesce(graph_json ->> '$.icon', ''), coalesce(graph_json ->> '$.group', ''), coalesce(graph_json ->> '$.base', ''), coalesce(json_array_length(graph_json, '$.nodes'), 0), head_rev, created_at, updated_at,
 		(SELECT json_group_array(name) FROM (SELECT coalesce(nullif(value ->> '$.params.name', ''), value ->> '$.title', '') AS name FROM json_each(graph_json, '$.nodes') WHERE value ->> '$.type' LIKE 'in.%' ORDER BY value ->> '$.type' LIKE 'in.file%' OR value ->> '$.type' LIKE 'in.media%' OR value ->> '$.type' LIKE 'in.image%' DESC, key)),
@@ -264,6 +264,9 @@ func (l library) List(ctx context.Context) ([]Info, error) {
 		}
 		if err := errors.Join(json.Unmarshal([]byte(takes), &i.Takes), json.Unmarshal([]byte(gives), &i.Gives), json.Unmarshal([]byte(types), &i.Types)); err != nil {
 			return nil, err
+		}
+		if i.Source == BuiltIn && l.origin[i.ID] == nil { // stored on another computer, or by another version
+			continue
 		}
 		if l.origin[i.Base] == nil {
 			i.Base = ""

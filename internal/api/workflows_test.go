@@ -2,15 +2,20 @@ package api
 
 import (
 	"encoding/json"
+	"io/fs"
 	"os"
 	"path/filepath"
+	"runtime"
+	"slices"
 	"strings"
 	"testing"
 	"time"
 
 	"localai/internal/flow"
+	"localai/internal/flow/nodes"
 	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
+	"localai/internal/parsers"
 )
 
 func TestAWorkflowFromTheDialogToTheSavedFile(t *testing.T) {
@@ -26,7 +31,11 @@ func TestAWorkflowFromTheDialogToTheSavedFile(t *testing.T) {
 	defer c.Close()
 	s := NewWorkflowService(c)
 	list := s.List(t.Context())
-	if !list.OK || len(list.Data) != 18 || list.Data[0].Group == "" || list.Data[0].Source != flow.BuiltIn {
+	want := 18
+	if parsers.ReadsScans() { // the workflow for ID cards needs that
+		want = 19
+	}
+	if !list.OK || len(list.Data) != want || list.Data[0].Group == "" || list.Data[0].Source != flow.BuiltIn {
 		t.Fatalf("%+v %+v", list.Data, list.Error)
 	}
 	for _, i := range list.Data {
@@ -175,5 +184,216 @@ func TestARecordingWithoutASpeechEngine(t *testing.T) {
 		} else if time.Now().After(end) {
 			t.Fatalf("%+v %+v", v.Data, v.Error)
 		}
+	}
+}
+
+func TestAFolderIsPicked(t *testing.T) {
+	base := t.TempDir()
+	d := &desktop{}
+	c := New(filepath.Join(base, "LocalAI"))
+	c.System, c.Models = d, &llmtest.Model{Size: 8192}
+	c.Open(t.Context())
+	defer c.Close()
+	s := NewWorkflowService(c)
+	v := s.Create(t.Context(), "Ảnh")
+	if !v.OK {
+		t.Fatal(v.Error)
+	}
+	g := *v.Data.Graph
+	params := func(folder string) map[string]json.RawMessage {
+		return map[string]json.RawMessage{"types": json.RawMessage(`["picture"]`), "folder": json.RawMessage(folder), "max": json.RawMessage(`2`), "max_mb": json.RawMessage(`1`)}
+	}
+	g.Nodes = []flow.Node{{ID: "on", Type: "in.files@1", Params: params(`true`)}, {ID: "off", Type: "in.files@1", Params: params(`false`)}, {ID: "one", Type: "in.file@1"}}
+	if r := s.Save(t.Context(), g); !r.OK {
+		t.Fatal(r.Error)
+	}
+	folder := func(sizes map[string]int) string {
+		dir := t.TempDir()
+		for name, size := range sizes {
+			if err := os.WriteFile(filepath.Join(dir, name), make([]byte, size), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		return dir
+	}
+
+	d.pick = folder(map[string]int{"a.jpg": 1, "b.HEIC": 1})
+	r := s.PickFolderFiles(t.Context(), g.ID, "on")
+	if !r.OK || r.Data == nil || len(r.Data.Files) != 1 || r.Data.Files[0].Name != "a.jpg" || !slices.Equal(r.Data.Skipped, []string{"b.HEIC"}) {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	if n := strings.Count(strings.Join(d.events, " "), "workflow.copying"); n != 2 {
+		t.Error("the page was told about the copy", n, "times")
+	}
+	// What is too large is left out too, and does not count against the most.
+	d.pick = folder(map[string]int{"10.jpg": 1, "2.jpg": 1, "3.jpg": 1<<20 + 1, "b.HEIC": 1})
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || len(r.Data.Files) != 2 || r.Data.Files[0].Name != "2.jpg" || r.Data.Files[1].Name != "10.jpg" || !slices.Equal(r.Data.Skipped, []string{"3.jpg", "b.HEIC"}) {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.events, d.pick = nil, folder(map[string]int{"a.jpg": 1, "b.jpg": 1, "c.jpg": 1})
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); r.OK || r.Error.Code != "files_many" || !strings.Contains(r.Error.Message, "2") || len(d.events) != 0 {
+		t.Fatalf("%+v %+v %v", r.Data, r.Error, d.events)
+	}
+	d.pick = folder(map[string]int{"b.HEIC": 1})
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || r.Data == nil || r.Data.Files == nil || len(r.Data.Files) != 0 || len(r.Data.Skipped) != 1 {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.pick = folder(nil)
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || r.Data == nil || r.Data.Files == nil || r.Data.Skipped == nil {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.pick = ""
+	if r := s.PickFolderFiles(t.Context(), g.ID, "on"); !r.OK || r.Data != nil {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	for _, node := range []string{"off", "one", "none"} {
+		if r := s.PickFolderFiles(t.Context(), g.ID, node); r.OK || r.Error.Code != "workflow_node_gone" {
+			t.Fatalf("%s %+v %+v", node, r.Data, r.Error)
+		}
+	}
+}
+
+// pictures is a service whose workflow shows the pictures of a folder. Its data is in the folder that comes back.
+func pictures(t *testing.T, d *desktop) (s *WorkflowService, id, data string) {
+	t.Helper()
+	if runtime.GOOS == "windows" || os.Getuid() == 0 {
+		t.Skip("a file cannot be closed to reading here")
+	}
+	data = filepath.Join(t.TempDir(), "LocalAI")
+	c := New(data)
+	c.System, c.Models = d, &llmtest.Model{Size: 8192}
+	c.Open(t.Context())
+	t.Cleanup(c.Close)
+	s = NewWorkflowService(c)
+	v := s.Create(t.Context(), "Ảnh")
+	if !v.OK {
+		t.Fatal(v.Error)
+	}
+	g := *v.Data.Graph
+	g.Nodes = []flow.Node{{ID: "on", Type: "in.files@1", Params: map[string]json.RawMessage{"types": json.RawMessage(`["picture"]`), "folder": json.RawMessage(`true`)}}, {ID: "show", Type: "out.show@1"}}
+	g.Edges = []flow.Edge{{From: "on", Out: "f", To: "show", In: "v"}}
+	if r := s.Save(t.Context(), g); !r.OK {
+		t.Fatal(r.Error)
+	}
+	return s, g.ID, data
+}
+
+// put writes a picture into the folder that is picked next.
+func (d *desktop) put(t *testing.T, name, content string, mode os.FileMode) {
+	t.Helper()
+	if err := os.WriteFile(filepath.Join(d.pick, name), []byte(content), mode); err != nil {
+		t.Fatal(err)
+	}
+}
+
+// copies counts the files with the content.
+func copies(t *testing.T, data, content string) (n int) {
+	t.Helper()
+	err := filepath.WalkDir(data, func(path string, e fs.DirEntry, err error) error {
+		if err != nil || e.IsDir() {
+			return err
+		}
+		b, err := os.ReadFile(path)
+		if string(b) == content {
+			n++
+		}
+		return err
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return n
+}
+
+func TestAFolderWithAFileThatCannotBeOpened(t *testing.T) {
+	d := &desktop{pick: t.TempDir()}
+	s, id, data := pictures(t, d)
+	const first = "the first picture of the folder"
+	d.put(t, "1.jpg", first, 0o600)
+	d.put(t, "2.jpg", "x", 0)
+	if r := s.PickFolderFiles(t.Context(), id, "on"); r.OK || r.Data != nil {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	if !slices.Contains(d.events, "workflow.copying") {
+		t.Fatal("the first file was never copied")
+	}
+	if n := copies(t, data, first); n != 0 {
+		t.Error(n, "copies are left")
+	}
+}
+
+func TestAPickThatFailsKeepsWhatWasChosenBefore(t *testing.T) {
+	d := &desktop{pick: t.TempDir()}
+	s, id, data := pictures(t, d)
+	const before, added = "chosen before", "added to the folder later"
+	d.put(t, "1.jpg", before, 0o600)
+	r := s.PickFolderFiles(t.Context(), id, "on")
+	if !r.OK || len(r.Data.Files) != 1 {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	d.put(t, "2.jpg", added, 0o600)
+	d.put(t, "3.jpg", added, 0o600)
+	d.put(t, "4.jpg", "x", 0)
+	if r := s.PickFolderFiles(t.Context(), id, "on"); r.OK {
+		t.Fatalf("%+v", r.Data)
+	}
+	if n := copies(t, data, before); n != 1 {
+		t.Error(n, "copies of what was chosen before")
+	}
+	if n := copies(t, data, added); n != 0 {
+		t.Error(n, "copies of what the failed pick brought in")
+	}
+	form, err := json.Marshal(r.Data.Files)
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := s.Start(t.Context(), id, flow.StartOptions{Form: map[string]json.RawMessage{"on": form}})
+	if !run.OK || run.Data.Run == "" {
+		t.Fatalf("%+v %+v", run.Data, run.Error)
+	}
+	for end := time.Now().Add(10 * time.Second); ; time.Sleep(10 * time.Millisecond) {
+		v := s.View(t.Context(), run.Data.Run)
+		if v.OK && v.Data.State == "done" {
+			break
+		}
+		if !v.OK || v.Data.State == "failed" || time.Now().After(end) {
+			t.Fatalf("%+v %+v", v.Data, v.Error)
+		}
+	}
+}
+
+func TestAWorkflowThatReadsCardsNeedsAReader(t *testing.T) {
+	all, err := nodes.Ready()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cards := func(w *flow.Workflow) bool {
+		return slices.ContainsFunc(w.Nodes, func(n flow.Node) bool { return strings.HasPrefix(n.Type, "id.read@") })
+	}
+	if !slices.ContainsFunc(all, cards) {
+		t.Fatal("no workflow reads cards")
+	}
+	if got := offered(all, true); !slices.Equal(got, all) {
+		t.Error(len(got), "workflows with a reader")
+	}
+	if got := offered(all, false); !slices.Equal(got, slices.DeleteFunc(slices.Clone(all), cards)) {
+		t.Error(len(got), "workflows without a reader")
+	}
+}
+
+// Where the system does not read words in pictures, nothing of the ID cards is shown: no step and no workflow.
+func TestIDCardsAreShownOnlyWhereTheyCanBeRead(t *testing.T) {
+	c := New(filepath.Join(t.TempDir(), "LocalAI"))
+	c.System, c.Models = &desktop{}, &llmtest.Model{Size: 8192}
+	c.Open(t.Context())
+	defer c.Close()
+	s := NewWorkflowService(c)
+	for _, id := range []string{"id.read", "id.table"} {
+		if got := slices.ContainsFunc(s.ListNodes().Data, func(m flow.Manifest) bool { return strings.HasPrefix(m.Type, id) }); got != parsers.ReadsScans() {
+			t.Error(id, "is shown:", got)
+		}
+	}
+	if got := slices.ContainsFunc(s.List(t.Context()).Data, func(w flow.Info) bool { return w.ID == "id-cards-to-table" }); got != parsers.ReadsScans() {
+		t.Error("the workflow is shown:", got)
 	}
 }

@@ -87,7 +87,7 @@ func TestReadsLooseValues(t *testing.T) {
 		{"in.number", "default", `"5"`, `5`},
 		{"in.number", "default", `"năm"`, ``},
 		{"in.files", "types", `"Word, pdf"`, `["word","pdf"]`},
-		{"in.files", "max", `"1000"`, ``},
+		{"in.files", "max", `"1001"`, ``},
 		{"in.files", "required", `"không"`, `false`},
 		{"in.choice", "options", `"Có, Không"`, ``},
 		{"in.choice", "options", `"Có\nKhông"`, `["Có","Không"]`},

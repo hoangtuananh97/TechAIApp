@@ -10,7 +10,10 @@ import (
 	"localai/internal/flow"
 )
 
-const mostFiles = 200
+const (
+	mostFiles = 200
+	mostMany  = flow.MaxItems // a whole folder of files can be chosen
+)
 
 // extensions are the files that some node can read, by the choices of the person.
 var extensions = map[string][]string{"word": {".docx"}, "pdf": {".pdf"}, "excel": {".xlsx", ".xlsm"}, "csv": {".csv", ".tsv"}, "web": {".html", ".htm"}, "text": {".txt", ".md", ".markdown"}, "picture": {".jpg", ".jpeg", ".png", ".webp"}}
@@ -72,7 +75,8 @@ func inFiles() flow.Definition {
 		Manifest: input(flow.Manifest{Type: "in.files", Icon: "files", Title: "Nhiều tệp", About: "Vài tệp đưa vào cùng lúc",
 			Outputs: []flow.Output{{ID: "f", Title: "Các tệp", Kind: flow.File, List: true}},
 			Settings: named("Các tệp", fileTypes("word", "pdf"),
-				flow.Setting{ID: "max", Title: "Tối đa", Advanced: true, Control: flow.CtlNumber, Default: 20, Min: num(1), Max: num(mostFiles), Whole: true, Unit: "tệp"},
+				flow.Setting{ID: "max", Title: "Tối đa", Advanced: true, Control: flow.CtlNumber, Default: 20, Min: num(1), Max: num(mostMany), Whole: true, Unit: "tệp"},
+				flow.Setting{ID: "folder", Title: "Cho chọn cả thư mục", Advanced: true, Control: flow.CtlToggle},
 				largest())}),
 		Run: func(_ context.Context, c *flow.Call) (map[string]flow.Value, error) {
 			endings, _, _, _ := Takes("in.files", c.Settings, true)

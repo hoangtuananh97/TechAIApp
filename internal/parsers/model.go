@@ -154,7 +154,7 @@ type Limits struct {
 	Text     int64         `json:"text"` // bytes of all text
 	HTML     int64         `json:"html"` // bytes of Markdown from a web page; the rest is cut off
 	Time     time.Duration `json:"time"`
-	ScanTime time.Duration `json:"scan_time"` // instead of Time when the pages of a PDF are read from pictures
+	ScanTime time.Duration `json:"scan_time"` // instead of Time when words are read from the pages of a PDF or from a photo
 	Memory   int64         `json:"memory"`    // bytes the worker may use
 }
 

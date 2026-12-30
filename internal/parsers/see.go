@@ -28,7 +28,7 @@ const smallScan = 1500 // dots of the longer side; the lines of a smaller pictur
 const letters = 0.8
 
 // openScan opens a picture in the size in which its words are read best.
-func openScan(file []byte) (image.Image, error) {
+func openScan(file []byte) (*image.RGBA, error) {
 	p, err := openPicture(file, scanSide)
 	if err != nil {
 		return nil, err

@@ -16,13 +16,16 @@ import (
 	"localai/internal/lang"
 )
 
-// later are the packages that do not speak English yet, and a tool for developers. Take a line out to have it checked.
-var later = []string{"cmd/try-engine/"}
+// later are the packages that do not speak English yet, and tools for developers. Take a line out to have it checked.
+var later = []string{"cmd/try-engine/", "cmd/try-cards/"}
 
 // words are files with Vietnamese that the app looks for or writes on purpose, whatever its own language is.
 var words = map[string]string{
 	"internal/lang/lang.go":                           "the letters of Vietnamese",
 	"internal/grounding/":                             "number words and dates in texts of the person",
+	"internal/idcard/fields.go: Forever":              "what a card says instead of its last day",
+	"internal/idcard/fields.go: formed":               "the sex as a card says it",
+	"internal/idcard/zone.go: zoneOf":                 "the sex as a card says it",
 	"internal/parsers/cell_kinds.go":                  "ways to write money in a cell",
 	"internal/parsers/fold.go":                        "letters without their marks",
 	"internal/settings/keys.go":                       "the name of a voice",

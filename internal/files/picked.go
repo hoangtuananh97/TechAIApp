@@ -4,6 +4,8 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
+	"strings"
 )
 
 // OpenPicked opens a file that the person just chose in the system's dialog. Choosing it is the permission, for this one time only.
@@ -21,6 +23,27 @@ func OpenPicked(path string) (*os.File, error) {
 		return nil, ErrUnavailable
 	}
 	return f, nil
+}
+
+// ListPicked names the plain files right inside a folder that the person just chose, in the order of Before. Hidden files, links and folders are left out.
+func ListPicked(dir string) ([]string, error) {
+	entries, err := os.ReadDir(dir)
+	if err != nil {
+		return nil, ErrUnavailable
+	}
+	names := []string{}
+	for _, e := range entries {
+		if e.Type().IsRegular() && !strings.HasPrefix(e.Name(), ".") {
+			names = append(names, e.Name())
+		}
+	}
+	slices.SortFunc(names, func(a, b string) int {
+		if Before(a, b) {
+			return -1
+		}
+		return 1
+	})
+	return names, nil
 }
 
 // SavePicked writes a new file into a folder that the person just chose, under the same rule as OpenPicked. It returns the name the file got.

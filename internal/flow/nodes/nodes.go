@@ -25,12 +25,16 @@ func Basic() []flow.Definition {
 type Reader interface {
 	Plain(ctx context.Context, f parsers.Format, file []byte) (string, error)
 	Sheets(ctx context.Context, file []byte) ([]parsers.Sheet, error)
+	Words(ctx context.Context, file []byte) (lines []parsers.Spot, turned int, err error)
 }
 
 // WithFiles returns the nodes that take files or make them.
 func WithFiles(r Reader) []flow.Definition {
 	return []flow.Definition{inFile(), inFiles(), docRead(r), docWrite(), tableRead(r), tableWrite()}
 }
+
+// WithCards returns the nodes for photos of ID cards. They need a system that reads the words in pictures by itself.
+func WithCards(r Reader) []flow.Definition { return []flow.Definition{idRead(r), idTable()} }
 
 // Tables returns the nodes that turn tables into other tables.
 func Tables() []flow.Definition {

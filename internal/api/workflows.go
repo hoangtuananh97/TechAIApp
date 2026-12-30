@@ -6,8 +6,10 @@ import (
 	"encoding/json"
 	"errors"
 	"io"
+	"os"
 	"path/filepath"
 	"slices"
+	"strconv"
 	"strings"
 	"time"
 
@@ -41,13 +43,18 @@ func (c *Core) openWorkflows(ctx context.Context) error {
 	if worker.See != nil {
 		worker.See = ocr.With(func() llm.Source { return models })
 	}
-	if c.nodes, err = flow.NewRegistry(slices.Concat(nodes.Basic(), nodes.WithFiles(worker), nodes.WithPrinter(pdf.Maker{Worker: worker}), nodes.WithTranslation(c.desk.With(models)), nodes.WithSound(c.sounds), nodes.WithPictures(painter{c}, worker), nodes.Tables(), nodes.Reports(c.reports), nodes.WithModels(models))...); err != nil {
+	var cards []flow.Definition
+	if parsers.ReadsScans() { // else nobody shall see a step that cannot work here
+		cards = nodes.WithCards(worker)
+	}
+	if c.nodes, err = flow.NewRegistry(slices.Concat(nodes.Basic(), nodes.WithFiles(worker), cards, nodes.WithPrinter(pdf.Maker{Worker: worker}), nodes.WithTranslation(c.desk.With(models)), nodes.WithSound(c.sounds), nodes.WithPictures(painter{c}, worker), nodes.Tables(), nodes.Reports(c.reports), nodes.WithModels(models))...); err != nil {
 		return err
 	}
 	ready, err := nodes.Ready()
 	if err != nil {
 		return err
 	}
+	ready = offered(ready, parsers.ReadsScans())
 	c.flows, err = flow.Open(ctx, flow.Options{
 		Store: c.store, Nodes: c.nodes, Heavy: c.heavy, Emit: c.emit,
 		KeepBytes: func() int64 { return int64(c.settings.Int("workflows.keep_gb")) * 1e9 },
@@ -64,6 +71,13 @@ func (c *Core) openWorkflows(ctx context.Context) error {
 		Repairs: func() int { return c.settings.Int("workflows.assistant_repairs") },
 	})
 	return c.flows.Provide(ctx, ready)
+}
+
+// offered leaves out the workflows that read ID cards when this computer cannot read words in a picture by itself: nothing else tells where the words stand.
+func offered(ready []*flow.Workflow, reads bool) []*flow.Workflow {
+	return slices.DeleteFunc(slices.Clone(ready), func(w *flow.Workflow) bool {
+		return !reads && slices.ContainsFunc(w.Nodes, func(n flow.Node) bool { return strings.HasPrefix(n.Type, "id.read@") })
+	})
 }
 
 // WorkflowService keeps workflows and runs them, one after the other in the background.
@@ -309,30 +323,15 @@ func (t *told) Read(b []byte) (int, error) {
 // PickFiles opens the system's dialog for a FormNode of a stored workflow and takes copies of the chosen files. Data is empty when the person cancelled.
 // The answer goes into the form of Start. A large video takes a while: workflow.copying says how far it is, and cancelling the call stops it.
 func (s *WorkflowService) PickFiles(ctx context.Context, id string, node string) Result[[]flow.FileRef] {
-	var endings []string
-	var most int64
-	many := false
-	found := with(s.core, "PickFiles", func() (bool, error) {
-		w, err := s.core.flows.Get(ctx, id, 0)
-		if err != nil {
-			return false, err
-		}
-		for _, n := range w.Nodes {
-			if raw, ok := s.core.nodes.Settings(n); ok && n.ID == node {
-				if endings, many, most, ok = nodes.Takes(n.Type, raw, s.core.models.Reads(ctx)); ok {
-					return true, nil
-				}
-			}
-		}
-		return false, flow.ErrNoNode
-	})
+	found := s.fileNode(ctx, "PickFiles", id, node, false)
 	if !found.OK {
 		return Result[[]flow.FileRef]{Error: found.Error}
 	}
-	kinds := "*" + strings.Join(endings, ";*")
+	in := found.Data
+	kinds := "*" + strings.Join(in.endings, ";*")
 	var paths []string
 	var err error
-	if many { // outside the calls that hold the data, because the dialog may stay open for long
+	if in.many { // outside the calls that hold the data, because the dialog may stay open for long
 		paths, err = s.core.System.PickFiles(lang.T("Chọn các tệp"), lang.T("Các tệp dùng được"), kinds)
 	} else {
 		var p string
@@ -341,26 +340,109 @@ func (s *WorkflowService) PickFiles(ctx context.Context, id string, node string)
 		}
 	}
 	return with(s.core, "PickFiles", func() ([]flow.FileRef, error) {
-		out := []flow.FileRef{}
 		if err != nil {
 			return nil, err
 		}
-		ctx, stop := s.core.whileListening(ctx) // closing the app must not wait for a large copy
-		defer stop()
-		for i, p := range paths {
-			f, err := s.core.take(ctx, p, endings, most, func(done, size int64) {
-				s.core.emit("workflow.copying", Copying{id, node, filepath.Base(p), i + 1, len(paths), done, size})
-			})
+		return s.core.takeAll(ctx, id, node, paths, in.endings, in.most)
+	})
+}
+
+// PickedFolder is what was taken from a folder, and the names of the files that were left out for their kind or size.
+type PickedFolder struct {
+	Files   []flow.FileRef `json:"files"`
+	Skipped []string       `json:"skipped"`
+}
+
+// PickFolderFiles is PickFiles for a whole folder, on a node that allows it. Data is nil when the person cancelled.
+func (s *WorkflowService) PickFolderFiles(ctx context.Context, id string, node string) Result[*PickedFolder] {
+	found := s.fileNode(ctx, "PickFolderFiles", id, node, true)
+	if !found.OK {
+		return Result[*PickedFolder]{Error: found.Error}
+	}
+	in := found.Data
+	dir, err := s.core.pick(lang.T("Chọn thư mục"))
+	return with(s.core, "PickFolderFiles", func() (*PickedFolder, error) {
+		if err != nil || dir == "" {
+			return nil, err
+		}
+		names, err := files.ListPicked(dir)
+		if err != nil {
+			return nil, err
+		}
+		out := &PickedFolder{Skipped: []string{}}
+		var paths []string
+		for _, name := range names { // all of this before the first copy
+			p := filepath.Join(dir, name)
+			st, err := os.Lstat(p)
 			if err != nil {
-				for _, f := range out {
-					_ = s.core.flows.Forget(context.WithoutCancel(ctx), f.ID)
-				}
-				return nil, err
+				return nil, files.ErrUnavailable
 			}
-			out = append(out, f)
+			if !slices.Contains(in.endings, strings.ToLower(filepath.Ext(name))) || st.Size() > in.most {
+				out.Skipped = append(out.Skipped, name)
+			} else {
+				paths = append(paths, p)
+			}
+		}
+		if len(paths) > in.max {
+			return nil, flow.Fail("files_many", "max", strconv.Itoa(in.max))
+		}
+		if out.Files, err = s.core.takeAll(ctx, id, node, paths, in.endings, in.most); err != nil {
+			return nil, err
 		}
 		return out, nil
 	})
+}
+
+// fileNode is what an input node of a stored workflow takes.
+type fileNode struct {
+	endings []string
+	many    bool
+	max     int   // the most files of a list
+	most    int64 // the most bytes of one
+}
+
+// fileNode finds the node in the stored workflow. With folder set, only a node that allows a whole folder counts.
+func (s *WorkflowService) fileNode(ctx context.Context, call, id, node string, folder bool) Result[fileNode] {
+	return with(s.core, call, func() (fileNode, error) {
+		var in fileNode
+		w, err := s.core.flows.Get(ctx, id, 0)
+		if err != nil {
+			return in, err
+		}
+		for _, n := range w.Nodes {
+			if raw, ok := s.core.nodes.Settings(n); ok && n.ID == node {
+				set := flow.Settings(raw)
+				if in.endings, in.many, in.most, ok = nodes.Takes(n.Type, set, s.core.models.Reads(ctx)); ok && (!folder || set.On("folder")) {
+					in.max = int(set.Number("max"))
+					return in, nil
+				}
+			}
+		}
+		return in, flow.ErrNoNode
+	})
+}
+
+// takeAll takes copies of the chosen files, all of them or none, and tells the page how far it is.
+func (c *Core) takeAll(ctx context.Context, id, node string, paths, endings []string, most int64) ([]flow.FileRef, error) {
+	ctx, stop := c.whileListening(ctx) // closing the app must not wait for a large copy
+	defer stop()
+	before := c.flows.Picked()
+	out := []flow.FileRef{}
+	for i, p := range paths {
+		f, err := c.take(ctx, p, endings, most, func(done, size int64) {
+			c.emit("workflow.copying", Copying{id, node, filepath.Base(p), i + 1, len(paths), done, size})
+		})
+		if err != nil {
+			for _, f := range out {
+				if !before[f.ID] { // the same content may stand in a form already
+					_ = c.flows.Forget(context.WithoutCancel(ctx), f.ID)
+				}
+			}
+			return nil, err
+		}
+		out = append(out, f)
+	}
+	return out, nil
 }
 
 // take copies a file that was chosen in the system's dialog into the app.

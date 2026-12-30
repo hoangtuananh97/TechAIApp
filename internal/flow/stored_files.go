@@ -10,6 +10,7 @@ import (
 	"errors"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path"
 	"regexp"
@@ -237,6 +238,13 @@ func (e *Engine) Import(ctx context.Context, name string, from io.Reader, size i
 		delete(e.held, f.ID)
 	}
 	return f, nil
+}
+
+// Picked returns the files that were chosen and that no run has taken yet.
+func (e *Engine) Picked() map[string]bool {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	return maps.Clone(e.picked)
 }
 
 // Forget removes the copy of a file that was chosen, unless something else needs it.

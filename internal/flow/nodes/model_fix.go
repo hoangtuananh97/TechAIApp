@@ -14,6 +14,7 @@ import (
 	"localai/internal/grounding"
 	"localai/internal/lang"
 	"localai/internal/llm"
+	"localai/internal/parsers"
 )
 
 func aiFix(source llm.Source) flow.Definition {
@@ -397,7 +398,7 @@ func (f *fixer) refuse(before, after string) string {
 		return lang.T("đổi cả chữ")
 	}
 	// One word of a short line may always change, but never most of the line.
-	if most := max(int(f.most*float64(len(a))), min(4, len(a)/2)); len(b) == 0 || distance(a, b) > most || len([]rune(after)) > len([]rune(before))*3/2+10 {
+	if most := max(int(f.most*float64(len(a))), min(4, len(a)/2)); len(b) == 0 || parsers.Distance(a, b) > most || len([]rune(after)) > len([]rune(before))*3/2+10 {
 		return lang.T("đổi quá nhiều")
 	}
 	if f.heard {
@@ -425,25 +426,4 @@ func numbersIn(s string) (out []string) {
 		}
 	}
 	return out
-}
-
-// distance is the number of letters that were added, taken away or changed.
-func distance(a, b []rune) int {
-	row := make([]int, len(b)+1)
-	for j := range row {
-		row[j] = j
-	}
-	for i := range a {
-		last := row[0]
-		row[0] = i + 1
-		for j := range b {
-			cost := last
-			if a[i] != b[j] {
-				cost++
-			}
-			last = row[j+1]
-			row[j+1] = min(cost, row[j]+1, row[j+1]+1)
-		}
-	}
-	return row[len(b)]
 }

@@ -43,8 +43,8 @@ function Form({ view, until, title, onClose }: { view: WorkflowView; until?: str
   const fields = (view.form ?? []).filter(({ node }) => !until || leadsTo(graph, node, until)).flatMap((one) => readField(one, store.state.drawing.cards[one.node]?.title ?? '') ?? []);
   const errorOf = (node: string) => problems.find((one) => one.node === node)?.message_vi;
   const others = problems.filter((one) => !one.warning && !fields.some(({ node }) => node === one.node));
-  const fill = (node: string, value: unknown) => {
-    workflows.fill(graph.id, node, value);
+  const fill = (node: string, how: (now: unknown) => unknown) => {
+    workflows.fill(graph.id, node, how);
     setProblems((now) => now.filter((one) => one.node !== node));
   };
   const start = () =>
@@ -57,7 +57,7 @@ function Form({ view, until, title, onClose }: { view: WorkflowView; until?: str
     <Dialog wide title={title} text={fields.length ? t('flow.run_text') : t('flow.run_text_none')} first={first} onClose={onClose} footer={<><Button onClick={onClose}>{t('common.cancel')}</Button><Button ref={first} variant="primary" icon={Play} loading={busy} onClick={start}>{t('flow.run')}</Button></>}>
       <div className="flex flex-col gap-4 text-text-primary">
         {others.length > 0 && <Note tone="warn" icon={Info} title={t('flow.repair_here')}>{others.slice(0, 6).map((one, i) => <span key={i} className="block">{one.message_vi}</span>)}</Note>}
-        {fields.map((field) => (field.control === 'files' ? <FileField key={field.node} workflow={graph.id} field={field} value={values[field.node]} error={errorOf(field.node)} onChange={(value) => fill(field.node, value)} /> : <FormFieldRow key={field.node} field={field} value={shownValue(field, values)} error={errorOf(field.node)} onChange={(value) => fill(field.node, value)} />))}
+        {fields.map((field) => (field.control === 'files' ? <FileField key={field.node} workflow={graph.id} field={field} value={values[field.node]} error={errorOf(field.node)} onChange={(how) => fill(field.node, how)} /> : <FormFieldRow key={field.node} field={field} value={shownValue(field, values)} error={errorOf(field.node)} onChange={(value) => fill(field.node, () => value)} />))}
       </div>
     </Dialog>
   );

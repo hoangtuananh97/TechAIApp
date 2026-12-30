@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 	"testing"
 
@@ -179,5 +180,20 @@ func TestCleanName(t *testing.T) {
 		if got, err := CleanName(bad); err == nil {
 			t.Errorf("%q gave %q", bad, got)
 		}
+	}
+}
+
+func TestBefore(t *testing.T) {
+	want := []string{"", "A.jpg", "a.jpg", "anh (1).jpg", "anh.jpg", "anh2.jpg", "Anh10.jpg", "anh010b.jpg", "anh99999999999999999999.jpg", "anh100000000000000000000.jpg", "ảnh1.jpg"}
+	got := slices.Clone(want)
+	slices.Reverse(got)
+	slices.SortFunc(got, func(a, b string) int {
+		if Before(a, b) {
+			return -1
+		}
+		return 1
+	})
+	if !slices.Equal(got, want) || Before("a", "a") {
+		t.Fatalf("%q", got)
 	}
 }

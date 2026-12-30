@@ -1,0 +1,17 @@
+{
+  "format": 1,
+  "id": "id-cards-to-table",
+  "rev": 1,
+  "name": "Ảnh căn cước thành bảng Excel",
+  "about": "Đọc cả thư mục ảnh căn cước rồi gom số, họ tên, quê quán, nơi thường trú vào một bảng Excel",
+  "icon": "scan-text",
+  "group": "Văn phòng",
+  "nodes": [
+    {"id": "files", "type": "in.files@1", "title": "Ảnh căn cước", "params": {"name": "Ảnh căn cước", "types": ["picture"], "max": 1000, "folder": true, "hint": "Chụp cả hai mặt. App tự ghép hai mặt theo số."}, "pos": [0, 0]},
+    {"id": "read", "type": "id.read@1", "title": "Đọc căn cước", "run": {"retry": 3, "pause_s": 15}, "pos": [300, 0]},
+    {"id": "table", "type": "id.table@1", "title": "Ghép hai mặt", "pos": [600, 0]},
+    {"id": "excel", "type": "table.write@1", "title": "Ghi ra Excel", "params": {"sheet": [{"text": "Căn cước"}]}, "pos": [900, 0]},
+    {"id": "show", "type": "out.show@1", "title": "Bảng căn cước", "params": {"name": "Bảng căn cước"}, "pos": [1200, 0]}
+  ],
+  "edges": ["files.f>read.f", "read.d>table.r", "files.f>table.f", "table.b>excel.b_1", "excel.f>show.v"]
+}

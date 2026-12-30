@@ -59,3 +59,37 @@ func TestDamagedBuiltInWorkflowsAreMended(t *testing.T) {
 		})
 	}
 }
+
+// Not every computer gets every workflow, and the data may come from another one.
+func TestABuiltInWorkflowThatThisComputerDoesNotGet(t *testing.T) {
+	r := newRig(t)
+	list := []*Workflow{graph(t, listOf("x")+","+showZ, "l.l>z.v"), graph(t, listOf("y")+","+showZ, "l.l>z.v")}
+	list[0].ID, list[1].ID = "one", "two"
+	if err := r.Provide(t.Context(), list); err != nil {
+		t.Fatal(err)
+	}
+	mine, err := r.Copy(t.Context(), "two", "")
+	if err != nil {
+		t.Fatal(err)
+	}
+	run := r.do(t, "two", StartOptions{}).ID
+	r.Close()
+	r.open(t)
+	if err := r.Provide(t.Context(), list[:1]); err != nil {
+		t.Fatal(err)
+	}
+	infos, err := r.List(t.Context())
+	if err != nil || len(infos) != 2 || slices.ContainsFunc(infos, func(i Info) bool { return i.ID == "two" || i.Base != "" }) {
+		t.Errorf("%+v %v", infos, err)
+	}
+	if v, err := r.View(t.Context(), run); err != nil || v.State != "done" {
+		t.Error(v, err)
+	}
+	r.do(t, mine.ID, StartOptions{})
+	if err := r.Provide(t.Context(), list); err != nil { // and back again
+		t.Fatal(err)
+	}
+	if infos, err = r.List(t.Context()); err != nil || len(infos) != 3 {
+		t.Errorf("%+v %v", infos, err)
+	}
+}

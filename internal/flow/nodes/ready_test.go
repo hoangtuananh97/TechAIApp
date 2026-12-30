@@ -191,6 +191,28 @@ func TestCVToTable(t *testing.T) {
 	}
 }
 
+// All three kinds of cards in one folder, and a photo that is broken. The names of the files do not say which sides belong together.
+func TestIDCardsToTable(t *testing.T) {
+	b := readyBench(t, idRead(cardReader{}))
+	var photos []string
+	for _, p := range [][2]string{{"10.jpg", "front"}, {"7.jpg", "barcode front"}, {"5.jpg", "new back"}, {"4.jpg", parsers.CodePicture}, {"2.jpg", "back"}, {"6.jpg", "barcode back"}, {"3.jpg", "new front"}} {
+		photos = append(photos, b.file(p[0], []byte(p[1])))
+	}
+	run := b.runs("id-cards-to-table", `{"files":[`+strings.Join(photos, ",")+`]}`)
+	b.until(run, "done")
+	want := strings.Join([]string{
+		"Căn cước: Số căn cước,Họ tên,Ngày sinh,Giới tính,Quốc tịch,Quê quán / Nơi đăng ký khai sinh,Nơi thường trú / Nơi cư trú,Ngày cấp,Ngày hết hạn,Đã đối chiếu,Cần xem lại,Tệp ảnh;",
+		"000190000018,NGUYỄN THỊ MẪU,1990-01-15,Nữ,Việt Nam,Xã Mẫu, Hà Nội,Số 1 Đường Mẫu, Hà Nội,2021-06-01,Không thời hạn,số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính,,2.jpg, 10.jpg;",
+		"000205000018,TRẦN VĂN THỬ,2005-02-20,Nam,Việt Nam,Phường Thử, Hà Nội,Số 2 Đường Mẫu, Hà Nội,2024-08-01,2045-02-20,số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính, ngày hết hạn,,3.jpg, 5.jpg;",
+		",,,,,,,,,,Không đọc được ảnh,4.jpg;",
+		",,,,,,,2019-03-05,,,Không biết của ai,6.jpg;",
+		"000088000018,LÊ VĂN MẪU,1988-10-10,Nam,Việt Nam,Xã Thử, Hà Nội,Số 3 Đường Mẫu, Hà Nội,,2028-10-10,,Thiếu mặt sau; Số căn cước chưa được xác nhận,7.jpg;",
+	}, " ")
+	if got := b.sheets(run, "show"); len(got) != 1 || got[0] != want {
+		t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
 func TestReportsFromTables(t *testing.T) {
 	seen, reply := "", ""
 	all, _ := allNodes(func(_, user string, _ bool) string { seen = user; return reply })

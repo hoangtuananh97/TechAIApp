@@ -1,6 +1,7 @@
 package files
 
 import (
+	"cmp"
 	"path"
 	"path/filepath"
 	"regexp"
@@ -72,4 +73,39 @@ func ShortName(words, other string) string {
 		return other
 	}
 	return out
+}
+
+// Before says whether the name a stands before b: the numbers inside count as numbers, and case does not count.
+func Before(a, b string) bool {
+	x, y := a, b
+	for x != "" && y != "" {
+		if digit(x[0]) && digit(y[0]) {
+			var m, n string
+			m, x = number(x)
+			n, y = number(y)
+			// Without leading zeros the longer number is the larger one, however long both are.
+			if c := cmp.Or(len(m)-len(n), strings.Compare(m, n)); c != 0 {
+				return c < 0
+			}
+			continue
+		}
+		r, i := utf8.DecodeRuneInString(x)
+		s, j := utf8.DecodeRuneInString(y)
+		if r, s = unicode.ToLower(r), unicode.ToLower(s); r != s {
+			return r < s
+		}
+		x, y = x[i:], y[j:]
+	}
+	if x != "" || y != "" {
+		return x == ""
+	}
+	return a < b
+}
+
+func digit(c byte) bool { return c >= '0' && c <= '9' }
+
+// number cuts the digits at the start of a name, without their leading zeros, from the rest.
+func number(s string) (digits, rest string) {
+	rest = strings.TrimLeft(s, "0123456789")
+	return strings.TrimLeft(s[:len(s)-len(rest)], "0"), rest
 }

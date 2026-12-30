@@ -50,9 +50,7 @@ func (c *Core) openWorkflows(ctx context.Context) error {
 	if err != nil {
 		return err
 	}
-	if !parsers.ReadsScans() { // nothing else here tells where the words of a card stand
-		ready = slices.DeleteFunc(ready, func(w *flow.Workflow) bool { return w.ID == "id-cards-to-table" })
-	}
+	ready = offered(ready, parsers.ReadsScans())
 	c.flows, err = flow.Open(ctx, flow.Options{
 		Store: c.store, Nodes: c.nodes, Heavy: c.heavy, Emit: c.emit,
 		KeepBytes: func() int64 { return int64(c.settings.Int("workflows.keep_gb")) * 1e9 },
@@ -69,6 +67,13 @@ func (c *Core) openWorkflows(ctx context.Context) error {
 		Repairs: func() int { return c.settings.Int("workflows.assistant_repairs") },
 	})
 	return c.flows.Provide(ctx, ready)
+}
+
+// offered leaves out the workflows that read ID cards when this computer cannot read words in a picture by itself: nothing else tells where the words stand.
+func offered(ready []*flow.Workflow, reads bool) []*flow.Workflow {
+	return slices.DeleteFunc(slices.Clone(ready), func(w *flow.Workflow) bool {
+		return !reads && slices.ContainsFunc(w.Nodes, func(n flow.Node) bool { return strings.HasPrefix(n.Type, "id.read@") })
+	})
 }
 
 // WorkflowService keeps workflows and runs them, one after the other in the background.

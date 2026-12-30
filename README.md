@@ -67,7 +67,7 @@ At the first start TechAIApp finds the processor, memory, graphics card and free
 
 Choose an Excel or CSV file and get a finished report with charts, tables and filters: sales, best sellers, customers, debts, cash and profit, stock, advertising, budget, work progress, attendance and pay, or any other table. The model matches the columns; the numbers are calculated by code, not by the model. Save it as a web page or a PDF.
 
-### 19 ready-made workflows
+### Ready-made workflows: 19 on the Mac, 18 on Windows and Linux
 
 ![The list of workflows](docs/images/workflows.webp)
 

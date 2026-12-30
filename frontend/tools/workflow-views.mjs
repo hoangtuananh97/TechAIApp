@@ -79,6 +79,7 @@ export const WORKFLOW_VIEWS = [
   ['workflow-list-all', flows({ graphs: [...ALL_READY, mine()] }), open],
   ['workflow-list-reports', flows({ graphs: [...ALL_READY, mine()] }), list((page) => button(page, 'Dùng Báo cáo công việc').scrollIntoViewIfNeeded())],
   ['workflow-list-all-below', flows({ graphs: [...ALL_READY, mine()] }), list((page) => button(page, 'Dùng Làm phụ đề cho video').scrollIntoViewIfNeeded())],
+  ['workflow-list-cards', flows({ graphs: [...ALL_READY, mine()] }), list((page) => button(page, `Dùng ${CARDS.name}`).scrollIntoViewIfNeeded())],
   ['workflow-restore', flows(), list(async (page) => { await more(page, MINE); await page.getByRole('menuitem', { name: 'Khôi phục bản gốc' }).click(); })],
   ['workflow-list-empty', flows({ graphs: [MEETING, TO_TABLE] }), open],
   ['workflow-list-failed', { ...flows(), refuse: { 'WorkflowService.List': 'Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.' } }, open],
@@ -109,7 +110,7 @@ export const WORKFLOW_VIEWS = [
     await folder(page);
     await sendEvent(page, 'workflow.copying', { workflow: CARDS.id, node: 'files', name: SIDES[11].name, file: 12, files: 25, done: 1_200_000, size: SIDES[11].size });
   }],
-  ['workflow-cards-done', cards({ runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] }), last(CARDS.name)],
+  ['workflow-cards-done', cards({ outputs: { show: { result: { kind: 'file', data: { id: 'cards.xlsx', name: 'Căn cước.xlsx', size: 9_400 } } } }, runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] }), last(CARDS.name)],
   ['workflow-running', flows({ runs: [RUNS.running] }), async (page) => {
     await use(READY)(page); // a run that goes on is opened by itself
     await page.waitForTimeout(250);

@@ -12,6 +12,7 @@ import (
 	"time"
 
 	"localai/internal/flow"
+	"localai/internal/flow/nodes"
 	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
 	"localai/internal/parsers"
@@ -358,5 +359,24 @@ func TestAPickThatFailsKeepsWhatWasChosenBefore(t *testing.T) {
 		if !v.OK || v.Data.State == "failed" || time.Now().After(end) {
 			t.Fatalf("%+v %+v", v.Data, v.Error)
 		}
+	}
+}
+
+func TestAWorkflowThatReadsCardsNeedsAReader(t *testing.T) {
+	all, err := nodes.Ready()
+	if err != nil {
+		t.Fatal(err)
+	}
+	cards := func(w *flow.Workflow) bool {
+		return slices.ContainsFunc(w.Nodes, func(n flow.Node) bool { return strings.HasPrefix(n.Type, "id.read@") })
+	}
+	if !slices.ContainsFunc(all, cards) {
+		t.Fatal("no workflow reads cards")
+	}
+	if got := offered(all, true); !slices.Equal(got, all) {
+		t.Error(len(got), "workflows with a reader")
+	}
+	if got := offered(all, false); !slices.Equal(got, slices.DeleteFunc(slices.Clone(all), cards)) {
+		t.Error(len(got), "workflows without a reader")
 	}
 }

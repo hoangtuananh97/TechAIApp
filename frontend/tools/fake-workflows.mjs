@@ -32,7 +32,10 @@ export const mine = (more = {}) => ({
   ...more,
 });
 
-const ENDINGS = { 'in.media': ['.mp3', '.m4a', '.wav', '.mp4', '.mov'], 'in.files': ['.docx', '.pdf', '.xlsx', '.txt', '.md'], 'in.file': ['.xlsx', '.xls', '.csv'], 'in.image': ['.jpg', '.jpeg', '.png', '.webp'], 'in.images': ['.jpg', '.jpeg', '.png', '.webp'] };
+/** The endings of each choice in `types`, as in internal/flow/nodes/files.go. */
+const TYPES = { word: ['.docx'], pdf: ['.pdf'], excel: ['.xlsx', '.xlsm'], csv: ['.csv', '.tsv'], web: ['.html', '.htm'], text: ['.txt', '.md', '.markdown'], picture: ['.jpg', '.jpeg', '.png', '.webp'] };
+const ENDINGS = { 'in.media': ['.mp3', '.m4a', '.wav', '.mp4', '.mov'], 'in.file': ['.xlsx', '.xls', '.csv'], 'in.image': TYPES.picture, 'in.images': TYPES.picture };
+const endingsOf = (kind, { types }) => (kind === 'in.files' ? types.flatMap((one) => TYPES[one]) : ENDINGS[kind] ?? []);
 const reportOf = ({ edges }, { id }) => (edges.includes(`${id}.f>read.f`) && edges.includes('read.b>sum.b') ? { report: 'sum', table: 0 } : edges.includes(`${id}.f>read2.f`) && edges.includes('read2.b>sum.b2') ? { report: 'sum', table: 1 } : { report: '', table: 0 });
 function viewOf(graph, state) {
   const settingsOf = (node) => ({ ...Object.fromEntries((kindOf(node.type)?.settings ?? []).filter((one) => one.default !== undefined).map((one) => [one.id, one.default])), ...node.params });
@@ -40,7 +43,7 @@ function viewOf(graph, state) {
   return {
     source: BUILT_IN.includes(graph.id) ? 'builtin' : graph.id === 'imported' ? 'imported' : 'mine',
     graph,
-    form: nodes('form').map((node) => ({ node: node.id, type: node.type, settings: settingsOf(node), endings: ENDINGS[node.type.split('@')[0]] ?? [], many: /^in\.(files|images)/.test(node.type), max_size: 2_147_483_648, ...reportOf(graph, node) })),
+    form: nodes('form').map((node) => ({ node: node.id, type: node.type, settings: settingsOf(node), endings: endingsOf(node.type.split('@')[0], settingsOf(node)), many: /^in\.(files|images)/.test(node.type), max_size: 2_147_483_648, ...reportOf(graph, node) })),
     results: nodes('result').map((node) => ({ node: node.id, name: settingsOf(node).name })),
     problems: state.workflows.problems[graph.id] ?? [],
     pinned: state.workflows.pinned,

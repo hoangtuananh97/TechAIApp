@@ -380,3 +380,20 @@ func TestAWorkflowThatReadsCardsNeedsAReader(t *testing.T) {
 		t.Error(len(got), "workflows without a reader")
 	}
 }
+
+// Where the system does not read words in pictures, nothing of the ID cards is shown: no step and no workflow.
+func TestIDCardsAreShownOnlyWhereTheyCanBeRead(t *testing.T) {
+	c := New(filepath.Join(t.TempDir(), "LocalAI"))
+	c.System, c.Models = &desktop{}, &llmtest.Model{Size: 8192}
+	c.Open(t.Context())
+	defer c.Close()
+	s := NewWorkflowService(c)
+	for _, id := range []string{"id.read", "id.table"} {
+		if got := slices.ContainsFunc(s.ListNodes().Data, func(m flow.Manifest) bool { return strings.HasPrefix(m.Type, id) }); got != parsers.ReadsScans() {
+			t.Error(id, "is shown:", got)
+		}
+	}
+	if got := slices.ContainsFunc(s.List(t.Context()).Data, func(w flow.Info) bool { return w.ID == "id-cards-to-table" }); got != parsers.ReadsScans() {
+		t.Error("the workflow is shown:", got)
+	}
+}

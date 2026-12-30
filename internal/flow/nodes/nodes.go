@@ -30,8 +30,11 @@ type Reader interface {
 
 // WithFiles returns the nodes that take files or make them.
 func WithFiles(r Reader) []flow.Definition {
-	return []flow.Definition{inFile(), inFiles(), docRead(r), docWrite(), idRead(r), idTable(), tableRead(r), tableWrite()}
+	return []flow.Definition{inFile(), inFiles(), docRead(r), docWrite(), tableRead(r), tableWrite()}
 }
+
+// WithCards returns the nodes for photos of ID cards. They need a system that reads the words in pictures by itself.
+func WithCards(r Reader) []flow.Definition { return []flow.Definition{idRead(r), idTable()} }
 
 // Tables returns the nodes that turn tables into other tables.
 func Tables() []flow.Definition {

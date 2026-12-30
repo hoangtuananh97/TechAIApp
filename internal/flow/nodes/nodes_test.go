@@ -33,7 +33,7 @@ func registry(t *testing.T, more ...flow.Definition) *flow.Registry {
 		return out("b", v), nil
 	}}
 	w := &parsers.Worker{Program: os.Args[0], Args: []string{"worker"}, Limits: parsers.DefaultLimits}
-	usual := slices.DeleteFunc(slices.Concat(Basic(), WithFiles(w), Tables()), func(d flow.Definition) bool {
+	usual := slices.DeleteFunc(slices.Concat(Basic(), WithFiles(w), WithCards(w), Tables()), func(d flow.Definition) bool {
 		return slices.ContainsFunc(more, func(m flow.Definition) bool { return m.Type == d.Type })
 	})
 	r, err := flow.NewRegistry(slices.Concat(usual, more, []flow.Definition{fake})...)

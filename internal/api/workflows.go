@@ -43,7 +43,11 @@ func (c *Core) openWorkflows(ctx context.Context) error {
 	if worker.See != nil {
 		worker.See = ocr.With(func() llm.Source { return models })
 	}
-	if c.nodes, err = flow.NewRegistry(slices.Concat(nodes.Basic(), nodes.WithFiles(worker), nodes.WithPrinter(pdf.Maker{Worker: worker}), nodes.WithTranslation(c.desk.With(models)), nodes.WithSound(c.sounds), nodes.WithPictures(painter{c}, worker), nodes.Tables(), nodes.Reports(c.reports), nodes.WithModels(models))...); err != nil {
+	var cards []flow.Definition
+	if parsers.ReadsScans() { // else nobody shall see a step that cannot work here
+		cards = nodes.WithCards(worker)
+	}
+	if c.nodes, err = flow.NewRegistry(slices.Concat(nodes.Basic(), nodes.WithFiles(worker), cards, nodes.WithPrinter(pdf.Maker{Worker: worker}), nodes.WithTranslation(c.desk.With(models)), nodes.WithSound(c.sounds), nodes.WithPictures(painter{c}, worker), nodes.Tables(), nodes.Reports(c.reports), nodes.WithModels(models))...); err != nil {
 		return err
 	}
 	ready, err := nodes.Ready()

@@ -75,19 +75,23 @@ func idTable() flow.Definition {
 			for _, f := range idcard.Fields {
 				g.Columns = append(g.Columns, idcard.Title(f))
 			}
-			g.Columns = append(g.Columns, lang.T("Đã đối chiếu"), lang.T("Cần xem lại"), lang.T("Tệp ảnh"))
+			g.Columns = append(g.Columns, lang.T("Độ tin cậy (%)"), lang.T("Đã đối chiếu"), lang.T("Cần xem lại"), lang.T("Tệp ảnh"))
 			for _, r := range idcard.Merge(shots) {
-				var texts []string
-				for _, f := range idcard.Fields {
-					texts = append(texts, r.Values[f])
-				}
-				texts = append(texts, strings.Join(r.Checked, ", "), strings.Join(r.Look, "; "), strings.Join(r.Files, ", "))
-				row := make([]any, len(texts))
-				for i, t := range texts {
-					if t != "" { // what was not read stays an empty cell
-						row[i] = t
+				var row []any
+				add := func(text string) {
+					if text == "" { // what was not read stays an empty cell
+						row = append(row, nil)
+						return
 					}
+					row = append(row, text)
 				}
+				for _, f := range idcard.Fields {
+					add(r.Values[f])
+				}
+				row = append(row, float64(r.Sure))
+				add(strings.Join(r.Checked, ", "))
+				add(strings.Join(r.Look, "; "))
+				add(strings.Join(r.Files, ", "))
 				g.Rows = append(g.Rows, row)
 			}
 			return tables("b", g)

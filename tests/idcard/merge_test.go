@@ -46,7 +46,7 @@ func one(t *testing.T, shots ...idcard.Shot) idcard.Row {
 	t.Helper()
 	rows := idcard.Merge(shots)
 	if len(rows) != 1 {
-		t.Fatalf("%d rows: %q", len(rows), rows)
+		t.Fatalf("%d rows: %v", len(rows), rows)
 	}
 	return rows[0]
 }
@@ -66,7 +66,7 @@ func TestTwoSidesBecomeOneRow(t *testing.T) {
 	want := maps.Clone(front().Values)
 	want[idcard.Issued] = "2021-03-04"
 	if !maps.Equal(r.Values, want) || len(r.Values) != len(idcard.Fields) || !slices.Equal(r.Checked, allChecked) || !slices.Equal(r.Files, []string{"a.jpg", "b.jpg"}) {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
@@ -74,7 +74,7 @@ func TestTheZoneWins(t *testing.T) {
 	r := one(t, idcard.Shot{File: "a.jpg", Side: altered(both(), idcard.Born, "1990-01-16")})
 	looks(t, r, "Chữ in và dòng máy đọc khác nhau: Ngày sinh")
 	if r.Values[idcard.Born] != "1990-01-15" || slices.Contains(r.Checked, "ngày sinh") {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
@@ -84,7 +84,7 @@ func TestTheFirstDigitsHaveNoCheck(t *testing.T) {
 	r := one(t, idcard.Shot{File: "a.jpg", Side: s})
 	looks(t, r, "Số căn cước chưa được xác nhận", "Chữ in và dòng máy đọc khác nhau: Số căn cước")
 	if r.Values[idcard.Number] != fake || slices.Contains(r.Checked, "số căn cước") {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
@@ -92,14 +92,14 @@ func TestTheLastDigitsFollowTheZone(t *testing.T) {
 	r := one(t, idcard.Shot{File: "a.jpg", Side: altered(both(), idcard.Number, "000190000019")})
 	looks(t, r, "Số căn cước chưa được xác nhận", "Chữ in và dòng máy đọc khác nhau: Số căn cước")
 	if r.Values[idcard.Number] != fake {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
 func TestAWrongPrintedNumberIsNeverClean(t *testing.T) {
 	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: altered(front(), idcard.Number, "000190000019")}, {File: "b.jpg", Side: back()}})
 	if len(rows) != 2 || len(rows[0].Look) == 0 || len(rows[1].Look) == 0 {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 }
 
@@ -108,19 +108,19 @@ func TestAForeignBackStaysAlone(t *testing.T) {
 	b.Zone = nil
 	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: front()}, {File: "b.jpg", Side: b}})
 	if len(rows) != 2 {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 	looks(t, rows[0], "Thiếu mặt sau", "Số căn cước chưa được xác nhận")
 	looks(t, rows[1], "Không biết của ai")
 	if rows[1].Values[idcard.Issued] != "2021-03-04" {
-		t.Fatalf("%q", rows[1])
+		t.Fatalf("%v", rows[1])
 	}
 }
 
 func TestAFrontWithoutANumber(t *testing.T) {
 	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: altered(front(), idcard.Number, "")}, {File: "b.jpg", Side: altered(front(), idcard.Number, "")}})
 	if len(rows) != 2 {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 	for _, r := range rows {
 		looks(t, r, "Không đọc được đủ 12 số căn cước")
@@ -141,7 +141,7 @@ func TestOnlyTheZoneHasTheNumber(t *testing.T) {
 	// Born and sex come from the zone, the last day and the name do not.
 	want := map[idcard.Field]string{idcard.Number: fake, idcard.Born: "1990-01-15", idcard.Sex: "Nữ", idcard.Issued: "2021-03-04"}
 	if !maps.Equal(r.Values, want) || r.Checked != nil {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
@@ -160,7 +160,7 @@ func TestTheName(t *testing.T) {
 		s.Zone.Name = c.zone
 		r := one(t, idcard.Shot{File: "a.jpg", Side: s})
 		if r.Values[idcard.Name] != c.print || slices.Contains(r.Checked, "họ tên (chưa đối chiếu dấu)") != c.same {
-			t.Fatalf("%q %q: %q", c.print, c.zone, r)
+			t.Fatalf("%v %q: %v", c.print, c.zone, r)
 		}
 		if !c.same {
 			looks(t, r, "Chữ in và dòng máy đọc khác nhau: Họ tên")
@@ -173,11 +173,11 @@ func TestTheName(t *testing.T) {
 func TestTheSamePhotoTwice(t *testing.T) {
 	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: front()}, {File: "a (1).jpg", Side: front()}, {File: "b.jpg", Side: back()}})
 	if len(rows) != 1 {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 	looks(t, rows[0], "Có ảnh trùng")
 	if !slices.Equal(rows[0].Files, []string{"a (1).jpg", "a.jpg", "b.jpg"}) {
-		t.Fatalf("%q", rows[0])
+		t.Fatalf("%v", rows[0])
 	}
 }
 
@@ -186,7 +186,7 @@ func TestTheFullerPhotoIsUsed(t *testing.T) {
 	r := one(t, idcard.Shot{File: "a.jpg", Side: poor}, idcard.Shot{File: "b.jpg", Side: front()}, idcard.Shot{File: "c.jpg", Side: back()})
 	looks(t, r, "Các ảnh trùng khác nhau: Họ tên")
 	if r.Values[idcard.Name] != "NGUYỄN THỊ MẪU" || r.Values[idcard.Home] == "" {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 	// On a tie the first by name, and what differs in the zone is named too.
 	other := back()
@@ -194,7 +194,7 @@ func TestTheFullerPhotoIsUsed(t *testing.T) {
 	r = one(t, idcard.Shot{File: "a.jpg", Side: front()}, idcard.Shot{File: "c10.jpg", Side: other}, idcard.Shot{File: "c2.jpg", Side: back()})
 	looks(t, r, "Các ảnh trùng khác nhau: Ngày sinh")
 	if r.Values[idcard.Born] != "1990-01-15" {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 	// A picture with both sides counts for both.
 	looks(t, one(t, idcard.Shot{File: "a.jpg", Side: both()}, idcard.Shot{File: "b.jpg", Side: back()}), "Có ảnh trùng")
@@ -205,7 +205,7 @@ func TestTheTwoSidesReadDifferently(t *testing.T) {
 	r := one(t, idcard.Shot{File: "a.jpg", Side: other}, idcard.Shot{File: "b.jpg", Side: front()})
 	looks(t, r, "Các ảnh trùng khác nhau: Nơi thường trú / Nơi cư trú")
 	if r.Values[idcard.Home] != front().Values[idcard.Home] {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 	// Named once, however many pictures differ, and also when the pictures of each side agree.
 	for _, shots := range [][]idcard.Shot{
@@ -223,13 +223,13 @@ func TestTwoCardsOfOnePerson(t *testing.T) {
 	fresh.New = true
 	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: old}, {File: "b.jpg", Side: fresh}})
 	if len(rows) != 2 {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 	for _, r := range rows {
 		looks(t, r, "Người này có hai thẻ")
 	}
 	if rows[0].Values[idcard.Home] != "Số 1 Đường Mẫu, Hà Nội" || rows[1].Values[idcard.Home] != "Thôn Mới, Hà Nội" {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 	// Each still names the side it does not have.
 	b := back()
@@ -253,7 +253,7 @@ func TestForeverIsNotCompared(t *testing.T) {
 	r := one(t, idcard.Shot{File: "a.jpg", Side: altered(both(), idcard.Expires, idcard.Forever)})
 	looks(t, r)
 	if r.Values[idcard.Expires] != idcard.Forever || slices.Contains(r.Checked, "ngày hết hạn") {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
@@ -263,12 +263,12 @@ func TestTroubleStaysVisible(t *testing.T) {
 	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: nil}, {File: "b.jpg", Side: &idcard.Side{Trouble: idcard.NotACard}}, {File: "c.jpg", Side: many},
 		{File: "d.jpg", Side: &idcard.Side{Trouble: idcard.Unreadable}}})
 	if len(rows) != 4 {
-		t.Fatalf("%q", rows)
+		t.Fatalf("%v", rows)
 	}
 	for i, want := range []string{"Không đọc được ảnh", "Không phải căn cước", "Có nhiều thẻ trong một ảnh", "Không đọc được ảnh"} {
 		looks(t, rows[i], want)
 		if len(rows[i].Values) != 0 || rows[i].Checked != nil || len(rows[i].Files) != 1 {
-			t.Fatalf("%q", rows[i])
+			t.Fatalf("%v", rows[i])
 		}
 	}
 }
@@ -277,7 +277,7 @@ func TestRowsFollowTheNames(t *testing.T) {
 	shots := []idcard.Shot{{File: "anh10.jpg", Side: nil}, {File: "anh2.jpg", Side: nil}}
 	rows := idcard.Merge(shots)
 	if rows[0].Files[0] != "anh2.jpg" || rows[1].Files[0] != "anh10.jpg" || shots[0].File != "anh10.jpg" {
-		t.Fatalf("%q %v", rows, shots)
+		t.Fatalf("%v %v", rows, shots)
 	}
 }
 
@@ -298,7 +298,7 @@ func TestPhotosWithTheSameName(t *testing.T) {
 		t.Fatalf("got %q, want %q", got, want)
 	}
 	if r := one(t, idcard.Shot{File: "a.jpg", Side: back()}, idcard.Shot{File: "a.jpg", Side: front()}); !slices.Equal(r.Files, []string{"a.jpg", "a.jpg"}) || r.Look != nil {
-		t.Fatalf("%q", r)
+		t.Fatalf("%v", r)
 	}
 }
 
@@ -317,4 +317,38 @@ func TestSmallLettersAreToldInTheRow(t *testing.T) {
 	want := "Chữ trên ảnh nhỏ, xem lại tên và địa chỉ"
 	looks(t, one(t, idcard.Shot{File: "a.jpg", Side: small(front())}, idcard.Shot{File: "b.jpg", Side: back()}), want)
 	looks(t, one(t, idcard.Shot{File: "a.jpg", Side: front()}, idcard.Shot{File: "b.jpg", Side: small(back())})) // no name or address on this back
+}
+
+func TestHowSureARowIs(t *testing.T) {
+	small := func(s *idcard.Side) *idcard.Side { s.Small = true; return s }
+	shots := func(sides ...*idcard.Side) (out []idcard.Shot) {
+		for i, s := range sides {
+			out = append(out, idcard.Shot{File: fmt.Sprintf("%d.jpg", i), Side: s})
+		}
+		return out
+	}
+	newBack := &idcard.Side{Back: true, New: true, Values: map[idcard.Field]string{idcard.Home: "Số 1 Đường Mẫu, Hà Nội", idcard.Origin: "Xã Mẫu, Hà Nội", idcard.Issued: "2024-08-01", idcard.Expires: "2030-01-15"},
+		Zone: back().Zone}
+	for i, c := range []struct {
+		shots []idcard.Shot
+		want  int
+	}{
+		{shots(front(), back()), 96},                                          // 4 confirmed by the zone, 2 with a form of their own, 3 free texts
+		{shots(front()), 93},                                                  // the back is missing, but that says nothing about this photo
+		{shots(small(front())), 73},                                           // names and addresses in small letters
+		{shots(altered(front(), idcard.Home, "")), 82},                        // on the photo, but not read
+		{shots(altered(small(front()), idcard.Expires, "")), 61},              // like a small photo from a phone
+		{shots(altered(front(), idcard.Born, "1985-01-15")), 82},              // does not suit the number
+		{shots(altered(front(), idcard.Born, "1990-01-16"), back()), 90},      // print and zone differ
+		{shots(front(), altered(front(), idcard.Home, "Số 2 Đường Mẫu")), 88}, // two photos differ
+		{shots(newBack), 94},
+		{shots(&idcard.Side{Back: true, Values: map[idcard.Field]string{idcard.Issued: "2021-03-04"}}), 48}, // whose is it?
+		{shots(&idcard.Side{Values: map[idcard.Field]string{idcard.Number: fake}}), 12},                     // nothing but the number
+		{shots(nil), 0},
+		{shots(&idcard.Side{Trouble: idcard.NotACard, Values: map[idcard.Field]string{}}), 0},
+	} {
+		if got := one(t, c.shots...).Sure; got != c.want {
+			t.Errorf("%d: %d, want %d", i, got, c.want)
+		}
+	}
 }

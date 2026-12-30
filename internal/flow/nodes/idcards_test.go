@@ -107,7 +107,7 @@ func (b bench) cardRows(run string) (rows [][]string) {
 		b.t.Fatal(sheets, err)
 	}
 	for _, r := range sheets[0].Rows {
-		row := make([]string, 12)
+		row := make([]string, 13)
 		for i, c := range r.Cells {
 			row[i] = cellText(c)
 		}
@@ -117,7 +117,7 @@ func (b bench) cardRows(run string) (rows [][]string) {
 }
 
 // lone is the row of a photo that gives no values.
-func lone(why, file string) []string { return append(make([]string, 10), why, file) }
+func lone(why, file string) []string { return append(make([]string, 9), "0", "", why, file) }
 
 func (b bench) hasRows(run string, want ...[]string) {
 	b.t.Helper()
@@ -126,7 +126,7 @@ func (b bench) hasRows(run string, want ...[]string) {
 	}
 }
 
-var mau = []string{"000190000018", "NGUYỄN THỊ MẪU", "1990-01-15", "Nữ", "Việt Nam", "Xã Mẫu, Hà Nội", "Số 1 Đường Mẫu, Hà Nội", "2021-06-01", "Không thời hạn",
+var mau = []string{"000190000018", "NGUYỄN THỊ MẪU", "1990-01-15", "Nữ", "Việt Nam", "Xã Mẫu, Hà Nội", "Số 1 Đường Mẫu, Hà Nội", "2021-06-01", "Không thời hạn", "95",
 	"số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính", ""}
 
 func TestCardsBecomeATable(t *testing.T) {
@@ -135,7 +135,7 @@ func TestCardsBecomeATable(t *testing.T) {
 	b.until(run, "done")
 	b.hasRows(run, append(slices.Clone(mau), "anh 2.jpg, anh 10.jpg"))
 	if got, want := b.cardRows(run)[0], []string{"Số căn cước", "Họ tên", "Ngày sinh", "Giới tính", "Quốc tịch", "Quê quán / Nơi đăng ký khai sinh", "Nơi thường trú / Nơi cư trú",
-		"Ngày cấp", "Ngày hết hạn", "Đã đối chiếu", "Cần xem lại", "Tệp ảnh"}; !slices.Equal(got, want) {
+		"Ngày cấp", "Ngày hết hạn", "Độ tin cậy (%)", "Đã đối chiếu", "Cần xem lại", "Tệp ảnh"}; !slices.Equal(got, want) {
 		t.Errorf("%q", got)
 	}
 	// In Excel the number is a text, so its zeros stay, and a day is a date.
@@ -212,7 +212,7 @@ func TestAPhotoIsReadAgainOnlyOnce(t *testing.T) {
 		t.Error(v.Code, v.Errors)
 	}
 	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"),
-		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
+		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "95", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
 	if r.fronts.Load() != 2 {
 		t.Error(r.fronts.Load())
 	}
@@ -228,7 +228,7 @@ func TestAPhotoThatIsReadLater(t *testing.T) {
 		t.Error(v.Code)
 	}
 	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"),
-		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
+		[]string{"000190000018", "", "1990-01-15", "Nữ", "", "", "", "2021-06-01", "", "95", "", "Thiếu mặt trước; Số căn cước chưa được xác nhận", "b.jpg"})
 	r.busy.Store(false)
 	if err := b.Resume(t.Context(), run); err != nil {
 		t.Fatal(err)
@@ -298,7 +298,7 @@ func TestOnlyCardsArePutTogether(t *testing.T) {
 		if code != c.code {
 			t.Errorf("%s: %q", c.card, code)
 		}
-		if g, ok := res["b"].Grid(); c.code == "" && (!ok || len(g.Columns) != 12 || len(g.Rows) != 1 || g.Rows[0][0] != "000190000018" || g.Rows[0][1] != nil || g.Rows[0][11] != "a.jpg") {
+		if g, ok := res["b"].Grid(); c.code == "" && (!ok || len(g.Columns) != 13 || len(g.Rows) != 1 || g.Rows[0][0] != "000190000018" || g.Rows[0][1] != nil || g.Rows[0][12] != "a.jpg") {
 			t.Errorf("%+v", g)
 		}
 	}
@@ -310,7 +310,7 @@ func TestCardsInEnglish(t *testing.T) {
 	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodePicture)
 	b.until(run, "done")
 	rows := b.cardRows(run)
-	if got := rows[0]; got[0] != "ID number" || got[10] != "To check" || rows[2][10] != "The photo could not be read" {
+	if got := rows[0]; got[0] != "ID number" || got[11] != "To check" || rows[2][11] != "The photo could not be read" {
 		t.Errorf("%q", rows)
 	}
 	noVietnamese(t)

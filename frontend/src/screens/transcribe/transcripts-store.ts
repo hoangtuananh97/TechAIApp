@@ -114,6 +114,10 @@ export class TranscriptsStore extends Store<TranscriptsState> {
     if (this.state.shown?.id === id) this.hide();
   };
 
+  removeAll = async (ids: string[]) => {
+    for (const id of ids) await this.remove(id);
+  };
+
   private async change(answer: ReturnType<typeof TranscriptService.Pause>) {
     try {
       await unwrap(answer, false);

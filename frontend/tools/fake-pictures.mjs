@@ -10,7 +10,7 @@ export const moving = (id, total, done) => ({ model: id, state: 'running', code:
 
 const COFFEE = 'Ly cà phê sữa đá trên bàn gỗ, nắng sớm, phía sau có cây xanh, phong cách ấm áp';
 const ENGLISH = 'A clear glass of Vietnamese iced coffee with condensed milk on a light wooden table, early morning sunlight, green plants softly blurred behind, warm and cozy mood. Realistic photo, natural colours, no text, no logo.';
-export const drawing = (id, more = {}) => ({ id, batch: 'coffee', kind: 'make', words: COFFEE, english: ENGLISH, width: 1024, height: 1024, inputs: 0, state: 'done', code: '', ...more });
+export const drawing = (id, more = {}) => ({ id, batch: 'coffee', kind: 'make', words: COFFEE, english: ENGLISH, width: 1024, height: 1024, inputs: 0, state: 'done', code: '', created_at: Date.parse('2026-12-20T10:05:00+07:00') * 1000, ...more });
 export const coffees = (...states) => [1, 2, 3, 4].map((n) => drawing(`ai-coffee-${n}`, { state: states[n - 1] ?? 'done' }));
 export const OLD = [drawing('ai-pho', { batch: 'pho', words: 'Tô phở bò nóng, hành lá, chanh ớt để bên cạnh, nhìn từ trên xuống', width: 1280, height: 720 })];
 const edited = (id, words, inputs, more = {}) => drawing(id, { batch: id, kind: 'edit', words, inputs, ...more });

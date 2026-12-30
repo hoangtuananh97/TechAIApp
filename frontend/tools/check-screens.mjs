@@ -20,7 +20,10 @@ import { checkTranslate } from './check-translate.mjs';
 import { WEB_VIEWS } from './web-views.mjs';
 import { checkWeb } from './check-web.mjs';
 import { WORKFLOW_VIEWS } from './workflow-views.mjs';
-import { ALL_READY, fakeWorkflows } from './fake-workflows.mjs';
+import { ALL_READY, fakeWorkflows, run, RUNS } from './fake-workflows.mjs';
+import { coffees, fakePictures, GREEN, OLD } from './fake-pictures.mjs';
+import { fakeTranscripts, RECORDINGS } from './fake-transcripts.mjs';
+import { DOCUMENTS, failed, fakeTranslations } from './fake-translate.mjs';
 import { WELCOME_VIEWS } from './welcome-views.mjs';
 import { checkWelcome } from './check-welcome.mjs';
 import { checkWorkflows } from './check-workflows.mjs';
@@ -57,9 +60,22 @@ const problem = (code, message_vi) => ({ problem: { code, message_vi } });
 /** A Mac, which can also read ID cards. */
 const HOME = { workflows: fakeWorkflows({ graphs: ALL_READY }) };
 
+const past = (id, workflow, at, files, more) => run(id, workflow, 'done', { created_at: at, finished_at: new Date(Date.parse(at) + 95_000).toISOString(), options: { form: { files } }, ...more });
+const CARD = (n) => ({ id: `card-${n}`, name: `can-cuoc-${n}-mat-truoc.jpg`, size: 2_100_000 });
+/** Work of all kinds: some is over, some is not. */
+const WORKED = {
+  workflows: fakeWorkflows({ graphs: ALL_READY, runs: [past('cards', 'id-cards-to-table', '2026-12-29T16:40:00+07:00', Array.from({ length: 24 }, (_, i) => CARD(i + 1))), past('papers', 'documents-to-table', '2026-12-21T08:10:00+07:00', [CARD(1)], { state: 'cancelled' }), { ...RUNS.interrupted }] }),
+  translate: fakeTranslations({ documents: [DOCUMENTS.done, DOCUMENTS.paused, ...failed('no_model')] }),
+  transcripts: fakeTranscripts({ list: [RECORDINGS.done] }),
+  pictures: fakePictures({ make: { drawings: [...coffees(), ...OLD] }, edit: { drawings: [GREEN] } }),
+};
+const allRecent = (page) => page.getByRole('button', { name: 'Xem tất cả 8' }).click();
+
 /** name, what differs on the Go side, how to get there */
 const VIEWS = [
   ['start', HOME, async () => {}],
+  ['start-worked', WORKED, async () => {}],
+  ['start-worked-all', WORKED, async (page) => { await allRecent(page); await page.getByText('Đã làm gần đây').scrollIntoViewIfNeeded(); }],
   ['start-windows', { os: 'windows' }, async () => {}],
   ['start-search', HOME, async (page) => { await page.getByRole('textbox', { name: 'Tìm tính năng hoặc quy trình' }).fill('bang'); }],
   ['start-search-none', {}, async (page) => { await page.getByRole('textbox', { name: 'Tìm tính năng hoặc quy trình' }).fill('máy bay trực thăng'); }],

@@ -3,6 +3,7 @@ import { useState } from 'react';
 import type { Drawing } from '../../api/localai/internal/fashion';
 import { Button } from '../../components/button';
 import { Card } from '../../components/card';
+import { ClearAll } from '../../components/clear-all';
 import { useConfirm } from '../../components/confirm-dialog';
 import { IconButton } from '../../components/icon-button';
 import { FOCUS } from '../../lib/class-names';
@@ -11,24 +12,31 @@ import { useAction } from '../../lib/use-action';
 import { Frame } from '../fashion/picture';
 import { Drawn } from './drawn';
 import { usePicturesStore } from './pictures-context';
-import { isWaiting, type Work } from './pictures-store';
+import { isMade, type Work } from './pictures-store';
 
 const AT_ONCE = 8;
 
-/** What was made before, one picture for each order. */
-export function OlderOrders({ work, orders }: { work: Work; orders: Drawing[][] }) {
+/** Asks, then deletes all pictures of an order. */
+export function useRemoveOrder() {
   const store = usePicturesStore();
   const confirm = useConfirm();
   const { busy, run } = useAction();
-  const [most, setMost] = useState(AT_ONCE);
-  const done = orders.filter((all) => all.some(({ state }) => state === 'done') && !all.some(isWaiting));
-  if (!done.length) return null;
   const remove = async (all: Drawing[]) => {
     const yes = await confirm({ title: t('picture.remove_title', { n: String(all.length) }), text: t('picture.remove_text'), confirmLabel: t('picture.remove'), danger: true });
     if (yes) await run(() => store.remove(all));
   };
+  return { busy, remove };
+}
+
+/** What was made before, one picture for each order. */
+export function OlderOrders({ work, orders }: { work: Work; orders: Drawing[][] }) {
+  const store = usePicturesStore();
+  const { busy, remove } = useRemoveOrder();
+  const [most, setMost] = useState(AT_ONCE);
+  const done = orders.filter(isMade);
+  if (!done.length) return null;
   return (
-    <Card title={t('picture.older')}>
+    <Card title={t('picture.older')} actions={<ClearAll count={done.length} onClear={() => store.remove(done.flat())} />}>
       <ul className="grid grid-cols-[repeat(auto-fill,minmax(120px,1fr))] gap-3">
         {done.slice(0, most).map((all) => {
           const first = all.find(({ state }) => state === 'done')!;

@@ -1,10 +1,7 @@
-import { Activity, Info, Clapperboard, Shirt, TriangleAlert } from 'lucide-react';
+import { Info, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { View } from '../../api/localai/internal/models';
-import { Button } from '../../components/button';
-import { Card } from '../../components/card';
 import { LoadFailed } from '../../components/call-state';
-import { ListRow } from '../../components/list-row';
 import { Note } from '../../components/note';
 import { NothingFound, SearchField } from '../../components/search-field';
 import { StateIcon } from '../../components/state-icon';
@@ -15,23 +12,19 @@ import { t } from '../../lib/translate';
 import { useChatStore } from '../chat/chat-context';
 import { isBlank } from '../chat/draft';
 import { useFashion } from '../fashion/fashion-context';
-import { clipsOf, isWaiting, looksOf } from '../fashion/fashion-store';
 import type { Role } from '../models/model-actions';
 import { useModels, useModelsStore } from '../models/models-context';
 import { tellUnused } from '../models/unused-card';
-import { RecordingRow } from '../transcribe/recording-row';
 import { useSpeak } from '../speak/speak-context';
 import { usePictures } from '../pictures/pictures-context';
 import type { Work } from '../pictures/pictures-store';
-import { useTranscripts } from '../transcribe/transcripts-context';
-import { DocumentRow } from '../translate/document-row';
-import { useDocuments, type Tab } from '../translate/translate-context';
-import { WorkflowRuns } from '../workflows/workflow-runs';
+import type { Tab } from '../translate/translate-context';
 import { WorkflowCard } from '../workflows/workflow-card';
 import { useWorkflows, useWorkflowsStore } from '../workflows/workflows-context';
 import { CARDS_WORKFLOW, MEETING_WORKFLOW, PAPERS_WORKFLOW, type WorkflowsView } from '../workflows/workflows-view';
-import { isActive } from '../workflows/run-states';
 import { FirstStep } from './first-step';
+import { RecentWork } from './recent-work';
+import { Unfinished } from './unfinished';
 import { JobCard, type JobModel } from './job-card';
 import { JOB_GROUPS, jobOn, LOOKS, needsNvidia, type Job, type Look, type Opens } from './jobs';
 
@@ -77,12 +70,13 @@ export function StartScreen({ os, onNewChat, onReports, onPapers, onChat, onBots
       {view.status === 'failed' && <LoadFailed message={view.message} onRetry={() => void store.load()} />}
       {view.status === 'ready' && !view.data.engine_ready && <Note tone="muted" icon={Info} title={t('models.no_engine_title')}>{t('start.no_engine_text')}</Note>}
       {models && !models.some((model) => model.installed && model.roles.includes('chat')) && <FirstStep model={models.find((model) => model.best_for.includes('chat'))} />}
-      <Unfinished onWorkflow={onWorkflow} onFashion={onFashion} />
+      <Unfinished onWorkflow={onWorkflow} onTranscribe={onTranscribe} onFashion={onFashion} />
       <div className="mt-1 flex items-center gap-2.5">
         <h2 className="text-[20px] font-semibold leading-7 tracking-tight">{t('start.ask')}</h2>
         {unused && <StateIcon icon={TriangleAlert} tone="slow" label={`${unused.title}. ${unused.text}`} />}
       </div>
       <SearchField label={t('start.search')} value={query} onChange={setQuery} />
+      {!searching && <RecentWork onWorkflow={onWorkflow} onTranscribe={onTranscribe} onPictures={onPictures} />}
       {searching && foundJobs.length + foundWorkflows.length === 0 && <NothingFound query={query} />}
       {searching && foundJobs.length > 0 && (
         <section aria-labelledby="found-jobs" className="flex flex-col gap-2.5">
@@ -120,43 +114,4 @@ function jobModel({ models, engine_ready }: View, role: Role): JobModel {
   if (used) return { state: here, model: used };
   const best = models.find((model) => model.best_for.includes(role));
   return best ? { state: best.installed ? here : 'needed', model: best } : { state: 'none' };
-}
-
-const UNFINISHED = ['running', 'queued', 'paused', 'interrupted'];
-
-function Unfinished({ onWorkflow, onFashion }: Pick<Props, 'onWorkflow' | 'onFashion'>) {
-  const looks = useFashion(looksOf);
-  const dressing = looks.some(isWaiting);
-  const clips = useFashion(clipsOf);
-  const filming = clips.some(isWaiting);
-  const list = useDocuments((state) => state.list);
-  const sounds = useTranscripts((state) => state.list);
-  const items = list.status === 'ready' ? list.data.filter(({ state }) => UNFINISHED.includes(state)) : [];
-  const recordings = sounds.status === 'ready' ? sounds.data.filter(({ state }) => UNFINISHED.includes(state)) : [];
-  const flows = useWorkflows((state) => state.runs);
-  const working = Object.values(flows).flat().filter(({ state }) => isActive(state) || state === 'interrupted');
-  if (items.length + recordings.length + working.length === 0 && !dressing && !filming) return null;
-  return (
-    <Card title={t('start.unfinished')} icon={Activity}>
-      <ul>
-        {dressing && (
-          <li>
-            <ListRow icon={Shirt} tone="info" title={t('fashion.unfinished')} detail={t('fashion.made', { n: String(looks.filter(({ picture }) => picture).length), total: String(looks.length) })}>
-              <Button size="sm" onClick={onFashion}>{t('fashion.unfinished_open')}</Button>
-            </ListRow>
-          </li>
-        )}
-        {filming && (
-          <li>
-            <ListRow icon={Clapperboard} tone="info" title={t('fashion.film_unfinished')} detail={t('fashion.film_left', { n: String(clips.filter(isWaiting).length) })}>
-              <Button size="sm" onClick={onFashion}>{t('fashion.unfinished_open')}</Button>
-            </ListRow>
-          </li>
-        )}
-        <WorkflowRuns runs={working} onOpen={(id, run) => onWorkflow({ name: 'use', id, run })} />
-        {recordings.map((item) => <RecordingRow key={item.id} item={item} />)}
-        {items.map((item) => <DocumentRow key={item.id} item={item} />)}
-      </ul>
-    </Card>
-  );
 }

@@ -41,7 +41,7 @@ export function UseWorkflow({ id, run, tabs, onBack, onRun }: Props) {
       {!failed && (!view || kinds.status !== 'ready') && <div className="p-5"><Loading /></div>}
       {view && kinds.status === 'ready' && (
         shown
-          ? <RunPage key={shown} workflow={id} run={shown} manifests={kinds.data} onNew={() => onRun(null)} />
+          ? <RunPage key={shown} workflow={id} run={shown} manifests={kinds.data} onOpen={onRun} />
           : <FormPage view={view} manifests={kinds.data} working={working?.id} onRun={onRun}><EarlierRuns workflow={id} onOpen={onRun} /></FormPage>
       )}
     </main>

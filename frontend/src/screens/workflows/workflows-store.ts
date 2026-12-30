@@ -6,7 +6,7 @@ import { t } from '../../lib/translate';
 import type { WorkflowNodeMoved, WorkflowRunMoved } from '../../lib/use-app-event';
 import type { CallState } from '../../lib/use-call';
 import { ColumnsStore } from './columns-store';
-import type { FormValues } from './form-values';
+import { filesIn, type FormValues } from './form-values';
 import { byKind, readGraph, type Graph, type Manifests } from './graph';
 import { isActive, nodeMoved, runMoved } from './run-states';
 
@@ -21,7 +21,7 @@ export type WorkflowsState = {
   fractions: Record<string, Record<string, number>>;
   /** What all runs want to know. */
   questions: Question[];
-  /** What was filled in and not started yet, by workflow. */
+  /** What was filled in, by workflow. The files leave it when a run starts with them. */
   forms: Record<string, FormValues>;
   /** What this computer has for pictures and clips; null until it is known. */
   pictures: PictureNeed[] | null;
@@ -37,6 +37,8 @@ export class WorkflowsStore extends Store<WorkflowsState> {
   readonly columns = new ColumnsStore();
   private newest = 0;
   private asked = 0;
+  /** What the form of a workflow was filled with again, and the run it came from. */
+  private refilled: Record<string, { run: string; form: FormValues } | undefined> = {};
   /** Runs that moved while they were being loaded, so the answer may be old. */
   private loading = new Map<string, boolean>();
 
@@ -149,8 +151,34 @@ export class WorkflowsStore extends Store<WorkflowsState> {
 
   start = async (workflow: string, options: StartOptions) => {
     const { run, problems } = await unwrap(WorkflowService.Start(workflow, options), { run: '', problems: [] });
-    if (run) await Promise.all([this.loadRuns(workflow), this.loadView(run)]);
+    if (run) {
+      await Promise.all([this.loadRuns(workflow), this.loadView(run)]);
+      this.keepInForm(workflow, () => false); // the run has them now
+    }
     return { run, problems: problems ?? [] };
+  };
+  /** Leaves the files out of the form that are not to be kept, and everything else as it is. */
+  private keepInForm(workflow: string, keep: (file: string) => boolean) {
+    const form = this.state.forms[workflow];
+    if (!form) return;
+    const left = Object.entries(form).flatMap(([node, value]): [string, unknown][] => {
+      const files = filesIn(value);
+      if (files.every(({ id }) => keep(id))) return [[node, value]];
+      return Array.isArray(value) ? [[node, files.filter(({ id }) => keep(id))]] : [];
+    });
+    this.set({ forms: { ...this.state.forms, [workflow]: Object.fromEntries(left) } });
+  }
+  /** Files stand in the form that the person chose and did not run yet. */
+  hasOwnFiles = (workflow: string) => {
+    const form = this.state.forms[workflow];
+    return !!form && form !== this.refilled[workflow]?.form && Object.values(form).some((value) => filesIn(value).length > 0);
+  };
+  /** Fills in the form as it was for an earlier run. */
+  refill = async (workflow: string, run: string) => {
+    const { options } = must(await unwrap<RunView | null>(WorkflowService.View(run), null));
+    const form: FormValues = { ...options?.form };
+    this.refilled[workflow] = { run, form };
+    this.set({ forms: { ...this.state.forms, [workflow]: form } });
   };
   cancel = async (run: string) => void (await unwrap(WorkflowService.Cancel(run), false));
   resume = async (run: string) => void (await unwrap(WorkflowService.Resume(run), false));
@@ -164,6 +192,13 @@ export class WorkflowsStore extends Store<WorkflowsState> {
     await unwrap(WorkflowService.DeleteRun(run), false);
     const { [run]: _, ...views } = this.state.views;
     this.set({ views, runs: { ...this.state.runs, [workflow]: (this.state.runs[workflow] ?? []).filter(({ id }) => id !== run) } });
+    const from = this.refilled[workflow];
+    if (from?.run !== run) return;
+    const gone = new Set(Object.values(from.form).flatMap((value) => filesIn(value).map(({ id }) => id))); // they went with the run
+    this.keepInForm(workflow, (id) => !gone.has(id));
+  };
+  removeRuns = async (workflow: string, runs: string[]) => {
+    for (const run of runs) await this.removeRun(workflow, run);
   };
 
   /** Not "rename" in Go: a new version with another name. */

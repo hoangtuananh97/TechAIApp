@@ -42,6 +42,7 @@ const PEOPLE = { kind: 'table', data: {
   ]),
 } };
 const CARDS_DONE = cards({ outputs: { table: { b: PEOPLE }, show: { result: { kind: 'file', data: { id: 'cards.xlsx', name: 'Căn cước.xlsx', size: 9_400 } } } }, runs: [run('cards-done', CARDS.id, 'done', { options: { form: { files: SIDES } }, nodes: done(CARDS, { read: { items: 25, done: 25 } }) })] });
+const CARDS_MANY = cards({ ...CARDS_DONE.workflows, runs: [...CARDS_DONE.workflows.runs, ...['done', 'cancelled', 'failed', 'done'].map((state, i) => run(`cards-${i}`, CARDS.id, state, { created_at: `2026-12-1${8 - i}T15:0${i}:00+07:00`, finished_at: `2026-12-1${8 - i}T15:0${i + 1}:20+07:00`, options: { form: { files: SIDES.slice(i, i + 1 + (i % 3)) } } }))] });
 const folder = async (page) => { await use(CARDS.name)(page); await button(page, 'Chọn thư mục').click(); await page.waitForTimeout(200); };
 const MINE = 'Biên bản họp giao ban';
 const READY = 'Biên bản cuộc họp';
@@ -121,6 +122,12 @@ export const WORKFLOW_VIEWS = [
     await sendEvent(page, 'workflow.copying', { workflow: CARDS.id, node: 'files', name: SIDES[11].name, file: 12, files: 25, done: 1_200_000, size: SIDES[11].size });
   }],
   ['workflow-cards-done', CARDS_DONE, last(CARDS.name)],
+  ['workflow-cards-earlier', CARDS_MANY, async (page) => { await use(CARDS.name)(page); await button(page, /^Xem tất cả/).click(); }],
+  ['workflow-cards-earlier-below', CARDS_MANY, async (page) => { await last(CARDS.name)(page); await page.getByText('Lần chạy trước', { exact: true }).scrollIntoViewIfNeeded(); }],
+  ['workflow-cards-again', CARDS_MANY, async (page) => { await use(CARDS.name)(page); await button(page, /^Thêm tệp vào lần chạy/).first().click(); await button(page, 'Bỏ hết').waitFor(); }],
+  ['workflow-cards-again-ask', cards({ ...CARDS_MANY.workflows, folder: { files: [PHOTOS[0]], skipped: [] } }), async (page) => { await folder(page); await button(page, /^Thêm tệp vào lần chạy/).first().click(); }],
+  ['workflow-cards-gone', { ...CARDS_DONE, refuse: { 'WorkflowService.Outputs': 'Kết quả này không còn được lưu. Bạn hãy chạy lại nhé.' } }, last(CARDS.name)],
+  ['workflow-cards-clear', CARDS_MANY, async (page) => { await use(CARDS.name)(page); await button(page, 'Xoá tất cả').click(); }],
   ['workflow-cards-table', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, 'Xem nội dung').click(); await page.getByText('Bảng căn cước', { exact: true }).last().scrollIntoViewIfNeeded(); await page.waitForTimeout(300); }],
   ['workflow-cards-photos', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, SIDES[1].name).click(); await button(page, SIDES[0].name).scrollIntoViewIfNeeded(); await page.waitForTimeout(400); }],
   ['workflow-cards-photos-end', CARDS_DONE, async (page) => { await last(CARDS.name)(page); await button(page, 'Xem thêm 5').scrollIntoViewIfNeeded(); await page.waitForTimeout(200); }],

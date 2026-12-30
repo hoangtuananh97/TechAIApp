@@ -1,6 +1,7 @@
 package idcard_test
 
 import (
+	"fmt"
 	"maps"
 	"slices"
 	"strings"
@@ -259,11 +260,12 @@ func TestForeverIsNotCompared(t *testing.T) {
 func TestTroubleStaysVisible(t *testing.T) {
 	many := both() // the zone was read, but it is not used
 	many.Trouble, many.Values = idcard.ManyCards, map[idcard.Field]string{}
-	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: nil}, {File: "b.jpg", Side: &idcard.Side{Trouble: idcard.NotACard}}, {File: "c.jpg", Side: many}})
-	if len(rows) != 3 {
+	rows := idcard.Merge([]idcard.Shot{{File: "a.jpg", Side: nil}, {File: "b.jpg", Side: &idcard.Side{Trouble: idcard.NotACard}}, {File: "c.jpg", Side: many},
+		{File: "d.jpg", Side: &idcard.Side{Trouble: idcard.Unreadable}}})
+	if len(rows) != 4 {
 		t.Fatalf("%q", rows)
 	}
-	for i, want := range []string{"Không đọc được ảnh", "Không phải căn cước", "Có nhiều thẻ trong một ảnh"} {
+	for i, want := range []string{"Không đọc được ảnh", "Không phải căn cước", "Có nhiều thẻ trong một ảnh", "Không đọc được ảnh"} {
 		looks(t, rows[i], want)
 		if len(rows[i].Values) != 0 || rows[i].Checked != nil || len(rows[i].Files) != 1 {
 			t.Fatalf("%q", rows[i])
@@ -276,6 +278,27 @@ func TestRowsFollowTheNames(t *testing.T) {
 	rows := idcard.Merge(shots)
 	if rows[0].Files[0] != "anh2.jpg" || rows[1].Files[0] != "anh10.jpg" || shots[0].File != "anh10.jpg" {
 		t.Fatalf("%q %v", rows, shots)
+	}
+}
+
+// Photos from two folders can have the same name. They stay in the order they came, and are never taken for one.
+func TestPhotosWithTheSameName(t *testing.T) {
+	var shots []idcard.Shot
+	want := map[string][]string{}
+	for i := range 50 {
+		file, number := fmt.Sprintf("%d.jpg", i*7%5), fmt.Sprintf("0001900000%02d", i)
+		shots = append(shots, idcard.Shot{File: file, Side: altered(front(), idcard.Number, number)})
+		want[file] = append(want[file], number)
+	}
+	got := map[string][]string{}
+	for _, r := range idcard.Merge(shots) {
+		got[r.Files[0]] = append(got[r.Files[0]], r.Values[idcard.Number])
+	}
+	if !maps.EqualFunc(got, want, slices.Equal) {
+		t.Fatalf("got %q, want %q", got, want)
+	}
+	if r := one(t, idcard.Shot{File: "a.jpg", Side: back()}, idcard.Shot{File: "a.jpg", Side: front()}); !slices.Equal(r.Files, []string{"a.jpg", "a.jpg"}) || r.Look != nil {
+		t.Fatalf("%q", r)
 	}
 }
 

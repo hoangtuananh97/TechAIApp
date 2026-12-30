@@ -75,11 +75,14 @@ func checkedAs(f Field) string {
 // Merge puts the pictures of one card together. Only the number and the kind of card say which belong together.
 func Merge(shots []Shot) []Row {
 	shots = slices.Clone(shots)
-	slices.SortFunc(shots, func(a, b Shot) int {
-		if files.Before(a.File, b.File) {
+	slices.SortStableFunc(shots, func(a, b Shot) int { // photos from two folders can have the same name
+		switch {
+		case files.Before(a.File, b.File):
 			return -1
+		case files.Before(b.File, a.File):
+			return 1
 		}
-		return 1
+		return 0
 	})
 	type card struct {
 		number string
@@ -135,7 +138,7 @@ func rowOf(shots []Shot) Row {
 	look := func(why string) { row.Look = append(row.Look, why) }
 	first := shots[0].Side // a picture that gives no values is always alone
 	switch {
-	case first == nil:
+	case first == nil || first.Trouble == Unreadable:
 		look(lang.T("Không đọc được ảnh"))
 		return row
 	case first.Trouble == NotACard:

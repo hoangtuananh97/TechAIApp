@@ -96,6 +96,9 @@ func (f fakeReader) Plain(context.Context, parsers.Format, []byte) (string, erro
 	return string(f), nil
 }
 func (f fakeReader) Sheets(context.Context, []byte) ([]parsers.Sheet, error) { return nil, nil }
+func (f fakeReader) Words(context.Context, []byte) ([]parsers.Spot, int, error) {
+	return nil, 0, nil
+}
 
 func TestExcelThroughTheTableNodes(t *testing.T) {
 	b := start(t)

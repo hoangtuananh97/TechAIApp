@@ -1,0 +1,218 @@
+package nodes
+
+import (
+	"bytes"
+	"context"
+	"encoding/json"
+	"fmt"
+	"slices"
+	"strings"
+	"testing"
+
+	"github.com/xuri/excelize/v2"
+
+	"localai/internal/flow"
+	"localai/internal/parsers"
+)
+
+// cardPhotos are the lines on made-up photos, by what is in the file.
+var cardPhotos = map[string][]string{
+	"front": {"Số / No.: 000190000018", "Họ và tên / Full name: NGUYỄN THỊ MẪU", "Ngày sinh / Date of birth: 15/01/1990", "Giới tính / Sex: Nữ", "Quốc tịch / Nationality: Việt Nam",
+		"Quê quán / Place of origin: Xã Mẫu, Hà Nội", "Nơi thường trú / Place of residence: Số 1 Đường Mẫu, Hà Nội", "Có giá trị đến: Không thời hạn"},
+	"back":    {"Ngày, tháng, năm / Date, month, year: 01/06/2021", "IDVNM1900000185000190000018<<0", "9001158F3001156VNM<<<<<<<<<<<1", "NGUYEN<<THI<MAU<<<<<<<<<<<<<<<"},
+	"formula": {"Số / No.: 000190000018", "Họ và tên / Full name: =SUM(A)", "Nơi thường trú / Place of residence: =1+1"},
+}
+
+// cardReader reads those photos. Any other file fails with the code that is in it.
+type cardReader struct{ fakeReader }
+
+func (cardReader) Words(_ context.Context, file []byte) (lines []parsers.Spot, turned int, err error) {
+	texts, ok := cardPhotos[string(file)]
+	if !ok {
+		return nil, 0, &parsers.Error{Code: string(file)}
+	}
+	for i, text := range texts {
+		lines = append(lines, parsers.Spot{Text: text, Right: 900, Top: float64(40 * i), Bottom: float64(40*i + 30)})
+	}
+	return lines, 0, nil
+}
+
+const cardNodes = `{"id":"f","type":"in.files@1","params":{"types":["picture"]}},{"id":"r","type":"read.card@1"},{"id":"t","type":"id.table@1"},{"id":"w","type":"table.write@1"},` + showZ
+
+var cardWires = []string{"f.f>r.f", "r.d>t.r", "f.f>t.f", "t.b>w.b_1", "w.f>z.v"}
+
+// cardBench has the step that reads cards with the made-up photos, as read.card.
+func cardBench(t *testing.T) bench {
+	d := idRead(cardReader{})
+	d.Type = "read.card"
+	return start(t, d)
+}
+
+// readCards runs the photos through the steps. They come in pairs: a name and what is in the file.
+func (b bench) readCards(photos ...string) string {
+	b.t.Helper()
+	var files []string
+	for i := 0; i < len(photos); i += 2 {
+		files = append(files, b.file(photos[i], []byte(photos[i+1])))
+	}
+	return b.begin(`{"f":[`+strings.Join(files, ",")+`]}`, cardNodes, cardWires...)
+}
+
+// cardRows are the rows of the Excel file, the first with the names of the columns.
+func (b bench) cardRows(run string) (rows [][]string) {
+	b.t.Helper()
+	_, file := b.made(run, "z")
+	sheets, err := worker().Sheets(b.t.Context(), file)
+	if err != nil || len(sheets) != 1 {
+		b.t.Fatal(sheets, err)
+	}
+	for _, r := range sheets[0].Rows {
+		row := make([]string, 12)
+		for i, c := range r.Cells {
+			row[i] = cellText(c)
+		}
+		rows = append(rows, row)
+	}
+	return rows
+}
+
+// lone is the row of a photo that gives no values.
+func lone(why, file string) []string { return append(make([]string, 10), why, file) }
+
+func (b bench) hasRows(run string, want ...[]string) {
+	b.t.Helper()
+	if got := b.cardRows(run)[1:]; !slices.EqualFunc(got, want, slices.Equal) {
+		b.t.Errorf("got  %q\nwant %q", got, want)
+	}
+}
+
+var mau = []string{"000190000018", "NGUYỄN THỊ MẪU", "1990-01-15", "Nữ", "Việt Nam", "Xã Mẫu, Hà Nội", "Số 1 Đường Mẫu, Hà Nội", "2021-06-01", "Không thời hạn",
+	"số căn cước, họ tên (chưa đối chiếu dấu), ngày sinh, giới tính", ""}
+
+func TestCardsBecomeATable(t *testing.T) {
+	b := cardBench(t)
+	run := b.readCards("anh 10.jpg", "front", "anh 2.jpg", "back")
+	b.until(run, "done")
+	b.hasRows(run, append(slices.Clone(mau), "anh 2.jpg, anh 10.jpg"))
+	if got, want := b.cardRows(run)[0], []string{"Số căn cước", "Họ tên", "Ngày sinh", "Giới tính", "Quốc tịch", "Quê quán / Nơi đăng ký khai sinh", "Nơi thường trú / Nơi cư trú",
+		"Ngày cấp", "Ngày hết hạn", "Đã đối chiếu", "Cần xem lại", "Tệp ảnh"}; !slices.Equal(got, want) {
+		t.Errorf("%q", got)
+	}
+	// In Excel the number is a text, so its zeros stay, and a day is a date.
+	x := b.workbook(run)
+	sheet := x.GetSheetName(0)
+	if kind, err := x.GetCellType(sheet, "A2"); err != nil || kind != excelize.CellTypeSharedString && kind != excelize.CellTypeInlineString {
+		t.Error("the number is not a text", kind, err)
+	}
+	if shown, err := x.GetCellValue(sheet, "C2"); err != nil || shown != "15/01/1990" {
+		t.Error(shown, err)
+	}
+}
+
+func (b bench) workbook(run string) *excelize.File {
+	b.t.Helper()
+	_, file := b.made(run, "z")
+	x, err := excelize.OpenReader(bytes.NewReader(file))
+	if err != nil {
+		b.t.Fatal(err)
+	}
+	b.t.Cleanup(func() { _ = x.Close() })
+	return x
+}
+
+func TestOneBadPhotoDoesNotStopTheOthers(t *testing.T) {
+	b := cardBench(t)
+	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodePicture, "c.jpg", "back")
+	b.until(run, "done")
+	b.hasRows(run, append(slices.Clone(mau), "a.jpg, c.jpg"), lone("Không đọc được ảnh", "b.jpg"))
+}
+
+func TestOnlyBadPhotos(t *testing.T) {
+	b := cardBench(t)
+	run := b.readCards("a.jpg", parsers.CodePicture, "b.jpg", parsers.CodePixels, "c.jpg", parsers.CodeNoWords)
+	b.until(run, "done")
+	b.hasRows(run, lone("Không đọc được ảnh", "a.jpg"), lone("Không đọc được ảnh", "b.jpg"), lone("Không đọc được ảnh", "c.jpg"))
+}
+
+// The step says what went wrong with such a photo, and the table still has its name.
+func TestAPhotoThatStopsTheReader(t *testing.T) {
+	b := cardBench(t)
+	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodeTime, "c.jpg", "back", "d.jpg", parsers.CodeMemory, "e.jpg", parsers.CodeCrashed)
+	v := b.ends(run, "done")
+	var codes []string
+	for _, e := range v.Errors {
+		codes = append(codes, fmt.Sprint(e.Node, e.Item, e.Code))
+	}
+	if v.Code != "partial" || !slices.Equal(codes, []string{"r1" + parsers.CodeTime, "r3" + parsers.CodeMemory, "r4" + parsers.CodeCrashed}) {
+		t.Error(v.Code, codes)
+	}
+	b.hasRows(run, append(slices.Clone(mau), "a.jpg, c.jpg"), lone("Không đọc được ảnh", "b.jpg"), lone("Không đọc được ảnh", "d.jpg"), lone("Không đọc được ảnh", "e.jpg"))
+}
+
+func TestNoReaderIsAFailure(t *testing.T) {
+	b := cardBench(t)
+	v := b.ends(b.readCards("a.jpg", parsers.CodeScanned, "b.jpg", parsers.CodeScanned), "failed")
+	if v.Code != parsers.CodeScanned || slices.ContainsFunc(v.Nodes, func(n flow.NodeState) bool { return n.Node == "t" }) {
+		t.Errorf("%s %+v", v.Code, v.Nodes)
+	}
+}
+
+func TestANameIsNeverAFormula(t *testing.T) {
+	b := cardBench(t)
+	run := b.readCards("a.jpg", "formula")
+	b.until(run, "done")
+	x := b.workbook(run)
+	for cell, want := range map[string]string{"B2": "=SUM(A)", "G2": "=1+1"} {
+		shown, err := x.GetCellValue(x.GetSheetName(0), cell)
+		formula, bad := x.GetCellFormula(x.GetSheetName(0), cell)
+		if err != nil || bad != nil || shown != want || formula != "" {
+			t.Errorf("%s shows %q with the formula %q %v %v", cell, shown, formula, err, bad)
+		}
+	}
+}
+
+func TestNoPhotoGivesNoRow(t *testing.T) {
+	b := cardBench(t)
+	run := b.begin("", strings.Replace(cardNodes, `"in.files@1","params":{`, `"in.file@1","params":{"required":false,`, 1), cardWires...)
+	if v := b.until(run, "done"); !slices.ContainsFunc(v.Nodes, func(n flow.NodeState) bool { return n.Node == "t" && n.State == "skipped" }) {
+		t.Errorf("%+v", v.Nodes)
+	}
+}
+
+// Somebody can wire anything into the step that puts the cards together.
+func TestOnlyCardsArePutTogether(t *testing.T) {
+	file := flow.Value{Kind: flow.File, Data: json.RawMessage(`{"id":"x","name":"a.jpg"}`)}
+	for _, c := range []struct {
+		card, code string
+		files      int
+	}{
+		{`{"values":{"number":"000190000018","salary":"5"}}`, "", 1},
+		{`{"values":{"number":"000190000018"}}`, "list_length", 2},
+		{`{"values":{"number":"12"}}`, "unexpected", 1},
+		{`{"values":{"number":5}}`, "unexpected", 1},
+		{`{"total":5}`, "unexpected", 1},
+		{`[1]`, "unexpected", 1},
+		{`null`, "unexpected", 1},
+	} {
+		v, _ := flow.NewValue(flow.JSON, json.RawMessage(c.card))
+		res, code := direct(t, idTable(), `{}`, map[string]flow.Value{"r": flow.ListValue(v), "f": flow.ListValue(slices.Repeat([]flow.Value{file}, c.files)...)})
+		if code != c.code {
+			t.Errorf("%s: %q", c.card, code)
+		}
+		if g, ok := res["b"].Grid(); c.code == "" && (!ok || len(g.Columns) != 12 || len(g.Rows) != 1 || g.Rows[0][0] != "000190000018" || g.Rows[0][1] != nil || g.Rows[0][11] != "a.jpg") {
+			t.Errorf("%+v", g)
+		}
+	}
+}
+
+func TestCardsInEnglish(t *testing.T) {
+	useEnglish(t)
+	b := cardBench(t)
+	run := b.readCards("a.jpg", "front", "b.jpg", parsers.CodePicture)
+	b.until(run, "done")
+	rows := b.cardRows(run)
+	if got := rows[0]; got[0] != "ID number" || got[10] != "To check" || rows[2][10] != "The photo could not be read" {
+		t.Errorf("%q", rows)
+	}
+	noVietnamese(t)
+}

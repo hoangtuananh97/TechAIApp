@@ -35,8 +35,9 @@ const Forever = "Không thời hạn"
 
 // Why a picture gives no values.
 const (
-	NotACard  = "not_a_card"
-	ManyCards = "many_cards"
+	NotACard   = "not_a_card"
+	ManyCards  = "many_cards"
+	Unreadable = "unreadable" // not from Read: there were no lines to give it
 )
 
 // Side is what one picture says. A picture may show both sides of a card.
@@ -46,7 +47,17 @@ type Side struct {
 	New     bool             `json:"new"`    // the card in use since 1/7/2024
 	Values  map[Field]string `json:"values"` // only what was found; days as 2006-01-02
 	Zone    *Zone            `json:"zone"`
-	Trouble string           `json:"trouble"` // "", NotACard or ManyCards; then Values is empty
+	Trouble string           `json:"trouble"` // "", or why there are no values; then Values is empty
+}
+
+// Valid says whether a Side that was data in between is still like one from Read. Merge relies on the form of its values.
+func (s *Side) Valid() bool {
+	if s.Values == nil || !slices.Contains([]string{"", NotACard, ManyCards, Unreadable}, s.Trouble) {
+		return false
+	}
+	return !slices.ContainsFunc(Fields, func(f Field) bool {
+		return !f.free() && (formed(f, s.printed(f)) != s.printed(f) || formed(f, s.zoned(f)) != s.zoned(f))
+	})
 }
 
 const (

@@ -59,7 +59,7 @@ At the first start TechAIApp finds the processor, memory, graphics card and free
 - It shows what it wants to change in a file and waits for your OK. The old version is kept.
 - Search the web when you switch it on. Each new website is asked for first.
 - Speak instead of typing, and have answers read aloud in Vietnamese.
-- Create your own assistants with their own instructions and knowledge, starting from seven templates.
+- Create your own assistants with their own instructions, starting from seven templates. Give them knowledge bases, and their answers show which document each point comes from.
 
 ### Reports from your spreadsheets
 

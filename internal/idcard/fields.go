@@ -136,7 +136,7 @@ func Read(lines []parsers.Spot) Side {
 		clear(s.Values)
 	}
 	if s.Front && s.Trouble == "" && s.Values[Number] == "" {
-		if n := p.lone(); suited(n, s.Values[Born], s.Values[Sex]) && !unsure[Born] && !unsure[Sex] {
+		if n := p.lone(s.Values[Born], s.Values[Sex]); n != "" && !unsure[Born] && !unsure[Sex] {
 			s.Values[Number] = n
 		}
 	}
@@ -148,29 +148,33 @@ func Read(lines []parsers.Spot) Side {
 
 var twelve = regexp.MustCompile(`(?:^|[^\d\s])\s*(\d(?:\s*\d){11})[\s.,]*$`)
 
+// behindDigits is the same behind a label that was read as digits; then only a gap tells where the number begins.
+var behindDigits = regexp.MustCompile(`\d\s+(\d{12})[\s.,]*$`)
+
 // lone is the only number of 12 digits at the end of a line, whatever stands in front of it; "" when there is none or another one.
-func (p page) lone() (out string) {
+// A birth year or a sex that does not suit it speaks against it. When the label was read as digits too, one of them has to speak for it.
+func (p page) lone(born, sex string) (out string) {
 	for _, l := range p {
-		m := twelve.FindStringSubmatch(l.Text)
+		m, clear := twelve.FindStringSubmatch(l.Text), true
 		if m == nil {
+			m, clear = behindDigits.FindStringSubmatch(l.Text), false
+		}
+		if m == nil || !clear && born == "" && sex == "" {
 			continue
 		}
 		n := formed(Number, m[1])
+		if n == "" {
+			continue
+		}
+		if yearFits, sexFits := suits(n, born, sex); !yearFits || !sexFits {
+			continue
+		}
 		if out != "" && n != out {
 			return ""
 		}
 		out = n
 	}
 	return out
-}
-
-// suited says whether the birth year and the sex on the card confirm a number that no label tells. Each has to be there.
-func suited(number, born, sex string) bool {
-	if number == "" || born == "" || sex == "" {
-		return false
-	}
-	yearFits, sexFits := suits(number, born, sex)
-	return yearFits && sexFits
 }
 
 func small(lines []parsers.Spot) bool {
@@ -349,7 +353,7 @@ func (l *line) unlabelled() string {
 }
 
 // slash is what stands between the two halves of a label. On a small photo it is read as a letter.
-var slash = regexp.MustCompile(`^\s*(/|[Il|!i]\s)`)
+var slash = regexp.MustCompile(`^\s*(/|[Il|!i(]\s)`)
 
 // halfIn says whether a text goes on with the other half of the label, read too badly to be found: "Họ và tên" + "/ Fu11 name:".
 func (m mark) halfIn(text string) bool { return len(m.texts) == 1 && slash.MatchString(text) }
@@ -457,10 +461,13 @@ func formed(f Field, text string) string {
 		if f == Expires && parsers.Fold(text) == parsers.Fold(Forever) {
 			return Forever
 		}
-	case Sex:
-		for _, sex := range []string{"Nam", "Nữ"} {
-			if parsers.Fold(text) == parsers.Fold(sex) {
-				return sex
+	case Sex: // the next label stands on the same line, and may have been read too badly to be found; its value can be "Việt Nam"
+		words := strings.Fields(text)
+		for _, word := range words[:min(len(words), 3)] {
+			for _, sex := range []string{"Nam", "Nữ"} {
+				if parsers.Fold(strings.Trim(word, ":/.,")) == parsers.Fold(sex) {
+					return sex
+				}
 			}
 		}
 	case Name:

@@ -73,7 +73,7 @@ func (c *Chat) goOn(ctx context.Context, a *answer, m *Message, who Who, history
 			m.Text = a.before.Text
 			return nil
 		}
-		m.Text = references(m.Text, m.Sources)
+		m.cite(saidBefore(history, m.SeenFrom), m.Sources)
 		if len(m.Steps) == 0 { // otherwise the figures may come from what was looked up
 			withFile := slices.ContainsFunc(history, func(h Message) bool { return h.Seq >= m.SeenFrom && h.hasText() })
 			m.Doubts = append(slices.Clone(m.Doubts), doubts(fresh, ask.Messages, nil, withFile, clock.Now())...)

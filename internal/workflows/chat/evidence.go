@@ -73,8 +73,8 @@ func keepLines(result, question string, most int) string {
 
 // doubts names the figures of an answer that stand in nothing the model was given: the messages it saw, the files, and all results,
 // also those that no longer fitted. Without a file or a result there is nothing to compare with, and nothing is said.
-func doubts(text string, seen []llm.Message, results []string, withFile bool, now time.Time) []string {
-	if len(results) == 0 && !withFile {
+func doubts(text string, seen []llm.Message, results []string, material bool, now time.Time) []string {
+	if !material {
 		return nil
 	}
 	given := append([]string{lang.Day(now)}, results...)
@@ -82,6 +82,17 @@ func doubts(text string, seen []llm.Message, results []string, withFile bool, no
 		given = append(given, m.Content)
 	}
 	return grounding.New(given...).Missing(text)
+}
+
+// saidBefore is what the person wrote, as far as the model saw it. A figure in it is no invention.
+func saidBefore(history []Message, from int) string {
+	var out []string
+	for _, h := range history {
+		if h.Role == "user" && h.Seq >= from || h.Seq == history[len(history)-1].Seq {
+			out = append(out, h.Text)
+		}
+	}
+	return strings.Join(out, "\n")
 }
 
 func (m Message) hasText() bool {

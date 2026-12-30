@@ -36,16 +36,16 @@ func (c *Chat) compose(ctx context.Context, a *answer, m *Message, who Who, hist
 	ask := llm.Request{Temperature: temperature, Think: think}
 	if who.Tools != nil {
 		ask.Tools = who.Tools.List()
-		if who.Tools.HasFolders() || who.Tools.HasWeb() {
+		if who.Tools.HasFolders() || who.Tools.HasWeb() || who.Tools.HasKnowledge() {
 			ask.Temperature = steady
 		}
 		if who.Tools.HasFolders() {
 			ask.Think = true // small models ask where a file is instead of looking when they do not think first
 		}
 		defer func() {
-			m.Sources = append([]agent.Source{}, who.Tools.Sources()...)
-			if slices.ContainsFunc(m.Steps, onWeb) || slices.ContainsFunc(history, func(h Message) bool { return slices.ContainsFunc(h.Steps, onWeb) }) {
-				m.Text = references(m.Text, m.Sources)
+			numbered := func(s agent.Step) bool { return onWeb(s) || fromKnowledge(s) }
+			if slices.ContainsFunc(m.Steps, numbered) || slices.ContainsFunc(history, func(h Message) bool { return slices.ContainsFunc(h.Steps, numbered) }) {
+				m.cite(saidBefore(history, m.SeenFrom), who.Tools.Sources())
 			}
 		}()
 	}
@@ -54,6 +54,16 @@ func (c *Chat) compose(ctx context.Context, a *answer, m *Message, who Who, hist
 	question, steps := history[len(history)-1].Text, who.Steps
 	globe := who.Tools.Globe(ctx)
 	must := globe && asksForWeb(history) // small models talk about looking instead of doing it
+	own := 0                             // steps the app took by itself
+	if text := lookUpFor(history); text != "" && who.Tools.HasKnowledge() {
+		var result string
+		work, result = c.lookUp(ctx, a, m, who.Tools, text)
+		if ctx.Err() != nil {
+			return ctx.Err()
+		}
+		results, own = append(results, result), 1
+		grown(true)
+	}
 	for {
 		var got llm.Answer
 		pretends := false
@@ -73,8 +83,13 @@ func (c *Chat) compose(ctx context.Context, a *answer, m *Message, who Who, hist
 				if prompt, m.SeenFrom, err = fit(ctx, model, history, who.System, ask, tight); err != nil {
 					return err
 				}
+				if own > 0 && len(work) == 2 {
+					if err := leaveRoom(ctx, model, prompt, work, ask, room); err != nil {
+						return err
+					}
+				}
 			}
-			if err := shorten(ctx, model, prompt, work, results, question, ask, room); err != nil {
+			if err := shorten(ctx, model, prompt, work, results, m.Steps, question, ask, room); err != nil {
 				return err
 			}
 			if n := len(m.Steps); n > 0 && m.Steps[n-1].Tool == agent.WebRead && work[len(work)-1].Content != results[n-1] {
@@ -129,7 +144,7 @@ func (c *Chat) compose(ctx context.Context, a *answer, m *Message, who Who, hist
 				if !again {
 					left = min(left, free-got.PromptTokens-got.AnswerTokens)
 				}
-				must = must && call.Name == agent.GetTime // the clock is not what it has to look at
+				must = must && (call.Name == agent.GetTime || call.Name == agent.SearchKnowledge) // neither is what it has to look at
 				who.Tools.Fit(left)
 				results = append(results, c.step(ctx, a, m, who.Tools, call))
 				work = append(work, llm.Message{Role: "assistant", Content: got.Text, Thinking: got.Thinking, Calls: []llm.Call{call}},
@@ -141,7 +156,7 @@ func (c *Chat) compose(ctx context.Context, a *answer, m *Message, who Who, hist
 				if ctx.Err() != nil {
 					return ctx.Err()
 				}
-				if ask.NoCall = who.Tools.Tired(); !ask.NoCall && len(m.Steps) >= steps {
+				if ask.NoCall = who.Tools.Tired(); !ask.NoCall && len(m.Steps)-own >= steps {
 					ask.NoCall, m.Code = true, StepsEnded
 				}
 				continue
@@ -162,7 +177,7 @@ func (c *Chat) compose(ctx context.Context, a *answer, m *Message, who Who, hist
 			m.Code = NotSearched
 		}
 		withFile := slices.ContainsFunc(history, func(h Message) bool { return h.Seq >= m.SeenFrom && h.hasText() })
-		m.Doubts = doubts(references(m.Text, nil), prompt, results, withFile, clock.Now())
+		m.Doubts = doubts(references(m.Text, nil), prompt, results, withFile || slices.ContainsFunc(m.Steps, gave), clock.Now())
 		return nil
 	}
 }
@@ -184,13 +199,20 @@ func (c *Chat) with(ctx context.Context, role llm.Role, f func(llm.Model) error)
 
 // shorten takes the oldest results out of work until everything fits. The newest one, which the model has not used yet, is only cut.
 // Of a result that goes, the lines about the question stay while there is room for them.
-func shorten(ctx context.Context, model llm.Model, prompt, work []llm.Message, results []string, question string, ask llm.Request, room int) error {
+func shorten(ctx context.Context, model llm.Model, prompt, work []llm.Message, results []string, steps []agent.Step, question string, ask llm.Request, room int) error {
 	for _, lines := range []bool{true, false} {
 		for i := 1; i < len(work)-1; i += 2 {
 			ask.Messages = slices.Concat(prompt, work)
 			n, err := model.Count(ctx, ask)
 			if err != nil || n <= room {
 				return err
+			}
+			if lines && fromKnowledge(steps[i/2]) { // a piece goes as a whole, or it would stand under the number of another one
+				if less, ok := agent.Fewer(work[i].Content); ok {
+					work[i].Content = less
+					i -= 2 // until only the best one is left
+				}
+				continue
 			}
 			less := ""
 			if lines {
@@ -214,6 +236,12 @@ func shorten(ctx context.Context, model llm.Model, prompt, work []llm.Message, r
 		n, err := model.Count(ctx, ask)
 		if err != nil || n <= room || len(newest.Content) < 400 {
 			return err // Generate says when it is still too long
+		}
+		if fromKnowledge(steps[len(work)/2-1]) {
+			if less, ok := agent.Fewer(newest.Content); ok {
+				newest.Content = less
+				continue
+			}
 		}
 		newest.Content = strings.ToValidUTF8(newest.Content[:len(newest.Content)/2], "") + "\n…\n</tai_lieu>\n" + lang.T(cutShort)
 	}
@@ -285,6 +313,9 @@ func (m *Message) endSteps() {
 
 // looked says whether a step was about files or the web, and not only about the time.
 func looked(s agent.Step) bool { return s.Tool != agent.GetTime }
+
+// gave says whether a step gave something that an answer can be compared with.
+func gave(s agent.Step) bool { return !fromKnowledge(s) || s.Total > 0 }
 
 func onWeb(s agent.Step) bool { return agent.OnWeb(s.Tool) }
 

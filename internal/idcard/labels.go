@@ -21,7 +21,8 @@ const (
 )
 
 // newOnly are printed on the card in use since 1/7/2024 and on no older one. Either half of a label may be the one that is read.
-var newOnly = []string{newNumber, "personal identification number", "ho, chu dem va ten khai sinh", newHome, newOrigin, "place of birth"}
+// "Personal identification number" is not here: the back of a chip card says "Personal identification" in front of a scar or a mole.
+var newOnly = []string{newNumber, "ho, chu dem va ten khai sinh", newHome, newOrigin, "place of birth"}
 
 // label is a printed text that a field stands behind. A label without a field only ends the value above it.
 type label struct {

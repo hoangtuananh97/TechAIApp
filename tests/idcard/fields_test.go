@@ -97,10 +97,15 @@ func TestTheBackOfTheNewCard(t *testing.T) {
 
 func TestTheNewCardIsKnownByItsEnglishLabels(t *testing.T) {
 	back := []parsers.Spot{at("Place of residence:", 100, 100, 500), at("Place of birth:", 100, 180, 600), at("Date of issue: 01/08/2024", 100, 260, 700)}
-	front := []parsers.Spot{at("Personal identification number", 400, 180, 1000), at("000190000018", 400, 220, 700)}
-	for _, lines := range [][]parsers.Spot{back, front} {
-		if s := idcard.Read(lines); !s.New {
-			t.Error(s)
+	if s := idcard.Read(back); !s.New {
+		t.Error(s)
+	}
+}
+
+func TestAMoleDoesNotMakeAChipCardNew(t *testing.T) {
+	for _, text := range []string{"Đặc điểm nhân dạng / Personal identification: Nám má phải", "Đặc điểm nhân dạng / Personal identification: Nét ruồi C 1cm", "Personal identification: Nếp nhăn"} {
+		if s := idcard.Read([]parsers.Spot{at(text, 100, 100, 900), at(zone[0], 50, 500, 1000), at(zone[1], 50, 540, 1000), at(zone[2], 50, 580, 1000)}); s.New || !s.Back {
+			t.Error(text, s)
 		}
 	}
 }

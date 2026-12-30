@@ -181,6 +181,22 @@ func TestTheFilesOfOtherTables(t *testing.T) {
 	if p, err := d.View(ctx, r.Opened.Session, r.Query); err != nil || strings.Contains(p.HTML, "Xưởng gỗ") {
 		t.Error(err)
 	}
+	r, err = d.Reopen(ctx, id, loaded(main, "1", debts("Lan")), map[string]reports.Loaded{"payable": loaded("/tra.xlsx", "3", debts("Xưởng gỗ"))})
+	if err != nil || len(r.Lost) != 0 || r.Changed {
+		t.Fatalf("%+v %v", r, err)
+	}
+	if p, err := d.View(ctx, r.Opened.Session, r.Query); err != nil || !strings.Contains(p.HTML, "Xưởng gỗ") {
+		t.Error("the second file is back, so it is in the report again", err)
+	}
+	if _, err := d.Remove(ctx, r.Opened.Session, "payable"); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := d.View(ctx, r.Opened.Session, r.Query); err != nil {
+		t.Fatal(err)
+	}
+	if _, more, err := d.SeenFiles(ctx, id); err != nil || len(more) != 0 {
+		t.Error("the person left it out", more, err)
+	}
 }
 
 func TestWhatIsNotOnTheList(t *testing.T) {

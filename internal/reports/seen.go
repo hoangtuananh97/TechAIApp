@@ -180,9 +180,13 @@ func (d *Desk) Reopen(ctx context.Context, id string, main Loaded, more map[stri
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	for i, spec := range s.tpl.Tables {
-		_, extra := c.More[spec.ID]
-		if _, filled := s.at[spec.ID]; i > 0 && filled && !slices.Contains(c.Tables, spec.ID) || extra && more[spec.ID].Sheets == nil {
-			s.remove(spec.ID) // the person left it out, or its own file is gone
+		from, extra := c.More[spec.ID]
+		if _, filled := s.at[spec.ID]; i > 0 && filled && !extra && !slices.Contains(c.Tables, spec.ID) {
+			s.remove(spec.ID) // the person left it out
+		}
+		if extra && more[spec.ID].Sheets == nil {
+			s.remove(spec.ID)
+			s.from[spec.ID] = from // looked for again the next time: its disk may only be unplugged
 		}
 	}
 	for table, n := range s.at {

@@ -141,7 +141,11 @@ export class WorkflowsStore extends Store<WorkflowsState> {
 
   onAsking = () => void this.loadQuestions();
 
-  fill = (workflow: string, node: string, value: unknown) => this.set({ forms: { ...this.state.forms, [workflow]: { ...this.state.forms[workflow], [node]: value } } });
+  /** how: what a field gets, made from what stands in it now. */
+  fill = (workflow: string, node: string, how: (now: unknown) => unknown) => {
+    const form = this.state.forms[workflow];
+    this.set({ forms: { ...this.state.forms, [workflow]: { ...form, [node]: how(form?.[node]) } } });
+  };
 
   start = async (workflow: string, options: StartOptions) => {
     const { run, problems } = await unwrap(WorkflowService.Start(workflow, options), { run: '', problems: [] });

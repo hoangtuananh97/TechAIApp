@@ -17,7 +17,7 @@ import { useAction } from '../../lib/use-action';
 import { useAppEvent, type WorkflowCopying } from '../../lib/use-app-event';
 import { filesIn, type FormField } from './form-values';
 
-type Props = { workflow: string; field: FormField & { control: 'files' }; value: unknown; error?: string; onChange: (value: FileRef | FileRef[] | undefined) => void; /** What the chosen files still need. */ children?: ReactNode };
+type Props = { workflow: string; field: FormField & { control: 'files' }; value: unknown; error?: string; /** how: the new value, made from what stands there now. It is asked at once. */ onChange: (how: (now: unknown) => FileRef | FileRef[] | undefined) => void; /** What the chosen files still need. */ children?: ReactNode };
 
 /** So many files are drawn. Each photo among them starts a process that makes it small. */
 const DRAWN = 20;
@@ -32,43 +32,43 @@ export function FileField({ workflow, field: { node, name, hint, required, endin
   const byFolder = useAction();
   const busy = byFiles.busy || byFolder.busy;
   const files = filesIn(value);
-  /** What the last pick gave, when it was a folder. */
+  /** What the last pick gave. */
   const [last, setLast] = useState<PickedFolder | null>(null);
   const [copying, setCopying] = useState<WorkflowCopying | null>(null);
   useAppEvent('workflow.copying', useCallback((event: WorkflowCopying) => { if (event.workflow === workflow && event.node === node) setCopying(event); }, [workflow, node]));
-  // Go also forgets what no run needs by itself, so nobody has to hear when this fails.
-  const keep = (left: FileRef[]) => {
-    const gone = new Set(files.map(({ id }) => id));
-    left.forEach(({ id }) => gone.delete(id));
-    gone.forEach((id) => void unwrap(WorkflowService.ForgetFile(id), false).catch(() => {}));
-    onChange(many ? left : left[0]);
-  };
-  const add = (picked: FileRef[]) => {
-    if (!many) return keep(picked.slice(0, 1));
-    const all = [...new Map([...files, ...picked].map((file) => [keyOf(file), file])).values()];
-    if (all.length > files.length) keep(all);
-  };
-  const pickFiles = () => {
-    setCopying(null);
-    void byFiles.run(async () => {
-      const picked = await unwrap(WorkflowService.PickFiles(workflow, node), []);
-      if (picked.length === 0) return; // cancelled
-      setLast(null);
-      add(picked);
+  // Copying takes a while, and the list may have changed meanwhile: it is always made from what stands there now.
+  const keep = (how: (files: FileRef[]) => FileRef[]) => {
+    let gone: string[] = [];
+    onChange((now) => {
+      const files = filesIn(now);
+      const left = how(files);
+      gone = files.map(({ id }) => id).filter((id) => !left.some((one) => one.id === id));
+      return many ? left : left[0];
     });
+    // Go also forgets what no run needs by itself, so nobody has to hear when this fails.
+    new Set(gone).forEach((id) => void unwrap(WorkflowService.ForgetFile(id), false).catch(() => {}));
   };
-  const pickFolder = () => {
+  const add = (picked: FileRef[]) => keep((files) => (many ? [...new Map([...files, ...picked].map((file) => [keyOf(file), file])).values()] : picked.slice(0, 1)));
+  /** ask gives null when the person cancelled. */
+  const pick = async ({ run }: typeof byFiles, ask: () => Promise<PickedFolder | null>) => {
     setCopying(null);
-    void byFolder.run(async () => {
-      const picked = await unwrap(WorkflowService.PickFolderFiles(workflow, node), null);
-      if (!picked) return; // cancelled
+    const worked = await run(async () => {
+      const picked = await ask();
+      if (!picked) return;
       setLast(picked);
-      add(picked.files);
+      if (picked.files.length > 0) add(picked.files);
     });
+    if (!worked) setLast(null);
   };
+  const pickFiles = () =>
+    void pick(byFiles, async () => {
+      const picked = await unwrap(WorkflowService.PickFiles(workflow, node), []);
+      return picked.length > 0 ? { files: picked, skipped: [] } : null;
+    });
+  const pickFolder = () => void pick(byFolder, () => unwrap(WorkflowService.PickFolderFiles(workflow, node), null));
   const dropAll = () => {
     setLast(null);
-    keep([]);
+    keep(() => []);
   };
   const kinds = [...new Set(endings.map((ending) => ending.replace('.', '').toUpperCase()))];
   const about = [kinds.slice(0, 6).join(', ') + (kinds.length > 6 ? '…' : ''), t('flow.up_to', { size: formatBytes(max_size) })].filter(Boolean).join(' · ');
@@ -93,7 +93,7 @@ export function FileField({ workflow, field: { node, name, hint, required, endin
             <FileThumb file={file} />
             <b className="min-w-0 font-semibold [overflow-wrap:anywhere]">{file.name}</b>
             <span className="flex-1"><Pill>{formatBytes(file.size)}</Pill></span>
-            <IconButton size="sm" icon={X} label={t('flow.drop_file', { name: file.name })} disabled={busy} onClick={() => keep(files.filter((one) => one !== file))} />
+            <IconButton size="sm" icon={X} label={t('flow.drop_file', { name: file.name })} disabled={busy} onClick={() => keep((all) => all.filter((one) => keyOf(one) !== keyOf(file)))} />
           </div>
         ))}
         {files.length > DRAWN && <p className="px-3 text-caption text-text-muted">{t('flow.files_more', { n: formatCount(files.length - DRAWN) })}</p>}

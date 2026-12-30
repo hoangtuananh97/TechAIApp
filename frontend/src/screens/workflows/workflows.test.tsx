@@ -1,5 +1,5 @@
 import { act, fireEvent, render, screen } from '@testing-library/react';
-import { useState } from 'react';
+import { useSyncExternalStore } from 'react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Service from '../../api/localai/internal/api/workflowservice';
 import { FormNode } from '../../api/localai/internal/api';
@@ -45,14 +45,27 @@ describe('the files of a form', () => {
   const answer = <T,>(data: T) => Promise.resolve({ ok: true, data, error: null }) as never;
   const photo = (n: number, name = `anh-${n}.jpg`): FileRef => ({ id: `id-${n}`, name, size: 1000 });
   const photos = (n: number) => Array.from({ length: n }, (_, i) => photo(i + 1));
+  const many = field('in.files', { folder: true }, { many: true, endings: ['.jpg'], max_size: 9 });
+  const single = field('in.file', {}, { endings: ['.jpg'], max_size: 9 });
+  let store = new WorkflowsStore();
   const onChange = vi.fn();
-  type FilesField = FormField & { control: 'files' };
-  function Form({ of, start }: { of: FilesField; start: FileRef[] }) {
-    const [value, setValue] = useState<unknown>(start);
-    return <FileField workflow="w" field={of} value={value} onChange={(next) => { onChange(next); setValue(next); }} />;
+  const chosen = (of = many) => store.state.forms.w?.[of.node];
+  const choose = (value: unknown, of = many) => act(async () => store.fill('w', of.node, () => value));
+  function Form({ of }: { of: FormField & { control: 'files' } }) {
+    const { forms } = useSyncExternalStore(store.subscribe, () => store.state);
+    return <FileField workflow="w" field={of} value={forms.w?.[of.node]} onChange={(how) => { onChange(); store.fill('w', of.node, how); }} />;
   }
-  const show = (start: FileRef[] = [], settings: object = { folder: true }) =>
-    render(<ToastProvider><Form of={field('in.files', settings, { many: true, endings: ['.jpg'], max_size: 9 }) as FilesField} start={start} /></ToastProvider>);
+  const open = (of: FormField = many) => render(<ToastProvider><Form of={of as FormField & { control: 'files' }} /></ToastProvider>);
+  const show = (start: FileRef[] = []) => {
+    store.fill('w', many.node, () => start);
+    return open();
+  };
+  /** A dialog that gives its answer later. */
+  const later = (call: { mockImplementation: (how: () => never) => unknown }) => {
+    let give = (_: unknown) => {};
+    call.mockImplementation(() => new Promise((resolve) => { give = resolve; }) as never);
+    return (data: unknown) => act(async () => give({ ok: true, data, error: null }));
+  };
   const button = (name: string) => screen.getByRole<HTMLButtonElement>('button', { name });
   const press = (name: string) => act(async () => { fireEvent.click(button(name)); });
   const rows = () => screen.queryAllByRole('button', { name: /^Bỏ anh-/ }).map((one) => one.getAttribute('aria-label')?.slice(3));
@@ -61,12 +74,13 @@ describe('the files of a form', () => {
 
   beforeEach(() => {
     vi.resetAllMocks();
+    store = new WorkflowsStore();
     go.Thumb.mockImplementation(() => answer(''));
     go.ForgetFile.mockImplementation(() => answer(true));
   });
 
   it('offers a folder only where the workflow allows it', () => {
-    show([], {});
+    open(field('in.files', {}, { many: true }));
     button('Chọn các tệp');
     expect(screen.queryByRole('button', { name: 'Chọn thư mục' })).toBeNull();
   });
@@ -116,13 +130,12 @@ describe('the files of a form', () => {
   });
 
   it('lets only one button work at a time', async () => {
-    let give = (_: unknown) => {};
-    go.PickFolderFiles.mockImplementation(() => new Promise((resolve) => { give = resolve; }) as never);
+    const give = later(go.PickFolderFiles);
     show();
     await press('Chọn thư mục');
     const states = () => ['Chọn thư mục', 'Chọn các tệp'].map((name) => [button(name).disabled, button(name).getAttribute('aria-busy')]);
     expect(states()).toEqual([[true, 'true'], [true, null]]);
-    await act(async () => give({ ok: true, data: null, error: null }));
+    await give(null);
     expect(states()).toEqual([[false, null], [false, null]]);
   });
 
@@ -134,7 +147,7 @@ describe('the files of a form', () => {
     expect(go.Thumb).toHaveBeenCalledTimes(20);
     await press('Bỏ hết');
     expect(forgotten()).toEqual(photos(25).map(({ id }) => id));
-    expect(onChange).toHaveBeenLastCalledWith([]);
+    expect(chosen()).toEqual([]);
     expect(rows()).toEqual([]);
   });
 
@@ -168,12 +181,50 @@ describe('the files of a form', () => {
     go.PickFiles.mockImplementation(() => answer([photo(2), photo(2, 'anh-hai.jpg')]));
     show();
     await press('Chọn thư mục');
-    onChange.mockClear();
     await press('Chọn thư mục');
-    expect(onChange).not.toHaveBeenCalled();
+    expect(rows()).toEqual(['anh-1.jpg', 'anh-2.jpg']);
     await press('Chọn các tệp');
     expect(rows()).toEqual(['anh-1.jpg', 'anh-2.jpg', 'anh-hai.jpg']);
     expect(go.ForgetFile).not.toHaveBeenCalled();
+  });
+
+  it('says why a pick was refused, and keeps the list', async () => {
+    folderGives([photo(1)], ['a.heic']);
+    show();
+    await press('Chọn thư mục');
+    screen.getByText(/^Bỏ qua 1 tệp/);
+    go.PickFolderFiles.mockImplementation(() => Promise.resolve({ ok: false, data: null, error: { code: 'files_many', message_vi: 'Nhiều tệp quá.' } }) as never);
+    await press('Chọn thư mục');
+    screen.getByText('Nhiều tệp quá.');
+    expect(rows()).toEqual(['anh-1.jpg']);
+    expect(screen.queryByText(/^Bỏ qua/)).toBeNull();
+    expect(['Chọn thư mục', 'Chọn các tệp'].map((name) => button(name).disabled)).toEqual([false, false]);
+    expect(go.ForgetFile).not.toHaveBeenCalled();
+  });
+
+  it('adds to what stands there when a long pick ends, also on a page that was opened again', async () => {
+    const give = later(go.PickFolderFiles);
+    const page = show([photo(1), photo(2)]);
+    await press('Chọn thư mục');
+    page.unmount();
+    open();
+    await press('Bỏ anh-1.jpg');
+    await give({ files: [photo(3)], skipped: [] });
+    expect(rows()).toEqual(['anh-2.jpg', 'anh-3.jpg']);
+    expect(forgotten()).toEqual(['id-1']);
+  });
+
+  it.each([
+    ['forgets the file that another one replaces', photo(2), ['id-1']],
+    ['forgets nothing when the same file is chosen again', photo(1), []],
+  ])('%s', async (_, next, gone) => {
+    const give = later(go.PickFiles);
+    open(single);
+    await press('Chọn tệp');
+    await choose(photo(1), single); // on the page that was opened again meanwhile
+    await give([next]);
+    expect(chosen(single)).toEqual(next);
+    expect(forgotten()).toEqual(gone);
   });
 });
 

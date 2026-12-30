@@ -49,8 +49,8 @@ export function FormPage({ view, manifests, working, onRun, children }: Props) {
   const ownPhotos = fields.some(({ node }) => graph.nodes.some(({ id, type }) => id === node && type.startsWith('in.image')));
   const errorOf = (node: string) => problems.find((one) => one.node === node)?.message_vi;
   const elsewhere = problems.filter((one) => !one.warning && !fields.some(({ node }) => node === one.node));
-  const fill = (node: string, value: unknown) => {
-    store.fill(graph.id, node, value);
+  const fill = (node: string, how: (now: unknown) => unknown) => {
+    store.fill(graph.id, node, how);
     setProblems((now) => now.filter((one) => one.node !== node));
   };
   const start = () =>
@@ -77,7 +77,7 @@ export function FormPage({ view, manifests, working, onRun, children }: Props) {
       {files.map((field) => {
         const sheet = sheets.of(field);
         return (
-          <FileField key={field.node} workflow={graph.id} field={field} value={values[field.node]} error={errorOf(field.node)} onChange={(value) => fill(field.node, value)}>
+          <FileField key={field.node} workflow={graph.id} field={field} value={values[field.node]} error={errorOf(field.node)} onChange={(how) => fill(field.node, how)}>
             {field.photos && (photosIn(field.node) > 0 || reader?.state === 'locked') && <PictureReader title={t('reader.needed', { n: String(photosIn(field.node)) })} />}
             {sheet && <FileColumnsPart {...sheet} />}
           </FileField>
@@ -85,7 +85,7 @@ export function FormPage({ view, manifests, working, onRun, children }: Props) {
       })}
       {others.length > 0 && (
         <Card title={t(files.length ? 'flow.options' : 'flow.fill_in')}>
-          <div className="flex flex-col gap-4">{others.map((field) => <FormFieldRow key={field.node} field={field} value={shownValue(field, values)} error={errorOf(field.node)} onChange={(value) => fill(field.node, value)} />)}</div>
+          <div className="flex flex-col gap-4">{others.map((field) => <FormFieldRow key={field.node} field={field} value={shownValue(field, values)} error={errorOf(field.node)} onChange={(value) => fill(field.node, () => value)} />)}</div>
         </Card>
       )}
       {fields.length === 0 && repairs.length === 0 && <Note tone="muted" icon={Info}>{t('flow.no_form')}</Note>}

@@ -134,10 +134,42 @@ func Read(lines []parsers.Spot) Side {
 		s.Trouble = ManyCards
 		clear(s.Values)
 	}
+	if s.Front && s.Trouble == "" && s.Values[Number] == "" {
+		if n := p.lone(); suited(n, s.Values[Born], s.Values[Sex]) && !unsure[Born] && !unsure[Sex] {
+			s.Values[Number] = n
+		}
+	}
 	for f := range unsure { // two different answers, and nothing tells which is right
 		delete(s.Values, f)
 	}
 	return s
+}
+
+var twelve = regexp.MustCompile(`(?:^|[^\d\s])\s*(\d(?:\s*\d){11})[\s.,]*$`)
+
+// lone is the only number of 12 digits at the end of a line, whatever stands in front of it; "" when there is none or another one.
+func (p page) lone() (out string) {
+	for _, l := range p {
+		m := twelve.FindStringSubmatch(l.Text)
+		if m == nil {
+			continue
+		}
+		n := formed(Number, m[1])
+		if out != "" && n != out {
+			return ""
+		}
+		out = n
+	}
+	return out
+}
+
+// suited says whether the birth year and the sex on the card confirm a number that no label tells. Each has to be there.
+func suited(number, born, sex string) bool {
+	if number == "" || born == "" || sex == "" {
+		return false
+	}
+	yearFits, sexFits := suits(number, born, sex)
+	return yearFits && sexFits
 }
 
 func small(lines []parsers.Spot) bool {
@@ -331,7 +363,14 @@ func (m mark) withoutHalf(text string) string {
 	if at := strings.IndexAny(rest, "0123456789"); at >= 0 && !m.field.free() && utf8.RuneCountInString(trimmed(rest[:at])) <= longestHalf {
 		return rest[at:]
 	}
+	if m.field == Name && !slices.ContainsFunc(strings.Fields(rest), capitals) && utf8.RuneCountInString(rest) <= longestHalf {
+		return "" // a card prints names in capitals, so this is still the label
+	}
 	return text
+}
+
+func capitals(word string) bool {
+	return utf8.RuneCountInString(word) > 1 && word == strings.ToUpper(word)
 }
 
 // right finds the nearest line to the right in the same row.

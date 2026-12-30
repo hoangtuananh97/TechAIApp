@@ -43,8 +43,26 @@ func TestANumberBehindASpoiledLabel(t *testing.T) {
 	}
 	same(t, with("Số / No", at("So/N", 400, 180, 460), at("000190000018", 480, 180, 900)), oldValues)
 	same(t, with("Số / No", at("SốIN..:", 400, 180, 460), at("000190000018", 480, 180, 900)), oldValues)
-	for _, text := range []string{"Số TK: 000190000018", "Số nhà 000190000018", "SốIN..: 00019000001", "Số I NS: 00019000001", "Số I NS: 0001900000181", "Số / Nc 000190000018 5"} { // never another number, nor a part of one
+	for _, text := range []string{"SốIN..: 00019000001", "Số I NS: 00019000001", "Số I NS: 0001900000181", "Số / Nc 000190000018 5"} { // never another number, nor a part of one
 		same(t, with("Số / No", at(text, 400, 180, 900)), but(idcard.Number, ""))
+	}
+}
+
+// No label tells this number, but the birth year and the sex on the card fit it.
+func TestANumberWithoutItsLabel(t *testing.T) {
+	for _, text := range []string{"S6MN.: 000190000018", "50IN.: 000190000018", "000190000018"} {
+		same(t, with("Số / No", at(text, 400, 180, 900)), oldValues)
+	}
+	for _, text := range []string{"S6MN.: 000191000018", "S6MN.: 000090000018", "S6MN.: 0001900000181", "S6MN.: 00019000001"} { // another year, a man, and no number
+		same(t, with("Số / No", at(text, 400, 180, 900)), but(idcard.Number, ""))
+	}
+	same(t, with("Số / No", at("S6MN.: 000190000018", 400, 180, 900), at("000190000019", 400, 700, 900)), but(idcard.Number, "")) // which one?
+	lines := slices.DeleteFunc(with("Số / No", at("S6MN.: 000190000018", 400, 180, 900)), func(s parsers.Spot) bool { return strings.Contains(s.Text, "Ngày sinh") })
+	if got := idcard.Read(lines).Values[idcard.Number]; got != "" { // nothing confirms it
+		t.Fatal(got)
+	}
+	if s := idcard.Read([]parsers.Spot{at("Số TK: 000190000018", 0, 0, 500)}); s.Trouble != idcard.NotACard {
+		t.Fatal(s)
 	}
 }
 
@@ -69,6 +87,8 @@ func TestATextBehindASpoiledLabel(t *testing.T) {
 	lines[i] = at("Giói tinh / Ser. Nữ Quốc tich/ Nanonalty Việt Nam", 400, 350, 1050)
 	same(t, lines, oldValues)
 	same(t, with("Họ và tên", at("Họ và tên ! Fui name:", 400, 230, 700)), oldValues)
+	same(t, with("Họ và tên", at("Họ và tên / Fuf r", 400, 230, 700)), oldValues)
+	same(t, with("Họ và tên", at("Họ và tên / Fuf r TRẦN THỬ", 400, 230, 700)), but(idcard.Name, ""))
 	same(t, with("Quê quán", at("Quê quán / P1aoe 0f 0r1g1n", 400, 390, 760)), but(idcard.Origin, ""))
 	same(t, with("Nơi thường trú", at("Nơi thường trú: 1 Lê Lợi", 400, 470, 980)), but(idcard.Home, "1 Lê Lợi Đường Mẫu, Phường Thử, Hà Nội"))
 }

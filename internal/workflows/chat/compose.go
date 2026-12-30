@@ -22,7 +22,9 @@ const (
 	StepsEnded = "steps_ended"
 	// NotSearched is the code of a finished answer that says it searched, although nothing was looked up for it.
 	NotSearched = "not_searched"
-	leftOut     = "(Đã lược bớt cho gọn. Cần thì gọi lại công cụ.)"
+	// NotCited is the code of a finished answer that names none of the documents that were looked into for it.
+	NotCited = "not_cited"
+	leftOut  = "(Đã lược bớt cho gọn. Cần thì gọi lại công cụ.)"
 )
 
 // compose lets the model answer the last message of history. grown is called after each piece, with true when a step ended.

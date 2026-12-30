@@ -141,6 +141,9 @@ func TestOnlyNumbersThatHoldStay(t *testing.T) {
 		for _, s := range got.Sources {
 			named = append(named, s.N)
 		}
+		if (got.Code == chat.NotCited) != (c.named == nil) {
+			t.Errorf("%q has the code %q", c.reply, got.Code)
+		}
 		if got.Text != c.text || !slices.Equal(got.Loose, c.loose) || !slices.Equal(named, c.named) {
 			t.Errorf("%q gave\n%q %q %v", c.reply, got.Text, got.Loose, named)
 		}

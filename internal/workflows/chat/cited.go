@@ -26,6 +26,7 @@ func (m *Message) cite(asked string, sources []agent.Source) {
 	}
 	m.Text, m.Loose = checked(m.Text, asked, pieces, pages)
 	m.Sources = []agent.Source{}
+	cited := false
 	named := map[string]bool{}
 	for _, at := range reference.FindAllString(plainWords(m.Text), -1) {
 		for _, n := range numeral.FindAllString(at, -1) {
@@ -35,7 +36,11 @@ func (m *Message) cite(asked string, sources []agent.Source) {
 	for _, s := range sources {
 		if s.Piece == nil || named[strconv.Itoa(s.N)] {
 			m.Sources = append(m.Sources, s)
+			cited = cited || s.Piece != nil
 		}
+	}
+	if !cited && m.State != Cut && m.Code == "" && slices.ContainsFunc(m.Steps, fromKnowledge) {
+		m.Code = NotCited
 	}
 }
 

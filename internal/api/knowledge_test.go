@@ -7,8 +7,10 @@ import (
 	"strings"
 	"testing"
 
+	"localai/internal/bots"
 	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
+	"localai/internal/workflows/chat"
 )
 
 func TestAsksADocumentThroughTheContract(t *testing.T) {
@@ -60,5 +62,58 @@ func TestAsksADocumentThroughTheContract(t *testing.T) {
 	}
 	if !slices.Contains(d.events, "knowledge.adding") || !slices.Contains(d.events, "knowledge.changed") {
 		t.Error(d.events)
+	}
+}
+
+func TestAnAssistantAnswersFromItsSets(t *testing.T) {
+	base := t.TempDir()
+	d := &desktop{pick: filepath.Join(base, "nội quy.txt")}
+	if err := os.WriteFile(d.pick, []byte("Nhân viên chính thức được nghỉ 12 ngày phép mỗi năm."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	model := &llmtest.Model{Size: 8192, Reply: func(llm.Request) (string, error) { return "Bạn được nghỉ 12 ngày mỗi năm [1].", nil }}
+	c := New(filepath.Join(base, "data"))
+	c.System, c.Models = d, model
+	c.Open(t.Context())
+	defer c.Close()
+	s, b := NewKnowledgeService(c), NewBotsService(c)
+	set := s.Create(t.Context(), "Nhân sự", "").Data
+	other := s.Create(t.Context(), "Việc khác", "").Data
+	if r := s.AddFiles(t.Context(), set.ID); !r.OK {
+		t.Fatal(r.Error)
+	}
+	saved := b.SaveBot(t.Context(), bots.Bot{Character: bots.Character{Name: "Lan", Avatar: "assistant"}, Access: bots.None, Sets: []string{set.ID}})
+	if !saved.OK || !slices.Equal(saved.Data.Sets, []string{set.ID}) {
+		t.Fatalf("%+v %+v", saved.Data, saved.Error)
+	}
+	ask := func(bot bots.Bot) chat.Message {
+		t.Helper()
+		r := b.TryBot(t.Context(), "try", bot, []chat.Turn{{Role: "user", Text: "Nhân viên được nghỉ mấy ngày phép?"}})
+		if !r.OK {
+			t.Fatal(r.Error)
+		}
+		return r.Data
+	}
+	got := ask(saved.Data)
+	if len(got.Sources) != 1 || got.Sources[0].Piece == nil || got.Sources[0].Piece.Name != "nội quy.txt" || got.Code != "" {
+		t.Errorf("%+v", got)
+	}
+	if o := s.Open(t.Context(), got.Sources[0].Piece.Document); !o.OK || d.opened != d.pick {
+		t.Errorf("%+v %q", o.Error, d.opened)
+	}
+	if system := model.Asked[0].Messages[0].Content; !strings.Contains(system, "“Nhân sự”") || strings.Contains(system, "Việc khác") {
+		t.Error(system)
+	}
+	bot := saved.Data
+	bot.Sets = []string{other.ID}
+	if got := ask(bot); len(got.Sources) != 0 || got.Code != chat.NotCited || strings.Contains(got.Text, "[1]") {
+		t.Errorf("it saw a set it was not given: %+v", got)
+	}
+	d.events = nil
+	if r := s.Delete(t.Context(), set.ID); !r.OK || !slices.Contains(d.events, "bots.changed") {
+		t.Error(r.Error, d.events)
+	}
+	if got := ask(saved.Data); len(got.Steps) != 0 || got.Code != "" {
+		t.Errorf("the set is gone: %+v", got)
 	}
 }

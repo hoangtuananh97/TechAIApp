@@ -76,7 +76,8 @@ func (s *KnowledgeService) Rename(ctx context.Context, set, name, about string) 
 
 // Delete forgets a set. The documents stay where they are.
 func (s *KnowledgeService) Delete(ctx context.Context, set string) Result[bool] {
-	return moved(s.core, set, with(s.core, "Delete", func() (bool, error) { return true, s.core.library.Delete(ctx, set) }))
+	// Assistants that used it have one set less now.
+	return changed(s.core, moved(s.core, set, with(s.core, "Delete", func() (bool, error) { return true, s.core.library.Delete(ctx, set) })))
 }
 
 // Sources returns the documents of a set.

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Pictures for the fake Go side. The files are results of the real models.
 import { photo } from './fake-photos.mjs';
 

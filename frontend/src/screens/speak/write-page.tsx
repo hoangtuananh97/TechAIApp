@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Cpu, Download, FolderOpen, Volume2 } from 'lucide-react';
 import { useState } from 'react';
 import type { FashionPack, SpeakView } from '../../api/localai/internal/api';

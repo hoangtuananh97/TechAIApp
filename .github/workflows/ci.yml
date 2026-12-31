@@ -1,3 +1,4 @@
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Checks every pull request and every push to main. The release runs the same checks.
 name: CI
 on:

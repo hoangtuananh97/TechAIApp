@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Builds a Windows folder on any system, unsigned, for trying the app out. Usage: [VERSION=1.2.3] [ARCH=arm64] scripts/build-windows.sh <output folder>
 # ARCH is amd64 (the usual one) or arm64, whose folder is called LocalAI-windows-arm64.
 # The engines are not part of it: unpack llama-server into the folder "engine" and transcribe.cpp into the folder "speech", and the library of Chroma into the folder "vectors" (not on ARM), next to the program.

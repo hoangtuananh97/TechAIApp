@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Packs the folder of build-windows.sh and the engines into one installer. Needs NSIS ("makensis"), which runs on every system.
 # Usage: VERSION=1.2.3 scripts/build-windows-setup.sh <LocalAI-windows folder> <engine folder> <speech folder> <vectors folder> <output .exe>
 # "-" as the vectors folder leaves Chroma out, which has no build for Windows on ARM: that app searches documents by their words only.

@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package nodes holds the kinds of nodes. Their ids and Vietnamese names are the ones of the approved catalogue.
 package nodes
 

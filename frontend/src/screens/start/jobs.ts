@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { AudioLines, Bot, ChartColumn, Clapperboard, FileText, IdCard, ImagePlus, Languages, LibraryBig, MessageSquare, NotebookPen, ScanText, Shirt, SpellCheck, Volume2, WandSparkles, type LucideIcon } from 'lucide-react';
 import type { TextKey } from '../../lib/translate';
 import type { Role } from '../models/model-actions';

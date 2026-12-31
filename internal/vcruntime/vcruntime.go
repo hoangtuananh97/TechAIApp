@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package vcruntime looks after the Visual C++ libraries of Windows. The engines need them, and a fresh Windows may not have them.
 // Microsoft's own installer puts them there; Windows asks the person first.
 package vcruntime

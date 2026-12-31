@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package dictate turns what the person says into text. The sound is only in memory and is gone afterwards.
 package dictate
 

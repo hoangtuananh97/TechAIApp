@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Ban, Check, ChevronRight, CircleStop, Clock, ExternalLink, ShieldX, TriangleAlert, Wrench, type LucideIcon } from 'lucide-react';
 import { memo, useState, type ReactNode } from 'react';
 import { StepState, type Step } from '../../api/localai/internal/agent';

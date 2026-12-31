@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { useState, type ReactNode } from 'react';
 import type { Piece, Source, Step } from '../../api/localai/internal/agent';
 import { t } from '../../lib/translate';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Invented data for the pictures to share: a small furniture company on a PC with an RTX 5070. No real person or company.
 import { BOTS, TEMPLATES } from './fake-bots.mjs';
 import { step } from './fake-steps.mjs';

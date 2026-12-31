@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package parsers turns a file into blocks of text, and puts changed text back into a copy of the file.
 // Files are untrusted: the app calls it through a Worker, which does the reading in a separate process.
 package parsers

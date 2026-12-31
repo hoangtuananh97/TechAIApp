@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { KnowledgeService, Meaning, type Added } from '../../api/localai/internal/api';
 import { State, type Progress } from '../../api/localai/internal/downloads';
 import { Answer, Set as KnowledgeSet, type Reply, type Source } from '../../api/localai/internal/knowledge';

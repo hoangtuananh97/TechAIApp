@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Events } from '@wailsio/runtime';
 import { useEffect } from 'react';
 import type { Step } from '../api/localai/internal/agent';

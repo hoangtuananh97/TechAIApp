@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Box, FileInput, Plus, UserRound, Workflow, type LucideIcon } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { WorkflowView } from '../../api/localai/internal/api';

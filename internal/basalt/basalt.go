@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package basalt puts Basalt together, a second engine that is faster on NVIDIA Blackwell cards. Its parts arrive with the model that needs it.
 package basalt
 

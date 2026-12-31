@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Opens every screen of the built page in light and dark, wide and small; saves pictures, reports layout faults,
 // then goes through the app with a real keyboard. One browser, one page at a time.
 // Usage: pnpm run build && node tools/check-screens.mjs [--no-pictures] [--views-only] [--only=part-of-a-name,another] [--part=1/6] [--lang=en] [--look=wide-light]

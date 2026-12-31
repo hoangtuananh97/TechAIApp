@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import type { Drawing } from '../../api/localai/internal/fashion';

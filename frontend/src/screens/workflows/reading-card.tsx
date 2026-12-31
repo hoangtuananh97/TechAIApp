@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Eye } from 'lucide-react';
 import type { RunView } from '../../api/localai/internal/flow';
 import { Card } from '../../components/card';

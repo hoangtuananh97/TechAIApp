@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Box, Info, Usb } from 'lucide-react';
 import { useEffect } from 'react';
 import type { View } from '../../api/localai/internal/models';

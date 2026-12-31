@@ -21,3 +21,33 @@ Taken from the original work later, on 2026-12-31, and adapted:
 Other changes after the first commit above are modifications made for
 TechAIApp and are not part of the original work. The licences of
 third-party components are listed in docs/licences.md.
+
+Changed files say so in a comment of their own. These cannot hold a comment;
+they were changed for TechAIApp too:
+  catalogue/catalogue.json
+  docs/images/chat.webp
+  docs/images/computer.webp
+  docs/images/models.webp
+  docs/images/report.webp
+  docs/images/start-dark.webp
+  docs/images/start.webp
+  docs/images/workflow-assistant.webp
+  docs/images/workflow-editor.webp
+  docs/images/workflows.webp
+  frontend/src/i18n/en.json
+  frontend/src/i18n/vi.json
+  frontend/src/i18n/workflow-pictures.en.json
+  frontend/src/i18n/workflow-pictures.vi.json
+  frontend/tools/fake-manifests.json
+  go.sum
+  internal/brand/brand.json
+  internal/brand/icon.icns
+  internal/brand/icon.ico
+  internal/brand/icon.png
+  internal/lang/en/agent.json
+  internal/lang/en/api.json
+  internal/lang/en/bots.json
+  internal/lang/en/common.json
+  internal/lang/en/flow.json
+  internal/lang/en/nodes.json
+  internal/lang/en/ready.json

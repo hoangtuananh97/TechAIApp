@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package hardware finds out what this machine is: system, processor, memory, graphics cards and disk space.
 package hardware
 

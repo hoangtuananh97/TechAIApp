@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Searching and reading the web, for the fake Go side: rights per conversation, lists of websites, and a chat for each way a step can look.
 import { step } from './fake-steps.mjs';
 

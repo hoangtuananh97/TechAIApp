@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Info, Play } from 'lucide-react';
 import { useCallback, useRef, useState } from 'react';
 import { WorkflowService, type WorkflowView } from '../../../api/localai/internal/api';

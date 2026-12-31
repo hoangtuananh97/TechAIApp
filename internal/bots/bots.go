@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package bots keeps the assistants a person can talk to: who each one is, how it behaves and which model it uses.
 // What a person writes here only shapes the answers. It never gives a right, because rights are not read from text.
 package bots

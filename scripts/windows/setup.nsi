@@ -1,3 +1,4 @@
+; Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 ; The installer for Windows: for one person, without the rights of an administrator. The app also runs it to update itself: setup.exe /S /UPDATE
 ; The new version is unpacked next to the old one and takes its place only when it is complete, so a failure leaves the old one as it was.
 Unicode true

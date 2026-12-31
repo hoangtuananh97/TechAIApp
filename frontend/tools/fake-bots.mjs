@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The assistants and their templates for the fake Go side. The templates are the real ones that come with the app.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { createContext, useContext, useEffect, useState, useSyncExternalStore, type ReactNode } from 'react';
 import { useAppEvent } from '../../lib/use-app-event';
 import { KnowledgeStore, type KnowledgeState } from './knowledge-store';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The models page for the fake Go side. Names, sizes and levels are those of the real catalogue; the machines are made up.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { WorkflowService, type PictureNeed } from '../../api/localai/internal/api';
 import type { Info, Question, Reply, RunInfo, RunView, StartOptions } from '../../api/localai/internal/flow';
 import { CallError, messageOf, unwrap } from '../../lib/call';

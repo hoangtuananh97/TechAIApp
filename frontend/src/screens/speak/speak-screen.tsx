@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { useEffect } from 'react';
 import { Loading, LoadFailed } from '../../components/call-state';
 import { useToast } from '../../components/toast';

@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package catalogue keeps the signed list of models and engine packs. Nothing outside this list is ever downloaded or imported.
 package catalogue
 

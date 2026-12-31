@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Packs an app made by build-mac.sh into a DMG for other Macs. The app given is not changed.
 # Usage: [IDENTITY="Developer ID Application: ..."] [NOTARY_PROFILE=name] scripts/build-dmg.sh <app> <output .dmg> [output .zip]
 # The ZIP holds the same app. The app fetches it to update itself.

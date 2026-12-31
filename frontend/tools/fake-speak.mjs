@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Reading aloud for the fake Go side.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { useCallback, useState, useSyncExternalStore } from 'react';
 import type { AppInfo } from '../api/localai/internal/api';
 import type { Bot } from '../api/localai/internal/bots';

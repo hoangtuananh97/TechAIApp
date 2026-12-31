@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import type { FormNode } from '../../api/localai/internal/api';
 import type { FileRef } from '../../api/localai/internal/flow';
 import { isRecord } from './graph';

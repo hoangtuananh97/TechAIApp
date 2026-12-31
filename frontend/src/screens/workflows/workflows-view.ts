@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import type { Said } from './editor/assist/assist-store';
 
 /** Where the person is within the workflows. */

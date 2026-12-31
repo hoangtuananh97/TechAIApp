@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Access, type Bot, type Template } from '../../api/localai/internal/bots';
 import { countLetters, formatCount, lettersOver } from '../../lib/count-letters';
 import { t } from '../../lib/translate';

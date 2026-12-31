@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { CircleStop, EyeOff, MessageSquare, Plus, RotateCcw, SearchX, Trash2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { Hit, Reply } from '../../api/localai/internal/knowledge';

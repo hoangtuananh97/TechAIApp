@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { CircleAlert, CircleCheck, Download, Ear, LoaderCircle, Pause, Pencil, Play, RefreshCw, RotateCcw, Square, VolumeX } from 'lucide-react';
 import { useRef, useState } from 'react';
 import type { SpeakView } from '../../api/localai/internal/api';

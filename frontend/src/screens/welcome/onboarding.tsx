@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { ArrowLeft, ArrowRight, Download, RotateCcw, TriangleAlert, Usb } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { State } from '../../api/localai/internal/driver';

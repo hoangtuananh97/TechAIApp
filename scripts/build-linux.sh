@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Builds a Linux folder on the Linux machine itself, for trying the app out. Usage: [TAGS=gtk3] [VERSION=1.2.3] scripts/build-linux.sh <output folder>
 # The packages it needs and the engines are described in docs/building.md.
 set -eu

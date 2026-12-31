@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // A download from start to end in a real browser, with animations on.
 import { fakeGoSide } from './fake-go-side.mjs';
 import { sendEvent } from './fake-chats.mjs';

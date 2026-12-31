@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { BookOpen } from 'lucide-react';
 import { useState } from 'react';
 import { TranslateService } from '../../api/localai/internal/api';

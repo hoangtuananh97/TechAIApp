@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { AudioLines, FileX, FolderOpen, X } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Button } from '../../components/button';

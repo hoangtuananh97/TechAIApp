@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { TranslateService, type Languages } from '../../api/localai/internal/api';
 import { KeptText, TextResult } from '../../api/localai/internal/workflows/translate';
 import { CallError, unwrap } from '../../lib/call';

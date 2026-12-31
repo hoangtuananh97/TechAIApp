@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Lexer, type Token } from 'marked';
 
 /** The blocks of what a model wrote, or null when they are nested deeper than the parser can follow. */

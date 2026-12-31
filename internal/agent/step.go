@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package agent lets a model work in the folders the person allowed: look, search, read, and change files after the person said yes.
 // It can tell the time, which every assistant may ask for.
 // It can look into the knowledge sets the person gave the assistant.

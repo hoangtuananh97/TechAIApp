@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package models answers which language models suit this machine, which are installed, and how to open one.
 package models
 

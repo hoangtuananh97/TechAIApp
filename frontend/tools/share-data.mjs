@@ -5,12 +5,13 @@ import { modelsView } from './fake-models.mjs';
 
 export const GEMMA = 'gemma-4-12b-q4';
 const WHISPER = 'whisper-large-v3-q8';
-const best = [GEMMA, WHISPER];
+const READER = 'paddleocr-vl-1.8';
+const best = [GEMMA, WHISPER, READER];
 const card = { machine: 'rtx5070', usable: 11 * 1024 ** 3, best };
 export const fresh = () => ({ os: 'windows', settings: { 'app.welcomed': false }, models: modelsView(card) });
 export const installed = (changes = {}) => modelsView({
   ...card,
-  changes: { [GEMMA]: { installed: true, used_for: ['chat', 'translate'] }, [WHISPER]: { installed: true, used_for: ['speech'] }, ...changes },
+  changes: { [GEMMA]: { installed: true, used_for: ['chat', 'translate'] }, [WHISPER]: { installed: true, used_for: ['speech'] }, [READER]: { installed: true, used_for: ['ocr'] }, ...changes },
 });
 export const downloading = () => installed({
   'gemma-4-e4b-q4': { download: { id: 'gemma-4-e4b-q4', bytes_done: 3_720_000_000, bytes_total: 6_100_000_000, speed: 48_600_000, state: 'running' } },

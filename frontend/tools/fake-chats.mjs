@@ -45,8 +45,27 @@ const long = Array.from({ length: 40 }, (_, i) => [
   reply(2 * i + 2, { text: `Bạn chuẩn bị giúp mình **ba việc**:\n\n- Dọn chỗ trống quanh khung cửa\n- Báo ban quản lý toà nhà\n- Kiểm tra ổ điện gần đó`, seen_from: i === 39 ? 77 : 1 }),
 ]).flat();
 
+export const DIAGRAM = `## Quy trình tiếp nhận hồ sơ
+
+Quy trình có **5 bước**, chỉ một chỗ cần người làm.
+
+\`\`\`so-do
+Danh sách Excel {xanh dương: Đầu vào}
+Chia nhóm: kiểm tra **trùng lặp** và số trang của từng hồ sơ trong ngày
+Đủ giấy tờ {xanh lá: Tự động} | Thiếu giấy tờ: gọi lại **trong ngày** {vàng: Cần người làm} | Sai mã số {đỏ: Dừng lại}
+Trưởng phòng **ký duyệt** {cam: Quan trọng}
+Xuất ra Excel
+\`\`\`
+
+### Việc cần người làm
+
+- **Gọi lại** cho người còn thiếu giấy tờ
+- **Kiểm tra** lần cuối trước khi xuất
+`;
+
 const CHATS = {
   markdown: ['Báo giá lắp cửa nhôm', [ask(1, question), reply(2, { text: MARKDOWN, thinking })]],
+  diagram: ['Quy trình tiếp nhận hồ sơ', [ask(1, 'Vẽ giúp mình sơ đồ tiếp nhận hồ sơ.'), reply(2, { text: DIAGRAM })]],
   writing: ['Kế hoạch lắp đặt tuần sau', [ask(1, question), reply(2, { state: 'writing' })]],
   stopped: ['Thư gửi khách hàng', [ask(1, question), reply(2, { state: 'stopped', text: 'Kính gửi anh Hùng, bên em xin gửi' })]],
   cut: ['Tóm tắt biên bản', [ask(1, question), reply(2, { state: 'cut', text: 'Biên bản gồm các phần sau: phần một nói về' })]],

@@ -18,6 +18,7 @@ import { BotAvatar } from '../bots/bot-avatar';
 import { AnswerBody, PersonBubble } from './bubbles';
 import { useChat } from './chat-context';
 import { answerKey } from './chat-store';
+import { withoutDiagrams } from './diagram';
 import { fromMessage } from './draft';
 import { SentFile } from './file-pill';
 import { plainMath } from './plain-math';
@@ -84,12 +85,12 @@ export const Answer = memo(({ session, message, bot, withFiles, onRetry, onConti
       <BotAvatar face={bot.avatar} size="sm" />
       <AnswerBody name={bot.name} seq={message.seq} text={message.text} thinking={message.thinking} steps={message.steps} sources={message.sources} doubts={message.doubts} onOpenSource={openSource} writing={writing} live={live} seconds={known} onAllow={(...answer) => onAllow(session, ...answer)}>
         <AnswerOutcome message={message} withFiles={withFiles} onRetry={onRetry} onContinue={onContinue} />
-        {unsaved && <NotSavedNotice onCopy={() => void copy(plainMath(words))} />}
+        {unsaved && <NotSavedNotice onCopy={() => void copy(plainMath(withoutDiagrams(words)))} />}
         {!writing && onRetry && <KeptNotice session={session} withFiles={withFiles} />}
         {!writing && (
           <div data-small className="flex flex-wrap items-center gap-1.5 text-[11px] text-text-muted">
             <time>{formatTime(message.created_at)}</time>
-            {words && !unsaved && <IconButton size="sm" icon={Copy} label={t('chat.copy')} onClick={() => void copy(plainMath(words))} />}
+            {words && !unsaved && <IconButton size="sm" icon={Copy} label={t('chat.copy')} onClick={() => void copy(plainMath(withoutDiagrams(words)))} />}
             {message.text.trim() && <SaveAnswer text={message.text} sources={message.sources} />}
             {done && onRetry && <IconButton size="sm" icon={RefreshCw} label={t('chat.again')} onClick={onRetry} />}
             <Counts message={message} />

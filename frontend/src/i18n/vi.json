@@ -100,6 +100,8 @@
   "chat.tokens_out_tip": "{n} token mô hình đã viết, gồm cả phần suy nghĩ",
   "chat.copy": "Sao chép câu trả lời",
   "chat.copy_code": "Sao chép đoạn này",
+  "chat.diagram": "Sơ đồ các bước",
+  "chat.side_by_side": "Cùng lúc hoặc tuỳ trường hợp:",
   "chat.copied": "Đã chép",
   "chat.copy_failed": "Chưa sao chép được. Bạn thử lại giúp nhé.",
   "chat.save": "Tải câu trả lời về",

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Files, FolderOpen, X } from 'lucide-react';
 import { useCallback, useState, type ReactNode } from 'react';
 import { WorkflowService, type PickedFolder } from '../../api/localai/internal/api';

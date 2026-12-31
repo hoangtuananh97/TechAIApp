@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { ExternalLink, FileText } from 'lucide-react';
 import { createContext, use, type ReactNode } from 'react';
 import type { Piece, Source } from '../../api/localai/internal/agent';

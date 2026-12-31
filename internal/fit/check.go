@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package fit
 
 // Ask is what the model is wanted for.

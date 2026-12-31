@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import type { ReactNode } from 'react';
 
 /*

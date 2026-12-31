@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Box, Check, Download, Sparkles, Trash2 } from 'lucide-react';
 import { Status } from '../../api/localai/internal/fit';
 import type { Model } from '../../api/localai/internal/models';

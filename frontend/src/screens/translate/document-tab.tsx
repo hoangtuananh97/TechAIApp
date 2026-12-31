@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { FileUp, FileX, FolderOpen, Languages as LanguagesIcon, X } from 'lucide-react';
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';

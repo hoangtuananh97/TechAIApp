@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Check, Gem, HardDrive, Hourglass, Lock, Mic, Scale, Star, Zap } from 'lucide-react';
 import { Status } from '../../api/localai/internal/fit';
 import type { Model } from '../../api/localai/internal/models';

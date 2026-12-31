@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package engines starts, watches and stops the llama-server processes that run the language models.
 package engines
 

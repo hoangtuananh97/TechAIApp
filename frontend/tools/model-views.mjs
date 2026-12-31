@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The states of the models page for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { modelsView, partly } from './fake-models.mjs';
 

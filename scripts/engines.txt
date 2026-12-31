@@ -1,3 +1,4 @@
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # The engines that go into the packages: system, folder, address, SHA-256. "vectors" is Chroma as a library. Vulkan runs on cards of every maker and is small. With an NVIDIA card the app fetches the CUDA build of the same release by itself (internal/cuda/builds.go).
 # transcribe.cpp has no build for Windows on ARM, so the x64 one runs in a small x64 program (cmd/speech-worker). Chroma has none either and is left out.
 # Lines with the same system and folder are unpacked into one folder.

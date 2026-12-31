@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Knowledge sets for the fake Go side. Everything in them is made up.
 const day = (back, hour = 9) => {
   const at = new Date();

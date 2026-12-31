@@ -109,3 +109,5 @@ These licences cover the drawings only. The marks are trademarks of their owners
 ## Used from the system, not shipped
 
 On Linux the app links to the system's GTK and WebKitGTK as shared libraries. GTK is under the LGPL, WebKitGTK under the LGPL and BSD licences.
+
+<!-- Changed for TechAIApp. Original: Emree - Local AI, see NOTICE. -->

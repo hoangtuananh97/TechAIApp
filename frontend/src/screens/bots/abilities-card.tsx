@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { FileText, Image, TriangleAlert, type LucideIcon } from 'lucide-react';
 import type { Bot } from '../../api/localai/internal/bots';
 import { Select } from '../../components/select';

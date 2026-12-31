@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Builds a DEB package for Ubuntu on the Linux machine itself. Usage: [TAGS=gtk3] [VERSION=0.0.0] scripts/build-deb.sh <output folder> [unpacked llama.cpp folder] [unpacked transcribe.cpp folder] [folder with the library of Chroma]
 # The package fits this release of Ubuntu and newer ones, because it asks for the libraries it was built with: build on the oldest one that should run it.
 set -eu

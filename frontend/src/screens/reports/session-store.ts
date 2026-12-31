@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import * as ReportsService from '../../api/localai/internal/api/reportsservice';
 import { messageOf, unwrap } from '../../lib/call';
 import { Store } from '../../lib/store';

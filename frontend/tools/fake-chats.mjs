@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Conversations for the fake Go side, one for each way an answer can look.
 import { said } from './in-english.mjs';
 import { STEP_CHATS } from './fake-steps.mjs';

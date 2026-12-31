@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package knowledge keeps sets of documents and answers questions about them. The documents stay on this computer and are never changed.
 package knowledge
 

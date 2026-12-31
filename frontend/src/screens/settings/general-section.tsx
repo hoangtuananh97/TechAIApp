@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { useState } from 'react';
 import { SystemService } from '../../api/localai/internal/api';
 import { Button } from '../../components/button';

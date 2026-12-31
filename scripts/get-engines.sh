@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Fetches the engines of one system, checks them and unpacks them. Usage: scripts/get-engines.sh <mac|windows|windows-arm64|linux> <folder> [engine|speech|vectors]
 # It makes <folder>/engine, <folder>/speech and <folder>/vectors, which the build scripts take. With a name at the end it makes only that one. A second run only fetches what is missing.
 set -eu

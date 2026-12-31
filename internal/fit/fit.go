@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package fit calculates whether a model runs on a machine, and how well. It only calculates: every figure comes from the caller.
 package fit
 

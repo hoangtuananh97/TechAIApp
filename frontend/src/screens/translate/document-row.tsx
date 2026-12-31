@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Check, ChevronDown, CircleStop, Clock, Pause, Play, RotateCcw, Trash2, TriangleAlert, X } from 'lucide-react';
 import { memo } from 'react';
 import type { Item } from '../../api/localai/internal/workflows/translate';

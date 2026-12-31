@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The states of the page for reading aloud for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { moving } from './fake-pictures.mjs';
 import { fakeSpeak, reading, READINGS, voicePack } from './fake-speak.mjs';

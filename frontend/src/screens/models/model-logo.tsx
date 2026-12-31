@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Box } from 'lucide-react';
 import { BrandLogo, type BrandName } from '../../components/brand-logo';
 import { cn } from '../../lib/class-names';

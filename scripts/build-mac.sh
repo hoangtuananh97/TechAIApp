@@ -1,4 +1,5 @@
 #!/bin/sh
+# Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 # Builds the app for this Mac, unsigned for release. Usage: [VERSION=1.2.3] scripts/build-mac.sh <output folder> [unpacked llama.cpp folder] [unpacked transcribe.cpp folder] [folder with the library of Chroma]
 set -eu
 cd "$(dirname "$0")/.."

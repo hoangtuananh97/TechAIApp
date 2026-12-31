@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { SpeakService, type SpeakView } from '../../api/localai/internal/api';
 import type { Kept, Line, Reading } from '../../api/localai/internal/speak';
 import { messageOf, unwrap } from '../../lib/call';

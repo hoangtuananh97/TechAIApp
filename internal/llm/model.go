@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package llm is how the rest of the app talks to a language model, whatever engine runs it.
 package llm
 

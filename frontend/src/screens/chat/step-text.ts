@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { StepState, type Step } from '../../api/localai/internal/agent';
 import { formatMoment } from '../../lib/format';
 import { t, type TextKey } from '../../lib/translate';

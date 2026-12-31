@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The states of the chat screen for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { sendEvent } from './fake-chats.mjs';
 import { STEP_VIEWS } from './step-views.mjs';

@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package api is the contract between the page and the Go code: bound services with one answer shape, and small events.
 package api
 

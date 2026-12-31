@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { act, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { Events } from '@wailsio/runtime';
 import { beforeEach, expect, test, vi } from 'vitest';

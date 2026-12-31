@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { useState } from 'react';
 import { Button } from '../../components/button';
 import { cn, FOCUS } from '../../lib/class-names';

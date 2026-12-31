@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The states of the assistants for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { BOTS, BUILT_IN, LAN, OWN_TEMPLATE, TEMPLATES } from './fake-bots.mjs';
 import { fakeKnowledge } from './fake-knowledge.mjs';

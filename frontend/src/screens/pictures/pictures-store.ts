@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { PicturesService, type PicturesView } from '../../api/localai/internal/api';
 import type { Drawing, Order } from '../../api/localai/internal/fashion';
 import { messageOf, unwrap } from '../../lib/call';

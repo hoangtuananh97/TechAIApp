@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { BookOpen, FileText, LibraryBig, Plus, TextSearch } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { Set as KnowledgeSet } from '../../api/localai/internal/knowledge';

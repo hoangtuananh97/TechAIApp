@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { act, fireEvent, render, screen } from '@testing-library/react';
 import * as Service from '../../api/localai/internal/api/reportsservice';
 import { beforeEach, describe, expect, it, vi } from 'vitest';

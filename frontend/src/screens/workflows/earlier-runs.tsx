@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { FilePlus2, RotateCcw, Trash2 } from 'lucide-react';
 import type { RunInfo } from '../../api/localai/internal/flow';
 import { Button } from '../../components/button';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Workflows for the fake Go side: the real built-in graphs and the real kinds of nodes, with runs and results that are made up.
 import { readdirSync, readFileSync } from 'node:fs';
 import { join } from 'node:path';

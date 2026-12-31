@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The states of the workflow pages for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { assistViews } from './assist-views.mjs';
 import { sendEvent } from './fake-chats.mjs';

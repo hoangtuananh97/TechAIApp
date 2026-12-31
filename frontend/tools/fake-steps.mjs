@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // What assistants do with files, for the fake Go side: one step for each way it can look.
 const LONG_FILE = 'Hợp đồng/Kho Bình Dương/Phụ lục số 3 về việc điều chỉnh giá thuê và thời hạn thanh toán năm 2027.docx';
 export const step = (n, tool, state, more = {}) => ({ n, tool, state, code: '', path: '', query: '', from: 0, to: 0, total: 0, detail: '', before: '', after: '', url: '', host: '', reason: '', cut: false, sites: [], numbers: [], thinking: '', text: '', ...more });

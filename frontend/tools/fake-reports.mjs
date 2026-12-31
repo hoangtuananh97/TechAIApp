@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Templates, one open file and its report for the fake Go side. The page is a finished report with invented numbers.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { TranscriptService } from '../../api/localai/internal/api';
 import type { Item, Transcript } from '../../api/localai/internal/workflows/transcribe';
 import { CallError, messageOf, unwrap } from '../../lib/call';

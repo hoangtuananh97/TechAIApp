@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package boundaries fails the build when a package reaches around the modules that guard Wails, the network and the person's files.
 package boundaries
 

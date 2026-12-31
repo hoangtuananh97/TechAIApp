@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { useCallback, useEffect, type ReactNode } from 'react';
 import { WorkflowService } from '../../api/localai/internal/api';
 import { LoadFailed, Loading } from '../../components/call-state';

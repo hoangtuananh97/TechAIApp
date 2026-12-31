@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Command make-update writes the signed list of a release, which the app reads to update itself. It belongs to the release and not to the app.
 //
 //	make-update key <file>                          makes a key: the secret half goes to the file, the public half is printed for brand.json

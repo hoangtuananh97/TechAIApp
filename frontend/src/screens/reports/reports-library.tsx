@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { FileInput, LayoutTemplate } from 'lucide-react';
 import { useEffect } from 'react';
 import { Button } from '../../components/button';

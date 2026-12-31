@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Answers the page's calls the way the Go services do. Used only by the picture check; never part of the app.
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';

@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The types of the reports, from the two Go packages they come from.
 import type { Change as AnyChange, Outline } from '../../api/localai/internal/report';
 

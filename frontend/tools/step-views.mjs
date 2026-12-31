@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // What an assistant does with files, in the chat, for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { BUILT_IN } from './fake-bots.mjs';
 import { sendEvent } from './fake-chats.mjs';

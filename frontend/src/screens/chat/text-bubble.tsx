@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { use } from 'react';
 import { Loose, markLoose } from './loose';
 import { Markdown } from './markdown';

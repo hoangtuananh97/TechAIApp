@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // The states of the start and the translation page for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { fakeSpeak } from './fake-speak.mjs';
 import { sendEvent } from './fake-chats.mjs';

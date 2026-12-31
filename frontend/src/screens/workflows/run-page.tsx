@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { CircleStop, Fan, Play, Plus, RotateCcw } from 'lucide-react';
 import { useCallback, useEffect } from 'react';
 import { WorkflowService } from '../../api/localai/internal/api';

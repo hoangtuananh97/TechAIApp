@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { AudioLines, Check, Info, Languages, Lightbulb, MessageSquare, ScanText, TextSearch } from 'lucide-react';
 import { useState } from 'react';
 import type { Model } from '../../api/localai/internal/models';

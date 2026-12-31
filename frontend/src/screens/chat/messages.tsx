@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { ArrowDown, ArrowUp, BookX, Copy, GlobeOff, RefreshCw } from 'lucide-react';
 import { memo } from 'react';
 import type { Bot } from '../../api/localai/internal/bots';

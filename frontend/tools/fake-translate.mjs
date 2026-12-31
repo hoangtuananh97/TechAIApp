@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 // Translations for the fake Go side: one document for each state, and results with little and much to look at.
 const at = '2026-12-20T09:14:00+07:00';
 const item = (id, name, state, more = {}) => ({ id, name, size: 1_240_000, source: 'en', target: 'vi', state, code: '', progress: 0, created_at: at, ...more });

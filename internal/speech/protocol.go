@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package speech runs the speech engine in a process of its own, so that a crash in it can never take the app down.
 package speech
 

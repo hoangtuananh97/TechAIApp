@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { ArrowDownWideNarrow, AudioLines, BetweenVerticalStart, Calculator, Captions, ChartColumn, Clapperboard, Columns3, Combine, Eraser, FileAudio, FileChartColumn, FilePen, FileSpreadsheet, FileText, FileUp, Files, Filter, Grid3x3, Hand, HandCoins, Hash, Image, ImagePlus, Images, Languages, LayoutTemplate, List, ListChecks, ListOrdered, ListPlus, Merge, MessageSquare, Monitor, MousePointerClick, Pin, Rows3, ScanText, Sheet, Shirt, Sigma, SpellCheck, Split, Table, TextCursorInput, ToggleRight, WandSparkles, Wallet, Workflow, type LucideIcon } from 'lucide-react';
 import { t, type TextKey } from '../../lib/translate';
 

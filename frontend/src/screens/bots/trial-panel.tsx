@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { CircleAlert, RotateCcw, Send, Square } from 'lucide-react';
 import { useRef, useState, type KeyboardEvent } from 'react';
 import type { Bot } from '../../api/localai/internal/bots';

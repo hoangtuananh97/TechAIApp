@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package parsers
 
 import (
@@ -15,6 +17,8 @@ type WebPage struct {
 	Text  string `json:"text"`
 	Links []Link `json:"links,omitempty"`
 	Cut   bool   `json:"cut,omitempty"` // Limits.HTML was reached
+	// Feeds are the addresses of its RSS and Atom feeds, which it names for programs.
+	Feeds []string `json:"feeds,omitempty"`
 }
 
 // Link is a visible link with its whole address.
@@ -63,7 +67,12 @@ func readWebPage(file []byte, address string, l Limits) (*WebPage, error) {
 			base = u
 		}
 	}
-	out.takeLinks(doc, base)
+	out.takeFeeds(doc, base)
+	most := l.Links
+	if most == 0 {
+		most = mostLinks
+	}
+	out.takeLinks(doc, base, most)
 	part := doc
 	if m := contentOf(doc); m != nil && len(oneLine(words(m))) >= fewWords {
 		part = m
@@ -78,7 +87,7 @@ func readWebPage(file []byte, address string, l Limits) (*WebPage, error) {
 }
 
 // takeLinks moves the addresses of the links out of the document.
-func (w *WebPage) takeLinks(n *html.Node, base *url.URL) {
+func (w *WebPage) takeLinks(n *html.Node, base *url.URL, most int) {
 	for c := n.FirstChild; c != nil; c = c.NextSibling {
 		if c.Type != html.ElementNode || c.DataAtom != atom.Nav && c.DataAtom != atom.Html && unseen(c) {
 			continue
@@ -86,7 +95,7 @@ func (w *WebPage) takeLinks(n *html.Node, base *url.URL) {
 		if c.DataAtom == atom.A {
 			to, err := base.Parse(strings.TrimSpace(attr(c, "href")))
 			said := shorten(oneLine(words(c)), mostLink)
-			if err == nil && (to.Scheme == "https" || to.Scheme == "http") && said != "" && len(to.String()) <= longLink && len(w.Links) < mostLinks {
+			if err == nil && (to.Scheme == "https" || to.Scheme == "http") && said != "" && len(to.String()) <= longLink && len(w.Links) < most {
 				to.Fragment = ""
 				w.Links = append(w.Links, Link{said, to.String()})
 			}
@@ -96,7 +105,23 @@ func (w *WebPage) takeLinks(n *html.Node, base *url.URL) {
 				}
 			}
 		}
-		w.takeLinks(c, base)
+		w.takeLinks(c, base, most)
+	}
+}
+
+const mostFeeds = 5
+
+func (w *WebPage) takeFeeds(doc *html.Node, base *url.URL) {
+	for n := range doc.Descendants() {
+		if n.DataAtom != atom.Link || !strings.EqualFold(attr(n, "rel"), "alternate") || len(w.Feeds) == mostFeeds {
+			continue
+		}
+		if kind := strings.ToLower(attr(n, "type")); kind != "application/rss+xml" && kind != "application/atom+xml" {
+			continue
+		}
+		if to, err := base.Parse(strings.TrimSpace(attr(n, "href"))); err == nil && (to.Scheme == "https" || to.Scheme == "http") && len(to.String()) <= longLink {
+			w.Feeds = append(w.Feeds, to.String())
+		}
 	}
 }
 

@@ -153,8 +153,9 @@ type Limits struct {
 	Part     int64         `json:"part"`     // bytes of one XML file inside a DOCX
 	Depth    int           `json:"depth"`    // elements inside each other
 	Blocks   int           `json:"blocks"`
-	Text     int64         `json:"text"` // bytes of all text
-	HTML     int64         `json:"html"` // bytes of Markdown from a web page; the rest is cut off
+	Text     int64         `json:"text"`            // bytes of all text
+	HTML     int64         `json:"html"`            // bytes of Markdown from a web page; the rest is cut off
+	Links    int           `json:"links,omitempty"` // of a web page; 0: 300
 	Time     time.Duration `json:"time"`
 	ScanTime time.Duration `json:"scan_time"` // instead of Time when words are read from the pages of a PDF or from a photo
 	Memory   int64         `json:"memory"`    // bytes the worker may use

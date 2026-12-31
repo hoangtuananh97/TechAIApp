@@ -32,7 +32,7 @@ type request struct {
 	Side    int      `json:"side,omitempty"`   // of a Picture, when it should be smaller than usual
 	Lines   bool     `json:"lines,omitempty"`  // DOCX: the same text with the place of each line
 	Sheets  bool     `json:"sheets,omitempty"` // XLSX: the cells as values
-	Page    string   `json:"page,omitempty"`   // HTML from the internet: its address
+	Page    string   `json:"page,omitempty"`   // HTML or a feed from the internet: its address
 	Changes []Change `json:"changes,omitempty"`
 	Mark    string   `json:"mark,omitempty"`
 	Cache   string   `json:"cache,omitempty"`
@@ -48,6 +48,7 @@ type response struct {
 	Lines    []Line    `json:"lines,omitempty"`
 	Sheets   []Sheet   `json:"sheets,omitempty"`
 	Page     *WebPage  `json:"page,omitempty"`
+	Feed     *Feed     `json:"feed,omitempty"`
 	Spots    []Spot    `json:"spots,omitempty"`
 	Turned   int       `json:"turned,omitempty"` // with Spots: the quarters clockwise the picture was turned
 	Error    *Error    `json:"error,omitempty"`
@@ -140,6 +141,11 @@ func handle(q request, file []byte, a *response) (Document, []byte, error) {
 	if q.Sheets && q.Format == XLSX {
 		var err error
 		a.Sheets, err = readSheets(file, l)
+		return Document{}, nil, err
+	}
+	if q.Format == feedFile {
+		var err error
+		a.Feed, err = readFeed(file, q.Page)
 		return Document{}, nil, err
 	}
 	if q.Page != "" && q.Format == HTML {

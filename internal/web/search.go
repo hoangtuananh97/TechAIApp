@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package web
 
 import (
@@ -149,7 +151,7 @@ func (w *Web) clean(ctx context.Context, list []found) ([]Result, error) {
 	out := []Result{}
 	for _, f := range list {
 		a, err := netgate.ParseAddress(f.url)
-		if err != nil || judge(allowed, blocked, a.Host) == Blocked || slices.ContainsFunc(out, func(r Result) bool { return r.Key == a.Key }) {
+		if err != nil || JudgeBy(allowed, blocked, a.Host) == Blocked || slices.ContainsFunc(out, func(r Result) bool { return r.Key == a.Key }) {
 			continue
 		}
 		title := Short(f.title, maxTitle)

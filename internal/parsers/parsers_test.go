@@ -347,6 +347,27 @@ func TestEncodings(t *testing.T) {
 	}
 }
 
+// Programs of Windows write curly quotes and the letters of names with single bytes.
+func TestOldEnglishFiles(t *testing.T) {
+	for _, text := range []string{"The manager’s “approval” – café, résumé, £5 €6, naïve", "Name,City\nZoë,Köln\nRenée,Malmö\n", "Windows® 10 costs £5 ± 2 for 3½ m² ¿", "Ben Müller „said“ so", "Q3’s Home", "[1]’s list & [2]’s", "“A” 5"} {
+		if got, enc, err := decode(encoded(t, charmap.Windows1252, text)); err != nil || got != text || enc != "windows-1258" {
+			t.Errorf("%q: %q %s %v", text, got, enc, err)
+		}
+	}
+}
+
+func TestShortVietnameseLinesOfOldFiles(t *testing.T) {
+	for _, text := range []string{"Đường", "Con đường", "được đường", "Địa chỉ: 12 đường Trường Chinh"} {
+		old, err := charmap.Windows1258.NewEncoder().String(cp1258(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, _, err := decode([]byte(old)); err != nil || got != text {
+			t.Errorf("%q: %q %v", text, got, err)
+		}
+	}
+}
+
 // Japanese files of older programs, Excel among them, say nowhere how they are written.
 func TestOldJapaneseEncodings(t *testing.T) {
 	const words = "社員は年に12日の有給休暇を取得できます。①髙橋様、㈱山田～ｶﾀｶﾅ"

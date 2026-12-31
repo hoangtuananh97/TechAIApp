@@ -130,7 +130,7 @@ func strictly(e encoding.Encoding, b []byte) (string, bool) {
 // standsLikeJapanese looks at bytes that can be read as Shift-JIS. In Vietnamese or French ones the signs stand alone, or are all seldom ones, beside
 // plain letters. In Chinese or Korean ones half-width kana stand right beside other signs. Japanese has very little of this.
 func standsLikeJapanese(b []byte) bool {
-	const plain, letter, half, kana, wide, seldom = 0, 1, 2, 3, 4, 5
+	const plain, letter, half, kana, quote, wide, seldom = 0, 1, 2, 3, 4, 5, 6
 	kinds := make([]byte, 0, len(b))
 	for i := 0; i < len(b); i++ {
 		c := b[i]
@@ -150,6 +150,8 @@ func standsLikeJapanese(b []byte) bool {
 			kinds = append(kinds, kana)
 		case c >= 0xE0:
 			kinds = append(kinds, seldom)
+		case c >= 0x91 && c <= 0x94 && i+1 < len(b) && b[i+1] < 0x80 && unicode.IsLetter(rune(b[i+1])): // in Windows a curly quote and a letter: "’s"
+			kinds = append(kinds, quote)
 		default:
 			kinds = append(kinds, wide)
 		}
@@ -168,7 +170,7 @@ func standsLikeJapanese(b []byte) bool {
 		signs += len(run)
 		beside := from > 0 && kinds[from-1] == letter || i < len(kinds) && kinds[i] == letter
 		only := func(kind byte) bool { return !slices.ContainsFunc(run, func(k byte) bool { return k != kind }) }
-		if only(seldom) || only(half) && (beside || len(run) == 1) || len(run) == 1 && beside && run[0] != kana {
+		if only(seldom) || only(quote) || only(half) && (beside || len(run) == 1) || len(run) == 1 && beside && run[0] != kana {
 			odd += len(run)
 			continue
 		}
@@ -184,14 +186,16 @@ func standsLikeJapanese(b []byte) bool {
 // eastAsian is true for bytes that look like an old Chinese, Japanese or Korean encoding. Those write each sign with two bytes, most of them
 // high, so high bytes come in long rows. In Vietnamese and other Latin text they stand alone or in twos between plain letters.
 func eastAsian(b []byte) bool {
-	high, inRows, row := 0, 0, 0
+	high, inRows, row, first := 0, 0, 0, byte(0)
 	for _, c := range append(b[:len(b):len(b)], 0) {
 		if c >= 0x80 {
-			high++
+			if high++; row == 0 {
+				first = c
+			}
 			row++
 			continue
 		}
-		if row >= 4 {
+		if row >= 4 && !(row == 4 && (first == 0xF0 || first == 0xD0)) { // "đườ" has four in Vietnamese
 			inRows += row
 		}
 		row = 0
@@ -201,23 +205,28 @@ func eastAsian(b []byte) bool {
 
 // doubt looks at text read as Windows-1258. TCVN3 puts signs such as "µ" and "¸" where letters belong. VNI writes a second letter after each vowel, such as "aø" and "eä".
 func doubt(s string) string {
-	letters, signs, pairs := 0, 0, 0
+	letters, signs, pairs, words := 0, 0, 0, 0
 	prev := ' '
-	for _, r := range s {
+	for i, r := range s {
+		if unicode.IsLetter(r) && !unicode.IsLetter(prev) {
+			words++
+		}
 		if r >= 0x80 {
+			next, _ := utf8.DecodeRuneInString(s[i+utf8.RuneLen(r):])
 			switch {
 			case unicode.IsLetter(r) && r != 'µ' && r != 'ª' && r != 'º':
 				letters++
 				if strings.ContainsRune("äöïøûåëÄÖÏØÛÅË", r) && strings.ContainsRune("aeiouyAEIOUY", prev) {
 					pairs++
 				}
-			case !strings.ContainsRune("“”‘’–—…•«»°€£©®™§·\u00a0×", r):
+			case strings.ContainsRune("“”‘’„‚‹›–—…•«»°€£©®™§·\u00a0×²³±¿", r):
+			case unicode.IsLetter(prev) || unicode.IsLetter(next): // in TCVN3 it is part of a word
 				signs++
 			}
 		}
 		prev = r
 	}
-	if signs*10 > letters+signs || pairs*100 > 15*letters {
+	if signs*10 > letters+signs || pairs*100 > 15*letters && (pairs*5 > words || pairs > 1 && pairs*10 > words) { // a name such as "Zoë" is no VNI
 		return CodeOldViet
 	}
 	return ""

@@ -18,6 +18,7 @@ import (
 	"golang.org/x/text/encoding/japanese"
 	"golang.org/x/text/encoding/korean"
 	"golang.org/x/text/encoding/simplifiedchinese"
+	"golang.org/x/text/encoding/traditionalchinese"
 	"golang.org/x/text/unicode/norm"
 )
 
@@ -281,7 +282,8 @@ func TestBadFilesAreRefused(t *testing.T) {
 		"tcvn3":     {TXT, []byte("C\xe9ng ho\xb5 x\xb7 h\xe9i ch\xf1 ngh\xdca Vi\xd6t Nam \xae\xb8 \xb8"), CodeOldViet},
 		"vni":       {TXT, []byte("Coäng hoøa xaõ hoäi chuû nghóa Vieät Nam ñoäc laäp"), ""},
 		"gbk":       {TXT, encoded(t, simplifiedchinese.GBK, "甲方应在合同签订后三十日内向乙方支付全部货款。本合同一式两份。"), CodeEncoding},
-		"shift-jis": {TXT, encoded(t, japanese.ShiftJIS, "本契約は、甲と乙との間で締結されるものとする。支払いは月末までに行うものとします。"), CodeEncoding},
+		"shift-jis": {TXT, encoded(t, japanese.ShiftJIS, "本契約は、甲と乙との間で締結されるものとする。支払いは月末までに行うものとします。"), ""},
+		"big5":      {TXT, encoded(t, traditionalchinese.Big5, "甲方應於合約簽訂後三十日內向乙方支付全部貨款。本合約一式兩份。"), CodeEncoding},
 		"euc-kr":    {TXT, encoded(t, korean.EUCKR, "본 계약은 양 당사자 간에 체결되며 대금은 월말까지 지급한다."), CodeEncoding},
 	} {
 		if name == "vni" {
@@ -342,6 +344,48 @@ func TestEncodings(t *testing.T) {
 	}
 	if s, _, err := decode(wide[2:]); err != nil || s != text {
 		t.Error("utf-16 without a mark", s, err)
+	}
+}
+
+// Japanese files of older programs, Excel among them, say nowhere how they are written.
+func TestOldJapaneseEncodings(t *testing.T) {
+	const words = "社員は年に12日の有給休暇を取得できます。①髙橋様、㈱山田～ｶﾀｶﾅ"
+	for name, c := range map[string]struct {
+		how  encoding.Encoding
+		text string
+	}{
+		"shift_jis": {japanese.ShiftJIS, words}, "euc-jp": {japanese.EUCJP, words},
+		"signs only": {japanese.ShiftJIS, "氏名,部署\r\n田中,営業部\r\n"}, "one sign in a cell": {japanese.ShiftJIS, "品,数\r\n机,3\r\n"},
+		"half width": {japanese.ShiftJIS, "ｶ)ﾔﾏﾀﾞｼﾖｳｼﾞ,1234567\r\n"}, "beside plain letters": {japanese.ShiftJIS, "Excelで作成したA社のPDF、2026年3月5日"},
+	} {
+		got, enc, err := decode(encoded(t, c.how, c.text))
+		want := "shift_jis"
+		if c.how == japanese.EUCJP {
+			want = "euc-jp"
+		}
+		if err != nil || got != c.text || enc != want {
+			t.Errorf("%s: %q %s %v", name, got, enc, err)
+		}
+	}
+	// "năm" is also a letter and a Japanese sign.
+	for _, text := range []string{"năm", "Ba âm", "tên,năm\r\nLan,2026\r\n", "“Việt Nam”", "12 éléments", "© 2026", "EUR|€", "3 × 4 m"} {
+		old, err := charmap.Windows1258.NewEncoder().String(cp1258(text))
+		if err != nil {
+			t.Fatal(err)
+		}
+		if got, enc, err := decode([]byte(old)); err != nil || got != text || enc != "windows-1258" {
+			t.Errorf("%q: %q %s %v", text, got, enc, err)
+		}
+	}
+	// Words of two bytes for each sign may be Chinese, Korean or Japanese.
+	for _, b := range [][]byte{encoded(t, simplifiedchinese.GBK, "问号"), encoded(t, korean.EUCKR, "추가 및 동안"), encoded(t, japanese.EUCJP, "翻訳")} {
+		if got, _, err := decode(b); err == nil {
+			t.Error(got)
+		}
+	}
+	// What is damaged is not guessed at.
+	if got, _, err := decode(append(encoded(t, japanese.ShiftJIS, words), 0x82)); err == nil {
+		t.Error(got)
 	}
 }
 

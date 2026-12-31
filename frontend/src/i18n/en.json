@@ -1463,6 +1463,7 @@
   "knowledge.known": "{n} {n|document was|documents were} already here.",
   "knowledge.unreadable": "{n} {n|document|documents} could not be read.",
   "knowledge.read": "Read, ready for questions",
+  "knowledge.unopened": "Could not open: {names}.",
   "knowledge.unread": "This document could not be read",
   "knowledge.open": "Open document",
   "knowledge.open_name": "Open {name}",

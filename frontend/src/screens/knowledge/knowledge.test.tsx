@@ -155,6 +155,22 @@ describe('the page of a set', () => {
       expect(vi.mocked(Service.Drop).mock.calls.map(([, id]) => id)).toEqual(['s0', 's1', 's2']);
     });
   });
+  it('never asks about documents that were chosen together, and drops an old one once', async () => {
+    vi.mocked(Service.Sources).mockImplementation(() => answer([new Source({ id: 's0', name: 'a.docx', size: 10 })]));
+    vi.mocked(Service.Drop).mockImplementation(() => answer(true));
+    const chosen = (first: string[]) => new Added({ sources: [new Source({ id: 'n1', name: 'a.docx', alike: first }), new Source({ id: 'n2', name: 'a.docx', alike: ['n1', ...first] })], known: [] });
+    vi.mocked(Service.AddFiles).mockImplementationOnce(() => answer(chosen([]))).mockImplementationOnce(() => answer(chosen(['s0'])));
+    await show();
+    const button = await screen.findByRole('button', { name: 'Thêm tài liệu' });
+    fireEvent.click(button);
+    expect(await screen.findByText('Đã thêm 2 tài liệu.')).toBeTruthy();
+    expect(screen.queryByRole('dialog')).toBeNull();
+    await waitFor(() => expect(button.hasAttribute('disabled')).toBe(false));
+    fireEvent.click(button);
+    fireEvent.click(within(await screen.findByRole('dialog')).getByRole('button', { name: 'Thay bản cũ' }));
+    expect(await screen.findByText('Đã thay 1 bản cũ.')).toBeTruthy();
+    expect(vi.mocked(Service.Drop).mock.calls).toEqual([['kho', 's0']]);
+  });
   it('asks for a document again that an earlier version read', async () => {
     vi.mocked(Service.Sources).mockImplementation(() => answer([new Source({ id: 's0', name: 'quy-trinh.docx', size: 10, old: true })]));
     await show();
@@ -279,6 +295,20 @@ describe('found words', () => {
     expect(found('社員は年に12日の有給休暇を取得できます。', '有給休暇')).toEqual(['有給休暇']);
     expect(found('Máy chủ サーバー mới', 'サーバー')).toEqual(['サーバー']);
   });
+  it('marks wide and narrow letters as the usual ones', () => {
+    expect(found('休暇は１２０日です。', '120日')).toEqual(['１２０日']);
+    expect(found('ｻｰﾊﾞｰの保守', 'サーバー')).toEqual(['ｻｰﾊﾞｰ']);
+    expect(found('Kho rộng 500 m² ở đây', 'm2')).toEqual(['m²']);
+  });
+  it('shortens a text without spaces around the best place too', () => {
+    const long = 'この契約は毎年四月に更新され、変更がある場合は書面で通知します。'.repeat(12);
+    for (const text of [`有給休暇は年に十二日です。${long}`, `${long}有給休暇は年に十二日です。${long}`]) {
+      const short = shortened(markWords(text, '有給休暇')).map((part) => part.text).join('');
+      expect(short).toContain('有給休暇は年に十二日です。');
+      expect(short.length).toBeGreaterThan(200);
+      expect(short.length).toBeLessThan(300);
+    }
+  });
   it('loses nothing of the text, and shortens it around the best place', () => {
     const text = `${'mở đầu dài dòng '.repeat(20)}gọi khách xác nhận địa chỉ rồi ${'đi giao '.repeat(60)}`;
     const parts = markWords(text, 'xác nhận địa chỉ');
@@ -293,6 +323,10 @@ describe('found words', () => {
 it('tells what became of the chosen documents', () => {
   const sources = [new Source({ id: 'a' }), new Source({ id: 'b' }), new Source({ id: 'c', error: 'file_damaged' })];
   expect(tellAdded(new Added({ sources, known: ['x'] }))).toBe('Đã thêm 2 tài liệu. 1 tài liệu đã có sẵn trong bộ. 1 tài liệu chưa đọc được.');
+});
+it('names the files that could not be opened, which are not in the list', () => {
+  const sources = [new Source({ id: 'a', name: 'a.txt' }), new Source({ name: 'b.txt', error: 'gone' }), new Source({ name: 'c.txt', error: 'gone' })];
+  expect(tellAdded(new Added({ sources, known: [] }))).toBe('Đã thêm 1 tài liệu. Chưa mở được: b.txt, c.txt.');
 });
 it('tells which documents took the place of older ones', () => {
   const sources = [new Source({ id: 'a' }), new Source({ id: 'b', replaced: true })];

@@ -1463,6 +1463,7 @@
   "knowledge.known": "{n} tài liệu đã có sẵn trong bộ.",
   "knowledge.unreadable": "{n} tài liệu chưa đọc được.",
   "knowledge.read": "Đã đọc xong, hỏi được rồi",
+  "knowledge.unopened": "Chưa mở được: {names}.",
   "knowledge.unread": "Chưa đọc được tài liệu này",
   "knowledge.open": "Mở tài liệu",
   "knowledge.open_name": "Mở {name}",

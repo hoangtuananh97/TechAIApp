@@ -20,10 +20,12 @@ export function useAddDocuments(set: string) {
       const added = await store.add(set);
       if (!added) return;
       toast(tellAdded(added), added.sources.some(({ error }) => !error) || added.known.length ? 'ok' : 'err');
-      const old = added.sources.flatMap(({ alike }) => alike ?? []);
+      const chosen = new Set(added.sources.map(({ id }) => id)); // two of the same name that come together are both wanted
+      const sources = added.sources.map((source) => ({ ...source, alike: (source.alike ?? []).filter((id) => !chosen.has(id)) }));
+      const old = [...new Set(sources.flatMap(({ alike }) => alike))];
       if (!old.length) return;
       const here = store.state.sources[set];
-      if (!(await confirm(askAlike(added.sources, here?.status === 'ready' ? here.data : [])))) return;
+      if (!(await confirm(askAlike(sources, here?.status === 'ready' ? here.data : [])))) return;
       for (const id of old) await store.drop(set, id);
       toast(t('knowledge.alike_done', { n: String(old.length) }));
     } catch (error) {
@@ -33,9 +35,9 @@ export function useAddDocuments(set: string) {
 }
 
 /** One question for all documents whose name was in the set already. here is what stood in the set. */
-function askAlike(added: Source[], here: Source[]): ConfirmRequest {
-  const twice = added.filter(({ alike }) => alike?.length);
-  const old = here.filter(({ id }) => twice.some(({ alike }) => alike?.includes(id)));
+function askAlike(added: (Source & { alike: string[] })[], here: Source[]): ConfirmRequest {
+  const twice = added.filter(({ alike }) => alike.length);
+  const old = here.filter(({ id }) => twice.some(({ alike }) => alike.includes(id)));
   const [one] = old;
   return {
     title: t('knowledge.alike_title'),
@@ -49,13 +51,15 @@ function askAlike(added: Source[], here: Source[]): ConfirmRequest {
 }
 
 export function tellAdded({ sources, known }: Added): string {
-  const failed = sources.filter(({ error }) => error).length;
+  const unopened = sources.filter(({ id, error }) => error && !id).map(({ name }) => name); // the list does not have them
+  const failed = sources.filter(({ id, error }) => error && id).length;
   const replaced = sources.filter((source) => source.replaced).length;
-  const good = sources.length - failed - replaced;
+  const good = sources.length - unopened.length - failed - replaced;
   return [
     good && t('knowledge.added', { n: String(good) }),
     replaced && t('knowledge.updated', { n: String(replaced) }),
     known.length && t('knowledge.known', { n: String(known.length) }),
     failed && t('knowledge.unreadable', { n: String(failed) }),
+    unopened.length && t('knowledge.unopened', { names: unopened.join(', ') }),
   ].filter(Boolean).join(' ');
 }

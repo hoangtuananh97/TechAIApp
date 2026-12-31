@@ -13,6 +13,8 @@ import (
 	"time"
 	"unicode/utf8"
 
+	"golang.org/x/text/unicode/norm"
+
 	"localai/internal/parsers"
 )
 
@@ -240,13 +242,20 @@ func (l *Library) Add(ctx context.Context, set, name, path string, file []byte) 
 			}
 		case h.good:
 			count, there = count+1, there+h.pieces
-			if h.name == name {
+			if strings.EqualFold(norm.NFC.String(h.name), norm.NFC.String(name)) { // macOS and Windows write the same name in their own way
 				s.Alike = append(s.Alike, h.id)
 			}
 		}
 	}
 	switch {
 	case known && len(good) == 1 && !good[0].stale:
+		for _, h := range old {
+			if !h.good { // a try that failed meanwhile
+				if err := l.Drop(ctx, h.id); err != nil {
+					return s, err
+				}
+			}
+		}
 		return s, ErrTwice
 	case count >= limits.Sources:
 		return s, ErrFull
@@ -313,7 +322,7 @@ func fill(ctx context.Context, tx *sql.Tx, source, name string, pieces []piece) 
 
 // index lets a piece be found by its words.
 func index(ctx context.Context, tx *sql.Tx, id int64, name string, p piece) error {
-	_, err := tx.ExecContext(ctx, `INSERT INTO knowledge_words (rowid, words) VALUES (?, ?)`, id, folded(name+"\n"+p.place+"\n"+p.text))
+	_, err := tx.ExecContext(ctx, `INSERT INTO knowledge_words (rowid, words) VALUES (?, ?)`, id, indexed(name, p))
 	return err
 }
 
@@ -325,11 +334,16 @@ func (l *Library) read(ctx context.Context, name string, file []byte, limits Lim
 	if err != nil {
 		return nil, err
 	}
-	text, err := l.reader.Plain(ctx, format, file)
+	var text string
+	if format == parsers.CSVTable { // others get only the first rows of a long one
+		text, err = parsers.CSVText(file)
+	} else {
+		text, err = l.reader.Plain(ctx, format, file)
+	}
 	if err != nil {
 		return nil, err
 	}
-	pieces := cut(text)
+	pieces := cut(text, limits.Pieces)
 	switch {
 	case len(pieces) == 0:
 		return nil, &parsers.Error{Code: parsers.CodeEmpty}

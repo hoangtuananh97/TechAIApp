@@ -36,3 +36,17 @@ func TestFindsWordsInTextWithoutSpaces(t *testing.T) {
 		t.Errorf("found by an ending: %+v", hits)
 	}
 }
+
+func TestFindsWhateverWayItIsTyped(t *testing.T) {
+	for _, c := range []struct{ text, q string }{
+		{"Cửa hàng mở lúc 8 giờ.", "cửa"}, {"Cửa hàng mở lúc 8 giờ.", "cua"}, {"Bàn làm việc giá 2 triệu.", "bàn gì"}, {"Bán hàng trực tuyến.", "bán"},
+		{"休暇は１２０日です。", "120日"}, {"休暇は120日です。", "１２０日"}, {"ｻｰﾊﾞｰの保守。", "サーバー"}, {"車の鍵を返却する。", "鍵"}, {"会社の車", "車"},
+		{"Kho rộng 500 m² tại Bình Dương.", "m²"}, {"Kho rộng 500 m² tại Bình Dương.", "m2"},
+	} {
+		l, set, _ := shelf(t)
+		must[knowledge.Source](t)(l.Add(t.Context(), set, "x.txt", "/x/x.txt", []byte(c.text)))
+		if hits := must[[]knowledge.Hit](t)(l.Search(t.Context(), set, c.q, 5)); len(hits) != 1 {
+			t.Errorf("%q in %q: %+v", c.q, c.text, hits)
+		}
+	}
+}

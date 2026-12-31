@@ -151,3 +151,49 @@ func TestDocumentsOfAnEarlierVersionAreRenewedWhenTheAppOpens(t *testing.T) {
 		time.Sleep(10 * time.Millisecond)
 	}
 }
+
+// Of many files one may be on a disk that is gone, and the others are read all the same.
+func TestAFileThatCannotBeOpenedDoesNotStopTheOthers(t *testing.T) {
+	base := t.TempDir()
+	d := &desktop{}
+	c := New(filepath.Join(base, "data"))
+	c.System = d
+	c.Open(t.Context())
+	defer c.Close()
+	s := NewKnowledgeService(c)
+	set := s.Create(t.Context(), "Kho", "").Data
+	for _, name := range []string{"a.txt", "c.txt"} {
+		if err := os.WriteFile(filepath.Join(base, name), []byte("Nội dung "+name), 0o600); err != nil {
+			t.Fatal(err)
+		}
+	}
+	d.picks = []string{filepath.Join(base, "a.txt"), filepath.Join(base, "b.txt"), filepath.Join(base, "c.txt")}
+	r := s.AddFiles(t.Context(), set.ID)
+	if !r.OK || len(r.Data.Sources) != 3 || r.Data.Sources[1].Error == "" || r.Data.Sources[1].ID != "" || r.Data.Sources[2].Pieces != 1 {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	if list := s.Sources(t.Context(), set.ID).Data; len(list) != 2 {
+		t.Errorf("%+v", list)
+	}
+}
+
+func TestALongWebPageIsReadToItsEnd(t *testing.T) {
+	base := t.TempDir()
+	d := &desktop{pick: filepath.Join(base, "a.html")}
+	c := New(filepath.Join(base, "data"))
+	c.System = d
+	c.Open(t.Context())
+	defer c.Close()
+	page := "<h1>Hợp đồng</h1>" + strings.Repeat("<p>Bên thuê thanh toán trước ngày 5 hằng tháng, trừ khi hai bên có thoả thuận khác.</p>", 4000) + "<p>Phụ lục cuối cùng</p>"
+	if err := os.WriteFile(d.pick, []byte(page), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	s := NewKnowledgeService(c)
+	set := s.Create(t.Context(), "Kho", "").Data
+	if r := s.AddFiles(t.Context(), set.ID); !r.OK || r.Data.Sources[0].Error != "" {
+		t.Fatalf("%+v %+v", r.Data, r.Error)
+	}
+	if hits := s.Search(t.Context(), set.ID, "phụ lục").Data; len(hits) != 1 {
+		t.Errorf("%+v", hits)
+	}
+}

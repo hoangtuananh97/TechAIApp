@@ -7,6 +7,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"unicode/utf8"
 
 	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
@@ -119,7 +120,7 @@ func TestSourcesAreKeptOnceAndSayWhyTheyFail(t *testing.T) {
 
 func TestCutKeepsColumnsAndPlaces(t *testing.T) {
 	row := "| Ghế văn phòng lưng lưới | 1.250.000 |\n"
-	got := cut("# Báo giá\n| Tên | Giá |\n" + strings.Repeat(row, 60) + "\n# Ghi chú\n" + strings.Repeat("Một câu khá dài về việc giao hàng. ", 80))
+	got := cut("# Báo giá\n| Tên | Giá |\n"+strings.Repeat(row, 60)+"\n# Ghi chú\n"+strings.Repeat("Một câu khá dài về việc giao hàng. ", 80), 2000)
 	if len(got) < 5 {
 		t.Fatal(len(got))
 	}
@@ -144,7 +145,7 @@ func TestAPieceBeginsWithTheEndOfTheOneBefore(t *testing.T) {
 	for n := range 60 {
 		long += sentence(n) + " "
 	}
-	got := cut("[Trang 1/2]\n" + long + "\nHợp đồng này được gia hạn khi hai bên\n\n[Trang 2/2]\nđồng ý bằng văn bản.\n# Phụ lục\nGiá thuê kho.\n[Trang 3/3]\n")
+	got := cut("[Trang 1/2]\n"+long+"\nHợp đồng này được gia hạn khi hai bên\n\n[Trang 2/2]\nđồng ý bằng văn bản.\n# Phụ lục\nGiá thuê kho.\n[Trang 3/3]\n", 2000)
 	for i, p := range got {
 		if n := len([]rune(p.text)); n > pieceSize {
 			t.Error(i, n)
@@ -223,5 +224,21 @@ func TestOneNumberCountsForItsParagraph(t *testing.T) {
 		if r := checkedReply(llm.Answer{Text: text}, "Hỏi gì đó", hits); r.Text != want.text || r.Dropped != want.dropped {
 			t.Errorf("%q: %+v", text, r)
 		}
+	}
+}
+
+func TestHeadingsOfAHostileDocumentStaySmall(t *testing.T) {
+	var deep strings.Builder
+	for level := range 300 {
+		deep.WriteString(strings.Repeat("#", level+1) + " " + strings.Repeat("a", 60) + "\nx\n")
+	}
+	for _, p := range cut(deep.String(), 2000) {
+		if n := utf8.RuneCountInString(p.place); n > 6*(mostTitle+4) {
+			t.Fatalf("a place of %d letters", n)
+		}
+	}
+	// It ends as soon as it is clear that there are too many.
+	if got := cut(strings.Repeat("# a\nx\n", 5000), 20); len(got) != 21 {
+		t.Errorf("%d pieces", len(got))
 	}
 }

@@ -6,7 +6,6 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
-	"math"
 	"slices"
 	"strings"
 
@@ -65,13 +64,15 @@ func (l *Library) renew(ctx context.Context, a aged, open func(string, int64) ([
 	}
 	stale := 0
 	fresh := pieces
-	if hasLevels(a.name, pieces) {
-		again, err := l.again(ctx, a, open)
+	if saysMore(a.name, pieces) {
+		again, err := l.again(ctx, a, open, max(l.Limits().Pieces, 2*len(pieces)))
+		unreadable := (*parsers.Error)(nil)
 		switch {
 		case ctx.Err() != nil:
 			return false, ctx.Err()
 		case err == nil:
 			fresh = again
+		case errors.As(err, &unreadable): // adding it again would not help
 		case a.stale == leftSoft:
 			return false, nil
 		default:
@@ -100,8 +101,8 @@ func (l *Library) renew(ctx context.Context, a aged, open func(string, int64) ([
 	return true, tx.Commit()
 }
 
-// again reads the original once more.
-func (l *Library) again(ctx context.Context, a aged, open func(string, int64) ([]byte, error)) ([]piece, error) {
+// again reads the original once more. most is the number of pieces it may have: it was let in before, perhaps under other limits.
+func (l *Library) again(ctx context.Context, a aged, open func(string, int64) ([]byte, error), most int) ([]piece, error) {
 	file, err := open(a.path, a.size)
 	if err != nil {
 		return nil, err
@@ -109,20 +110,23 @@ func (l *Library) again(ctx context.Context, a aged, open func(string, int64) ([
 	if sum := sha256.Sum256(file); hex.EncodeToString(sum[:]) != a.sum {
 		return nil, ErrGone
 	}
-	return l.read(ctx, a.name, file, Limits{File: a.size, Pieces: math.MaxInt}) // it was let in before
+	return l.read(ctx, a.name, file, Limits{File: a.size, Pieces: most})
 }
 
-// hasLevels says whether the original may tell more about the headings than was kept. Word files lost their levels, others only what stands above.
-func hasLevels(name string, pieces []piece) bool {
-	sign := "##"
+// saysMore says whether the original may tell more than was kept. Word files lost the levels of their headings, or all of them when Word spoke another
+// language, others only what stands above, and tables the names of their columns behind the first piece. Of a long CSV file or web page only the beginning
+// was read.
+func saysMore(name string, pieces []piece) bool {
 	switch format, _ := parsers.ReadableFormat(name); format {
-	case parsers.DOCX:
-		sign = "#"
-	case parsers.MD, parsers.TXT, parsers.HTML:
+	case parsers.DOCX, parsers.HTML:
+		return true
+	case parsers.MD, parsers.TXT:
+		return slices.ContainsFunc(pieces, func(p piece) bool { return strings.HasPrefix(p.text, "##") })
+	case parsers.XLSX, parsers.CSVTable:
+		return len(pieces) > 1
 	default:
 		return false
 	}
-	return slices.ContainsFunc(pieces, func(p piece) bool { return strings.HasPrefix(p.text, sign) })
 }
 
 func (l *Library) pieces(ctx context.Context, source string) (ids []int64, out []piece, err error) {
@@ -145,7 +149,7 @@ func (l *Library) pieces(ctx context.Context, source string) (ids []int64, out [
 // reindex makes the words anew of pieces that are kept in another way now.
 func reindex(ctx context.Context, tx *sql.Tx, name string, ids []int64, pieces []piece) error {
 	for i, p := range pieces {
-		if text := name + "\n" + p.place + "\n" + p.text; folded(text) == parsers.Fold(text) {
+		if indexed(name, p) == parsers.Fold(name+"\n"+p.place+"\n"+p.text)+"\n" { // no such signs in it
 			continue
 		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM knowledge_words WHERE rowid = ?`, ids[i]); err != nil {

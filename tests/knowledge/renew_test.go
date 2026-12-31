@@ -1,6 +1,7 @@
 package knowledge_test
 
 import (
+	"database/sql"
 	"errors"
 	"slices"
 	"testing"
@@ -131,5 +132,20 @@ func TestDocumentsWithoutHeadingsAreNotOpenedAgain(t *testing.T) {
 		if s.Old {
 			t.Errorf("%+v", s)
 		}
+	}
+}
+
+// Of a long CSV file only the first rows were read, and later pieces of a table did not name its columns.
+func TestTablesOfAnEarlierVersionAreReadAgain(t *testing.T) {
+	csv, _ := goods(400)
+	l, set, store := shelf(t)
+	must[knowledge.Source](t)(l.Add(t.Context(), set, "gia.csv", "/x/gia.csv", []byte(csv)))
+	must[sql.Result](t)(store.DB.Exec(`DELETE FROM knowledge_piece WHERE seq > 1`))
+	must[sql.Result](t)(store.DB.Exec(`UPDATE knowledge_source SET stale = 1`))
+	if err := l.Renew(t.Context(), disk{"/x/gia.csv": csv}.open, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	if hits := must[[]knowledge.Hit](t)(l.Search(t.Context(), set, "SP00399", 1)); len(hits) != 1 {
+		t.Error(hits)
 	}
 }

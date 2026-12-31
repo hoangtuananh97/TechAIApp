@@ -14,6 +14,7 @@ import (
 
 type desktop struct {
 	pick   string
+	picks  []string // instead of pick
 	opened string
 	events []string
 	login  bool // the login entry exists
@@ -24,7 +25,7 @@ func (d *desktop) PickFolder(string) (string, error)               { return d.pi
 func (d *desktop) PickFile(string, string, string) (string, error) { return d.pick, nil }
 func (d *desktop) PickFiles(string, string, string) ([]string, error) {
 	if d.pick == "" {
-		return nil, nil
+		return d.picks, nil
 	}
 	return []string{d.pick}, nil
 }

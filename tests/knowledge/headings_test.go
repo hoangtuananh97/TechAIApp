@@ -48,3 +48,11 @@ func TestAHeadingWithNothingUnderItIsNoPieceOfItsOwn(t *testing.T) {
 		t.Errorf("%+v", hits)
 	}
 }
+
+func TestCodeHasNoHeadings(t *testing.T) {
+	l, set, _ := shelf(t)
+	must[knowledge.Source](t)(l.Add(t.Context(), set, "a.md", "/x/a.md", []byte("# Cài đặt\n## Bước 1\n```\n# ghi chú\nchạy lệnh\n```\n## Bước 2\nXong.")))
+	if hits := must[[]knowledge.Hit](t)(l.Search(t.Context(), set, "xong", 5)); len(hits) != 1 || hits[0].Place != "Cài đặt › Bước 2" {
+		t.Errorf("%+v", hits)
+	}
+}

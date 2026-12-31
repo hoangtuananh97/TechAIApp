@@ -6,6 +6,8 @@ import (
 	"strings"
 	"testing"
 
+	"golang.org/x/text/unicode/norm"
+
 	"localai/internal/knowledge"
 	"localai/internal/parsers"
 )
@@ -99,5 +101,29 @@ func TestAReplacedPieceGetsNoVectorOfTheOldText(t *testing.T) {
 	r.ready(1)
 	if last := r.model.read[len(r.model.read)-1]; !strings.Contains(last, "Thưởng") {
 		t.Errorf("the new text was never read: %q", r.model.read)
+	}
+}
+
+// macOS writes the accents of some names as signs of their own, and Windows does not tell large letters from small ones.
+func TestTheSameNameIsKnownInAnyWriting(t *testing.T) {
+	l, set, _ := shelf(t)
+	first := must[knowledge.Source](t)(l.Add(t.Context(), set, norm.NFC.String("Bảng giá.txt"), "/a/x", []byte(oldFee)))
+	if s := must[knowledge.Source](t)(l.Add(t.Context(), set, norm.NFD.String("bảng giá.TXT"), "/b/x", []byte(newFee))); !slices.Equal(s.Alike, []string{first.ID}) {
+		t.Errorf("%+v", s)
+	}
+}
+
+func TestAFailedTryGoesWhenTheDocumentIsGoodAgain(t *testing.T) {
+	l, set := office(t)
+	word := must[[]byte](t)(parsers.NewDOCX(oldFee))
+	must[knowledge.Source](t)(l.Add(t.Context(), set, "a.docx", "/x/a.docx", word))
+	if s := must[knowledge.Source](t)(l.Add(t.Context(), set, "a.docx", "/x/a.docx", []byte("half a file"))); s.Error == "" {
+		t.Fatalf("%+v", s)
+	}
+	if _, err := l.Add(t.Context(), set, "a.docx", "/x/a.docx", word); !errors.Is(err, knowledge.ErrTwice) {
+		t.Error(err)
+	}
+	if list := must[[]knowledge.Source](t)(l.Sources(t.Context(), set)); len(list) != 1 || list[0].Error != "" {
+		t.Errorf("%+v", list)
 	}
 }

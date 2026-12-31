@@ -36,7 +36,12 @@ export function DocumentList({ sources, adding, addButton, onAdd, onDrop }: Prop
       </div>
       {adding && <Reading adding={adding} />}
       {sources.some(({ error }) => error === 'file_scanned') && <PictureReader title={t('reader.needed_scan')} />}
-      {sources.length > 0 && <Card>{sources.map((source) => <DocumentRow key={source.id} source={source} onDrop={() => onDrop(source)} />)}</Card>}
+      {sources.length > 0 && (
+        <Card>
+          {/* As high as the window has room for, so that the page itself need not scroll too. The bar stands in the edge of the card. */}
+          <div className="-mr-2.5 max-h-[max(240px,calc(100vh-330px))] overflow-y-auto pr-2.5">{sources.map((source) => <DocumentRow key={source.id} source={source} onDrop={() => onDrop(source)} />)}</div>
+        </Card>
+      )}
       <p className="text-caption text-text-muted">{t('knowledge.only_read')}</p>
     </section>
   );

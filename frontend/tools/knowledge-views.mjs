@@ -78,6 +78,15 @@ export const KNOWLEDGE_VIEWS = [
     await button(page, 'Thay bản cũ').click();
     await page.getByRole('status').filter({ hasText: 'Đã thay' }).waitFor();
   })],
+  ['knowledge-many-sources', know({ sources: { kho: Array.from({ length: 6 }, (_, i) => fakeKnowledge().sources.kho.map((one) => ({ ...one, id: `${one.id}-${i}` }))).flat() } }), then(enter(), async (page) => {
+    const last = button(page, /^Bỏ/).last();
+    const list = page.locator('main .overflow-y-auto .overflow-y-auto');
+    await list.hover();
+    await page.mouse.wheel(0, 5000);
+    await page.waitForFunction((e) => e.scrollTop > 0 && e.scrollTop + e.clientHeight >= e.scrollHeight - 1, await list.elementHandle());
+    if (await page.locator('main > .overflow-y-auto').evaluate((e) => e.scrollHeight > e.clientHeight)) throw new Error('the page scrolls as well as the list');
+    await last.waitFor();
+  })],
   ['knowledge-old-source', know({ sources: { kho: fakeKnowledge().sources.kho.map((one, i) => ({ ...one, old: i < 2 })) } }), enter()],
   ['knowledge-asking', { ...know(), never: ['KnowledgeService.Ask'] }, ask()],
   ['knowledge-stopped', { ...know(), never: ['KnowledgeService.Ask'] }, then(ask(), (page) => button(page, 'Dừng trả lời').click())],

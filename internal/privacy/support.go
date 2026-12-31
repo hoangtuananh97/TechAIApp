@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package privacy
 
 import (
@@ -208,7 +210,8 @@ func describe(ctx context.Context, s *storage.Store) (About, error) {
 // privateWords lists, in lower case, words that would tell who the person is or what they work on: their name, the computer, allowed folders and texts in settings.
 func privateWords(ctx context.Context, s *storage.Store) ([]string, error) {
 	var texts []string
-	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM folder_grant UNION SELECT value_json FROM settings UNION SELECT host FROM net_ledger`)
+	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM folder_grant UNION SELECT value_json FROM settings UNION SELECT host FROM net_ledger
+		UNION SELECT name FROM news_topic UNION SELECT words FROM news_topic UNION SELECT address FROM news_site`)
 	if err != nil {
 		return nil, err
 	}

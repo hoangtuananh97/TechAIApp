@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package api
 
 import (
@@ -71,6 +73,7 @@ type DeleteReport struct {
 func (s *PrivacyService) DeleteAllData() Result[DeleteReport] {
 	c := s.core
 	c.endImport()
+	c.hushNews()
 	defer func() {
 		if c.problem() == nil { // refused: nothing was deleted and the app goes on
 			c.allowImport()

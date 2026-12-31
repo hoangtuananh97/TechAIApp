@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package news follows websites for a person: it gets their new articles, finds those about the topics of the person and summarizes one when it is
 // asked to. Topics never leave the computer. A website is only opened when the person follows it.
 package news
@@ -69,6 +71,8 @@ type Site struct {
 	Error string `json:"error"`
 	// Moved is the host the website leads to now. It stands still until the person allows that one.
 	Moved string `json:"moved"`
+	// Reason says the same as Error in words for the person. Who shows it fills it in.
+	Reason string `json:"reason_vi"`
 
 	source string
 	also   []string

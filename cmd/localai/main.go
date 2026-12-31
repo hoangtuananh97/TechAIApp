@@ -77,6 +77,7 @@ func main() {
 			platform.Bind(api.NewWorkflowService(core)),
 			platform.Bind(api.NewBotsService(core)),
 			platform.Bind(api.NewKnowledgeService(core)),
+			platform.Bind(api.NewNewsService(core)),
 			platform.Bind(api.NewReportsService(core)),
 			platform.Bind(api.NewFashionService(core)),
 			platform.Bind(api.NewPicturesService(core)),

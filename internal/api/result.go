@@ -24,6 +24,7 @@ import (
 	"localai/internal/media"
 	"localai/internal/models"
 	"localai/internal/netgate"
+	"localai/internal/news"
 	"localai/internal/parsers"
 	"localai/internal/pdf"
 	"localai/internal/report"
@@ -193,6 +194,24 @@ var known = []struct {
 	{pdf.ErrNoPrinter, "no_printer", "Máy chưa có chương trình để tạo PDF. Bạn lưu thành tệp HTML rồi in từ trình duyệt nhé."},
 	{pdf.ErrFailed, "pdf_failed", "App chưa tạo được tệp PDF. Bạn thử lại, hoặc lưu thành tệp HTML nhé."},
 	{errNoFile, "file_gone", "Bạn hãy chọn lại tệp giúp nhé."},
+	{news.ErrBlocked, "news_blocked", "Bạn đã chặn trang này nên app không mở."},
+	{news.ErrFollowed, "news_followed", "Bạn đang theo dõi trang này rồi."},
+	{news.ErrTooMany, "news_too_many", "Đã đủ 30 mục. Bạn bỏ bớt rồi thêm lại nhé."},
+	{news.ErrNoSource, "news_no_source", "App chưa theo dõi được trang này vì không thấy danh sách bài trên đó. Bạn thử trang chủ hoặc trang chuyên mục nhé."},
+	{news.ErrChanged, "news_changed", "App không đọc được danh sách bài của trang này nữa. Bạn thử bỏ theo dõi rồi thêm lại nhé."},
+	{news.ErrGone, "news_gone", "Mục này không còn nữa."},
+	{news.ErrTopic, "news_topic", "Bạn đặt cho chủ đề một cái tên ngắn gọn nhé."},
+	{news.ErrWriting, "news_writing", "App đang tóm tắt một bài khác. Bạn chờ xong hoặc bấm Dừng nhé."},
+	{news.ErrOutside, "news_outside", "Bài này nằm ở trang bạn chưa theo dõi nên app không đọc. Bạn mở bài gốc nhé."},
+	{news.ErrNoSummary, "news_no_summary", "App chưa tóm tắt được bài này cho đúng. Bạn mở bài gốc để đọc nhé."},
+	{web.ErrNothing, "page_empty", "App không thấy nội dung bài trên trang này, có thể trang cần đăng nhập. Bạn mở bài gốc nhé."},
+	{web.ErrRefused, "page_refused", "Trang này không cho app đọc."},
+	{netgate.ErrNoNetwork, "no_network", "Máy chưa có mạng. Bạn kiểm tra kết nối rồi thử lại nhé."},
+	{netgate.ErrNoSite, "page_missing", "Không tìm thấy trang này. Bạn kiểm tra lại địa chỉ nhé."},
+	{netgate.ErrNoAnswer, "page_no_answer", "Trang này chưa trả lời. Bạn thử lại sau nhé."},
+	{netgate.ErrTimeout, "page_slow", "Trang này trả lời quá lâu nên app đã dừng lại."},
+	{netgate.ErrTooLarge, "page_too_large", "Trang này quá lớn nên app không đọc được."},
+	{netgate.ErrNotText, "page_not_text", "Địa chỉ này không phải trang để đọc."},
 	{errDeleted, "data_deleted", "Dữ liệu đã được xoá. Bạn có thể đóng app."},
 	{storage.ErrNotOurs, "data_not_ours", "Thư mục này không giống nơi lưu dữ liệu của app, nên app không xoá gì cả."},
 	{storage.ErrShared, "folder_shared", "Nơi lưu dữ liệu của app trùng hoặc lồng với một thư mục bạn đã cho phép, nên app chưa xoá gì. Bạn hãy bỏ quyền thư mục đó trước."},

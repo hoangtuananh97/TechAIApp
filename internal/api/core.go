@@ -31,6 +31,7 @@ import (
 	"localai/internal/logging"
 	"localai/internal/models"
 	"localai/internal/netgate"
+	"localai/internal/news"
 	"localai/internal/reports"
 	"localai/internal/scheduler"
 	"localai/internal/settings"
@@ -108,6 +109,8 @@ type Core struct {
 	chat     *chat.Chat
 	bots     *bots.Bots
 	library  *knowledge.Library
+	news     *news.Desk
+	newsLife atomic.Pointer[newsLife]
 	desk     *translate.Desk
 	sounds   *transcribe.Desk
 	shop     *fashion.Desk
@@ -249,6 +252,9 @@ func (c *Core) open(ctx context.Context) error {
 		return err
 	}
 	if err := c.openKnowledge(); err != nil {
+		return err
+	}
+	if err := c.openNews(); err != nil {
 		return err
 	}
 	if c.bots, err = bots.New(ctx, store.DB); err != nil {

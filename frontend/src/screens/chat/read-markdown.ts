@@ -9,6 +9,15 @@ export function readMarkdown(text: string): Token[] | null {
   }
 }
 
+/** The parts of one line, such as bold words. */
+export function readInline(line: string): Token[] {
+  try {
+    return new Lexer({ gfm: true }).inlineTokens(line);
+  } catch {
+    return [{ type: 'text', raw: line, text: line }];
+  }
+}
+
 const ENTITIES: Record<string, string> = { '&amp;': '&', '&lt;': '<', '&gt;': '>', '&quot;': '"', '&#39;': "'", '&nbsp;': '\u00a0' };
 
 /** The parser leaves these as they were written. */

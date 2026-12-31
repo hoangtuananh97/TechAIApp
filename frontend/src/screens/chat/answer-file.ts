@@ -3,6 +3,7 @@ import type { Source } from '../../api/localai/internal/agent';
 import { t } from '../../lib/translate';
 import { pieceName } from './cite';
 import { plainMath } from './plain-math';
+import { withoutDiagrams } from './diagram';
 import { decoded, readMarkdown } from './read-markdown';
 import { plain } from './step-text';
 
@@ -15,7 +16,7 @@ const escaped = (text: string) => decoded(text).replace(/&/g, '&amp;').replace(/
 
 /** The whole answer in Markdown. What it refers to as [1] stands below it, because a file has no buttons. */
 export function answerText(text: string, sources: Source[]): string {
-  const words = plainMath(text).trim();
+  const words = plainMath(withoutDiagrams(text)).trim();
   if (sources.length === 0) return words;
   const list = sources.map(({ n, title, host, url, piece }) => `- [${n}] ${(piece ? pieceName(piece) : `${plain(title || host)}: ${url}`).replace(/\s+/g, ' ')}`);
   return `${words}\n\n## ${t('web.sources')}\n\n${list.join('\n')}`;

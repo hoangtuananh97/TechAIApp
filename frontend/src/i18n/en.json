@@ -100,6 +100,8 @@
   "chat.tokens_out_tip": "{n} {n|token|tokens} written by the model, including its thinking",
   "chat.copy": "Copy the answer",
   "chat.copy_code": "Copy this block",
+  "chat.diagram": "Diagram of the steps",
+  "chat.side_by_side": "At the same time, or depending on the case:",
   "chat.copied": "Copied",
   "chat.copy_failed": "Could not copy. Try again.",
   "chat.save": "Download the answer",

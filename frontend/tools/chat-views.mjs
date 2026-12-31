@@ -108,6 +108,12 @@ export const CHAT_VIEWS = [
     await page.waitForTimeout(500);
     await page.getByText('Viết giúp mình').scrollIntoViewIfNeeded();
   }],
+  ['chat-diagram', {}, open('Quy trình tiếp nhận')],
+  ['chat-diagram-top', {}, async (page) => {
+    await open('Quy trình tiếp nhận')(page);
+    await page.getByText('Vẽ giúp mình').scrollIntoViewIfNeeded();
+  }],
+  ['chat-diagram-writing', {}, (page) => writing(page, thought, { text: '```so-do\nNhận hồ sơ {xanh dương: Đầu vào}\nKiểm tra: đủ **chữ ký** chưa\nLưu hồ sơ {xanh lá: Tự' })],
   ['chat-waiting', {}, (page) => writing(page)],
   ['chat-model-loading', {}, async (page) => {
     await writing(page);

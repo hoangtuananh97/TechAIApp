@@ -3,6 +3,8 @@ import type { Token, Tokens } from 'marked';
 import { Fragment, memo, useMemo, type ReactNode } from 'react';
 import { Caret } from '../../components/caret';
 import { withCitations } from './cite';
+import { isDiagram } from './diagram';
+import { DiagramView } from './diagram-view';
 import { CodeBlock } from './code-block';
 import { spreadMarks, withLoose } from './loose';
 import { decoded, readMarkdown } from './read-markdown';
@@ -44,6 +46,7 @@ function block(token: Token, tail: boolean): ReactNode {
     case 'text': // the content of a tight list item
       return <span>{inline(token, tail)}</span>;
     case 'code':
+      if (isDiagram(token.lang)) return <DiagramView text={token.text} draw={(tokens) => inline({ tokens })} caret={tail && <Caret />} />;
       return <CodeBlock code={token.text} language={token.lang ?? ''} caret={tail && <Caret />} />;
     case 'blockquote':
       return <blockquote className="flex flex-col gap-2 border-l-2 border-accent/35 pl-3.5 text-text-secondary">{blocks(token.tokens, tail)}</blockquote>;

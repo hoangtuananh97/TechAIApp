@@ -14,7 +14,7 @@ const smallest = 20
 
 var (
 	// A part of 45,5 is no number of its own, and a share says nothing about a count.
-	number = regexp.MustCompile(`(\d+(?:[.,]\d+)*)(\s?%)?`)
+	number = regexp.MustCompile(`(?i)(\d+(?:[.,]\d+)*)(\s?(?:%|phần trăm|percent|per cent))?`)
 
 	vietnamese = []string{"không", "một", "hai", "ba", "bốn", "năm", "sáu", "bảy", "tám", "chín", "mười", "mười một", "mười hai", "mười ba", "mười bốn", "mười lăm", "mười sáu", "mười bảy", "mười tám", "mười chín", "hai mươi"}
 	english    = []string{"zero", "one", "two", "three", "four", "five", "six", "seven", "eight", "nine", "ten", "eleven", "twelve", "thirteen", "fourteen", "fifteen", "sixteen", "seventeen", "eighteen", "nineteen", "twenty"}
@@ -26,17 +26,29 @@ var (
 type checker struct {
 	source  *grounding.Source
 	numbers map[string]bool // without shares
-	article string          // its words with one space around each
+	shares  map[string]bool
+	article string // its words with one space around each
 }
 
 func newChecker(article string) *checker {
-	c := &checker{grounding.New(article), map[string]bool{}, " " + strings.Join(grounding.Words(article), " ") + " "}
+	c := &checker{grounding.New(article), map[string]bool{}, map[string]bool{}, " " + strings.Join(grounding.Words(article), " ") + " "}
 	for _, m := range number.FindAllStringSubmatch(article, -1) {
 		if m[2] == "" {
 			c.numbers[noZeros(m[1])] = true
+		} else {
+			c.shares[share(m[1])] = true
 		}
 	}
 	return c
+}
+
+// share writes 5.20 and 5,2 the same way.
+func share(digits string) string {
+	digits = strings.ReplaceAll(digits, ".", ",")
+	if strings.Contains(digits, ",") {
+		digits = strings.TrimRight(strings.TrimRight(digits, "0"), ",")
+	}
+	return noZeros(digits)
 }
 
 func noZeros(digits string) string {
@@ -59,9 +71,15 @@ func (c *checker) keep(point string) string {
 
 func (c *checker) counts(sentence string) bool {
 	for _, m := range number.FindAllStringSubmatch(sentence, -1) {
+		if m[2] != "" {
+			if !c.shares[share(m[1])] {
+				return false
+			}
+			continue
+		}
 		n, err := strconv.Atoi(m[1])
-		if err != nil || n > smallest || m[2] != "" || c.numbers[noZeros(m[1])] {
-			continue // grounding has checked larger ones, those with a comma and shares
+		if err != nil || n > smallest || c.numbers[noZeros(m[1])] {
+			continue // grounding has checked larger ones and those with a comma
 		}
 		said := strings.Contains(c.article, " "+vietnamese[n]+" ")
 		if n == 5 {

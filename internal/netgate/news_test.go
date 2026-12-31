@@ -132,6 +132,12 @@ func TestPicturesOfTheNews(t *testing.T) {
 	if _, err := g.Do(NewsPicture, req); !errors.Is(err, ErrRefused) {
 		t.Errorf("redirects would be followed: %v", err)
 	}
+	for code, want := range map[int]error{404: ErrRefused, 429: ErrNoAnswer, 503: ErrNoAnswer} { // a busy server may give it later
+		busy := gate(t, fake(func(*http.Request) *http.Response { return typed(code, "text/html", "") }))
+		if _, err := busy.ForNews().ReadPicture(t.Context(), address(t, "https://anh.vn/1.jpg")); !errors.Is(err, want) {
+			t.Errorf("%d: %v", code, err)
+		}
+	}
 	g.offline = func() bool { return true }
 	if _, err := n.ReadPicture(t.Context(), address(t, "anh.vn")); !errors.Is(err, ErrOffline) {
 		t.Error(err)

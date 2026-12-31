@@ -32,16 +32,17 @@ func (d *Desk) Picture(ctx context.Context, item int64) ([]byte, error) {
 	if err != nil {
 		return nil, err
 	}
-	if verdict, err := d.web.Judge(ctx, a.Host); err != nil {
-		return nil, err
-	} else if verdict == web.Blocked {
-		return nil, ErrBlocked
-	}
 	select {
 	case d.pictures <- struct{}{}:
 		defer func() { <-d.pictures }()
 	case <-ctx.Done():
 		return nil, ctx.Err()
+	}
+	// Asked after the wait, in which the person may have blocked the website.
+	if verdict, err := d.web.Judge(ctx, a.Host); err != nil {
+		return nil, err
+	} else if verdict == web.Blocked {
+		return nil, ErrBlocked
 	}
 	soon, cancel := context.WithTimeout(ctx, cmp.Or(d.o.PictureTime, pictureTime)) // a server that never ends would keep others waiting
 	file, err := d.o.Picture(soon, a)

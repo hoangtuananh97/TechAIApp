@@ -1,7 +1,7 @@
 // The news of a person who follows some websites, and how the Go side answers about them.
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const site = (id, name, more) => ({ id, name, address: `https://${name}/`, host: name, subdomains: false, by_links: false, unseen: 0, error: '', moved: '', reason_vi: '', ...more });
-const item = (id, title, more) => ({ id, title, about: '', host: 'vnexpress.net', at: ago(id * 37), guessed: false, seen: false, readable: true, picture: false, sites: ['VnExpress'], topics: [], summary: null, ...more });
+const item = (id, title, more) => ({ id, title, about: '', host: 'vnexpress.net', at: ago(id * 37), guessed: false, seen: false, readable: true, picture: false, kept: false, sites: ['VnExpress'], topics: [], summary: null, ...more });
 
 export const PAPERS = [['VnExpress', 'vnexpress.net'], ['Tuổi Trẻ', 'tuoitre.vn'], ['Thanh Niên', 'thanhnien.vn'], ['VietNamNet', 'vietnamnet.vn']].map(([name, host]) => ({ name, host }));
 

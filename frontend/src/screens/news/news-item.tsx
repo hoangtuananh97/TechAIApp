@@ -19,7 +19,7 @@ const NEEDS_MODEL = ['no_model', 'no_engine'];
 
 /** One article. Title and introduction come from a website, so they are only ever text. */
 export function NewsItem({ item }: { item: Item }) {
-  const { id, title, about, host, at, guessed, seen, readable, picture, sites, topics, summary } = item;
+  const { id, title, about, host, at, guessed, seen, readable, picture, kept, sites, topics, summary } = item;
   const store = useNewsStore();
   const open = useNews((state) => state.open[id] === true);
   const writing = useNews((state) => state.writing);
@@ -59,7 +59,7 @@ export function NewsItem({ item }: { item: Item }) {
         )}
         {summary && open && <Points summary={summary} />}
       </div>
-      {picture && pictures && <NewsPicture item={id} />}
+      {picture && pictures && <NewsPicture item={id} kept={kept} />}
     </li>
   );
 }

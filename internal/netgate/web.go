@@ -97,6 +97,8 @@ func (n NewsGate) ReadPicture(ctx context.Context, a Address) ([]byte, error) {
 	}
 	defer res.Body.Close()
 	switch kind, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type")); {
+	case res.StatusCode == http.StatusTooManyRequests, res.StatusCode >= http.StatusInternalServerError:
+		return nil, ErrNoAnswer // it is busy, and may give it later
 	case res.StatusCode != http.StatusOK:
 		return nil, ErrRefused
 	case !strings.HasPrefix(kind, "image/"):

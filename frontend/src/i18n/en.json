@@ -2633,7 +2633,7 @@
   "news.sites": "Websites",
   "news.sites_none": "You don't follow any website yet.",
   "news.site_add": "Add a website",
-  "news.site_add_text": "The app will open this website to get its news. Assistants in the chat get no further rights by this.",
+  "news.site_add_text": "The app will open this website to get its news and their pictures. Assistants in the chat get no further rights by this.",
   "news.site_add_yes": "Follow",
   "news.site_subdomains": "Its subdomains too",
   "news.site_subdomains_hint": "For example: business.newspaper.com",

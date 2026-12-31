@@ -20,7 +20,7 @@ export type NewsState = {
   open: Record<number, boolean>;
   /** The pictures of articles, by number. Empty when one cannot be shown. */
   pictures: Record<number, string>;
-  /** Pictures that are being fetched now. */
+  /** Pictures that are being fetched from their websites now. */
   loading: number;
   /** Why an article has no summary. */
   faults: Record<number, { code: string; message: string }>;
@@ -134,12 +134,13 @@ export class NewsStore extends Store<NewsState> {
   };
 
   /** Asks once for each picture. A picture that does not come is no reason to say anything. */
-  loadPicture = async (item: number) => {
+  loadPicture = async (item: number, kept: boolean) => {
     if (this.wanted.has(item)) return;
     this.wanted.add(item);
-    this.set({ loading: this.state.loading + 1 });
+    const one = kept ? 0 : 1; // what is on this computer already is not fetched
+    this.set({ loading: this.state.loading + one });
     const src = await unwrap(NewsService.Picture(item), '').catch(() => '');
-    this.set({ loading: this.state.loading - 1, pictures: { ...this.state.pictures, [item]: src } });
+    this.set({ loading: this.state.loading - one, pictures: { ...this.state.pictures, [item]: src } });
   };
 
   toggle = (item: number) => this.set({ open: { ...this.state.open, [item]: !this.state.open[item] } });

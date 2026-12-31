@@ -102,6 +102,7 @@ type Item struct {
 	Seen     bool      `json:"seen"`
 	Readable bool      `json:"readable"` // the app may open it for a summary
 	Picture  bool      `json:"picture"`  // there is one to ask for
+	Kept     bool      `json:"kept"`     // it is on this computer already
 	Sites    []string  `json:"sites"`
 	Topics   []string  `json:"topics"`
 	Summary  *Summary  `json:"summary"`

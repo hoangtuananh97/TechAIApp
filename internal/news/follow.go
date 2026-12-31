@@ -257,7 +257,7 @@ func links(s Site, page parsers.WebPage, from netgate.Address) ([]entry, error) 
 	articles := 0
 	for _, l := range page.Links {
 		to, err := articleAt(l.URL)
-		if err != nil || !(web.Site{Host: s.Host, Subdomains: s.Subdomains}).Covers(to.Host) {
+		if err != nil || !s.covers(to.Host) {
 			continue
 		}
 		at, known := place[to.Key]

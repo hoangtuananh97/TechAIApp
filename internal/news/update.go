@@ -110,7 +110,7 @@ func (d *Desk) save(ctx context.Context, tx *sql.Tx, s Site, list []entry, first
 	}
 	now, met := d.o.Now(), false
 	fresh := slices.DeleteFunc(slices.Clone(list), func(e entry) bool {
-		met = met || known[hashOf(e)]
+		met = met || e.title != "" && known[hashOf(e)] // a menu stays when a website is built anew
 		return known[hashOf(e)] || e.title == ""
 	})
 	for _, e := range list {

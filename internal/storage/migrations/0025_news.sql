@@ -1,6 +1,7 @@
--- The websites a person follows, their topics, and the articles that were found.
+-- The websites a person follows, their topics, and the articles that were found. A number is never used again: the page and work that is under way
+-- know things by it.
 CREATE TABLE news_site (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   address TEXT NOT NULL,
   key TEXT NOT NULL UNIQUE, -- of the address
   host TEXT NOT NULL,
@@ -23,7 +24,7 @@ CREATE TABLE news_known (
 ) STRICT, WITHOUT ROWID;
 
 CREATE TABLE news_item (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   url TEXT NOT NULL,
   key TEXT NOT NULL UNIQUE,
   host TEXT NOT NULL,
@@ -51,7 +52,7 @@ CREATE TABLE news_item_site (
 CREATE INDEX news_item_site_site ON news_item_site (site);
 
 CREATE TABLE news_topic (
-  id INTEGER PRIMARY KEY,
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
   name TEXT NOT NULL,
   words TEXT NOT NULL -- as they were typed
 ) STRICT;

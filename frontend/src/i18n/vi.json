@@ -2633,7 +2633,7 @@
   "news.sites": "Trang web",
   "news.sites_none": "Bạn chưa theo dõi trang nào.",
   "news.site_add": "Thêm trang",
-  "news.site_add_text": "App sẽ mở trang này để lấy tin. Trợ lý trong trò chuyện không có thêm quyền nào.",
+  "news.site_add_text": "App sẽ mở trang này để lấy tin và ảnh của bài. Trợ lý trong trò chuyện không có thêm quyền nào.",
   "news.site_add_yes": "Theo dõi",
   "news.site_subdomains": "Cả các trang con",
   "news.site_subdomains_hint": "Ví dụ: kinhte.tenbao.vn",

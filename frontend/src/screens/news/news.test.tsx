@@ -8,7 +8,8 @@ import { ToastProvider } from '../../components/toast';
 import { OpenModels } from '../../lib/open-models';
 import { SettingsProvider } from '../../lib/settings-context';
 import { howLongAgo } from './how-long-ago';
-import { NewsProvider } from './news-context';
+import { NewsProvider, useNews } from './news-context';
+import { isFetching } from './news-store';
 import { NewsScreen } from './news-screen';
 
 vi.mock('../../api/localai/internal/api/newsservice');
@@ -25,8 +26,9 @@ const openModels = vi.fn();
 /** Everything that is watched comes into view when the test says so. */
 let look = () => {};
 
+const Online = () => <i data-testid="online">{String(useNews(isFetching))}</i>;
 const show = async () => {
-  render(<ToastProvider><SettingsProvider><ConfirmProvider><OpenModels value={openModels}><NewsProvider><NewsScreen /></NewsProvider></OpenModels></ConfirmProvider></SettingsProvider></ToastProvider>);
+  render(<ToastProvider><SettingsProvider><ConfirmProvider><OpenModels value={openModels}><NewsProvider><NewsScreen /><Online /></NewsProvider></OpenModels></ConfirmProvider></SettingsProvider></ToastProvider>);
   await screen.findByRole('heading', { level: 1 });
 };
 const press = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
@@ -83,6 +85,16 @@ describe('a picture', () => {
     await act(async () => { look(); look(); });
     expect(images()).toEqual(['data:image/jpeg;base64,AAAA']);
     expect(vi.mocked(Service.Picture).mock.calls).toEqual([[5]]);
+  });
+
+  it.each([[true, false], [false, true]])('that is kept: %s, so the app says that it is online: %s', async (kept, online) => {
+    view = new NewsView({ ...view, items: [new Item({ ...article, picture: true, kept })] });
+    vi.mocked(Service.Picture).mockImplementation(() => new Promise(() => {}) as never);
+    await show();
+    await screen.findByRole('list', { name: 'Tin mới' });
+    await act(async () => look());
+    expect(Service.Picture).toHaveBeenCalled();
+    expect(screen.getByTestId('online').textContent).toBe(String(online));
   });
 
   it('leaves no hole when it cannot be shown, and says nothing about it', async () => {

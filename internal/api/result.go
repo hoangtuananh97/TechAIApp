@@ -198,7 +198,7 @@ var known = []struct {
 	{news.ErrFollowed, "news_followed", "Bạn đang theo dõi trang này rồi."},
 	{news.ErrTooMany, "news_too_many", "Đã đủ 30 mục. Bạn bỏ bớt rồi thêm lại nhé."},
 	{news.ErrNoSource, "news_no_source", "App chưa theo dõi được trang này vì không thấy danh sách bài trên đó. Bạn thử trang chủ hoặc trang chuyên mục nhé."},
-	{news.ErrChanged, "news_changed", "App không đọc được danh sách bài của trang này nữa. Bạn thử bỏ theo dõi rồi thêm lại nhé."},
+	{news.ErrChanged, "news_changed", "App chưa đọc được danh sách bài của trang này. Có thể trang đang bảo trì hoặc đã đổi, bạn thử cập nhật lại sau nhé."},
 	{news.ErrGone, "news_gone", "Mục này không còn nữa."},
 	{news.ErrTopic, "news_topic", "Bạn đặt cho chủ đề một cái tên ngắn gọn nhé."},
 	{news.ErrWriting, "news_writing", "App đang tóm tắt một bài khác. Bạn chờ xong hoặc bấm Dừng nhé."},

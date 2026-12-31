@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHANGES_KNOWLEDGE, fakeKnowledge, knowledgeCalls } from './fake-knowledge.mjs';
+import { CHANGES_NEWS, fakeNews, newsCalls, PAPERS } from './fake-news.mjs';
 import { modelCalls, modelsView } from './fake-models.mjs';
 import { fakePictures, pictureCalls } from './fake-pictures.mjs';
 import { fakeSpeak, speakCalls } from './fake-speak.mjs';
@@ -18,7 +19,7 @@ import { chatCalls, fakeChats, LONG_NAME, sendEvent } from './fake-chats.mjs';
 const BRAND = JSON.parse(readFileSync(join(import.meta.dirname, '../../internal/brand/brand.json'), 'utf8'));
 
 // A refusal carries Go's empty value: an empty object for these, null or false for the rest.
-const STRUCTS = new Set(['SystemService.GetAppInfo', 'UpdateService.Check', 'PrivacyService.GetDataSizes', 'PrivacyService.CreateSupportFile', 'PrivacyService.DeleteAllData', 'ChatService.SendMessage', 'ModelsService.GetModels', 'ChatService.RetryAnswer', 'ChatService.ContinueAnswer', 'TranslateService.GetText', 'TranslateService.GetDocument', 'TranslateService.SaveTerm', 'TranscriptService.Get', 'BotsService.SaveBot', 'BotsService.CopyBot', 'BotsService.ResetBuiltIn', 'BotsService.TryBot', 'BotsService.SaveTemplate', 'KnowledgeService.Create', 'KnowledgeService.Ask', 'ChatService.GetWeb', 'WebService.GetWebAccess']);
+const STRUCTS = new Set(['SystemService.GetAppInfo', 'UpdateService.Check', 'PrivacyService.GetDataSizes', 'PrivacyService.CreateSupportFile', 'PrivacyService.DeleteAllData', 'ChatService.SendMessage', 'ModelsService.GetModels', 'ChatService.RetryAnswer', 'ChatService.ContinueAnswer', 'TranslateService.GetText', 'TranslateService.GetDocument', 'TranslateService.SaveTerm', 'TranscriptService.Get', 'BotsService.SaveBot', 'BotsService.CopyBot', 'BotsService.ResetBuiltIn', 'BotsService.TryBot', 'BotsService.SaveTemplate', 'KnowledgeService.Create', 'KnowledgeService.Ask', 'NewsService.View', 'NewsService.Follow', 'NewsService.Summarize', 'ChatService.GetWeb', 'WebService.GetWebAccess']);
 
 /** A person who has been here before: past the first steps, with one model to chat with. */
 export function fakeGoSide({ settings, reports, ...changes } = {}) {
@@ -26,7 +27,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     os: 'darwin',
     problem: null,
     refuse: {}, // call name -> message, or { code, message_vi }
-    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', ...settings },
+    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 14, ...settings },
     startAtLogin: false,
     picks: true,
     folders: [
@@ -35,6 +36,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       { id: '3', name: 'Hồ sơ nghiệm thu công trình nhà kho Bình Dương giai đoạn hai', place: 'Samsung T7 › Dự án › Hồ sơ nghiệm thu công trình nhà kho Bình Dương giai đoạn hai', mode: 'read', state: 'unavailable' },
     ],
     ledger: [
+      ['2026-12-24T21:05:00+07:00', 'news_read', 'vnexpress.net', 3900, 912_000, '200', 6],
       ['2026-12-24T20:41:05+07:00', 'web_read', 'vi.wikipedia.org', 640, 48_200, '200'],
       ['2026-12-24T20:41:00+07:00', 'web_search', 'html.duckduckgo.com', 210, 9_100, '200'],
       ['2026-12-22T08:00:00+07:00', 'app_update', 'api.github.com', 0, 2048, '200'],
@@ -44,7 +46,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       ['2026-12-20T17:02:00+07:00', 'catalogue', 'example.org', 0, 0, 'refused'],
       ['2025-12-20T17:02:00+07:00', 'catalogue', 'huggingface.co', 0, 312, '503'],
       ['2026-12-20T17:01:00+07:00', 'catalogue', 'huggingface.co', 0, 0, 'sent'],
-    ].map(([at, purpose, host, bytes_out, bytes_in, status]) => ({ at, purpose, host, bytes_out, bytes_in, status })),
+    ].map(([at, purpose, host, bytes_out, bytes_in, status, times = 1]) => ({ at, purpose, host, bytes_out, bytes_in, status, times })),
     sizes: { place: `Library › Application Support › ${BRAND.name}`, models: 14_500_000_000, recordings: 1_200_000_000, results: 640_000_000, pictures: 0, database: 12_400_000, logs: 82_000, others: 0, total: 16_352_482_000 },
     report: { failed: [], kept: [], start_at_login: false, quitting: true },
     chats: fakeChats(),
@@ -60,6 +62,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     speak: fakeSpeak(),
     workflows: fakeWorkflows(),
     knowledge: fakeKnowledge(),
+    news: fakeNews(),
     reports: fakeReports(reports),
     imported: { models: ['sea-lion-v5-9b-q4'], unknown: 2 }, // null: the person cancelled
     said: [], // the answers to steps that waited
@@ -83,7 +86,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     'FilesService.RevokeGrant': (id) => ((state.folders = state.folders.filter((one) => one.id !== id)), true),
     'PrivacyService.GetNetLedger': () => state.ledger,
   };
-  Object.assign(calls, chatCalls(state), webCalls(state), botCalls(state), modelCalls(state), translateCalls(state), transcriptCalls(state), pictureCalls(state), speakCalls(state), workflowCalls(state), knowledgeCalls(state), reportCalls(state), {
+  Object.assign(calls, chatCalls(state), webCalls(state), botCalls(state), modelCalls(state), translateCalls(state), transcriptCalls(state), pictureCalls(state), speakCalls(state), workflowCalls(state), knowledgeCalls(state), newsCalls(state), reportCalls(state), {
     'SystemService.Quit': () => (state.quit = true),
     'PrivacyService.GetDataSizes': () => state.sizes,
     'PrivacyService.CreateSupportFile': () => ({
@@ -106,12 +109,14 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       const full = body?.args?.methodName;
       if (!full) return route.fulfill({ status: 200, body: '' });
       const name = full.replace('localai/internal/api.', '');
-      if (!calls[name]) return route.fulfill({ status: 422, body: `no such call: ${full}` });
+      if (!calls[name] && name !== 'NewsService.Papers') return route.fulfill({ status: 422, body: `no such call: ${full}` });
       if (state.never.includes(name)) return;
+      if (name === 'NewsService.Papers') return route.fulfill({ json: PAPERS }); // a plain list, not a Result
       await route.fulfill({ json: said(answer(name, body.args.args)) });
       if (CHANGES_BOTS.has(name) && !state.refuse[name]) await sendEvent(page, 'bots.changed', null);
       if (CHANGES_WEB.has(name) && !state.refuse[name]) await sendEvent(page, 'web.changed', null);
       if (CHANGES_RIGHTS.has(name) && !state.refuse[name]) await sendEvent(page, 'chat.web', rightsOf(state, body.args.args[0]));
+      if (CHANGES_NEWS.has(name) && !state.refuse[name]) await sendEvent(page, 'news.changed', null);
       if (CHANGES_KNOWLEDGE.has(name) && !state.refuse[name]) await sendEvent(page, 'knowledge.changed', { set: name.endsWith('Create') ? '' : body.args.args[0] });
     });
   };

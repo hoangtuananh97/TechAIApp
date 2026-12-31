@@ -1,4 +1,5 @@
-import { Bot, Box, Hand, House, Languages, LayoutDashboard, LibraryBig, MessageSquare, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, Workflow, type LucideIcon } from 'lucide-react';
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+import { Bot, Box, Hand, House, Languages, LayoutDashboard, LibraryBig, MessageSquare, Newspaper, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, Workflow, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { AppInfo } from '../api/localai/internal/api';
 import { BrandMark } from '../components/brand-mark';
@@ -12,7 +13,7 @@ import { useWorkflows } from '../screens/workflows/workflows-context';
 import { PANEL } from './page-panel';
 import { RecentChats } from './recent-chats';
 
-export type Place = 'start' | 'chat' | 'bots' | 'translate' | 'knowledge' | 'reports' | 'workflows' | 'models' | 'settings';
+export type Place = 'start' | 'chat' | 'bots' | 'translate' | 'knowledge' | 'news' | 'reports' | 'workflows' | 'models' | 'settings';
 type Props = {
   info: AppInfo;
   place: Place;
@@ -77,6 +78,7 @@ export function Sidebar({ info, place, onGo, session, onChat, onDeleted, narrow 
         {row('bots', Bot, t('nav.bots'))}
         {row('translate', Languages, t('nav.translate'))}
         {row('knowledge', LibraryBig, t('nav.knowledge'))}
+        {row('news', Newspaper, t('nav.news'))}
         {row('reports', LayoutDashboard, t('nav.reports'))}
         {row('workflows', Workflow, t('nav.workflows'), asks)}
       </nav>

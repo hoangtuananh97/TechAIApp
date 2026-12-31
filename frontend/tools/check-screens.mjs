@@ -10,6 +10,7 @@ import { BOTS_VIEWS } from './bots-views.mjs';
 import { CHAT_VIEWS } from './chat-views.mjs';
 import { checkChat } from './check-chat.mjs';
 import { KNOWLEDGE_VIEWS } from './knowledge-views.mjs';
+import { NEWS_VIEWS } from './news-views.mjs';
 import { MODEL_VIEWS } from './model-views.mjs';
 import { checkModels } from './check-models.mjs';
 import { PICTURE_VIEWS } from './picture-views.mjs';
@@ -163,6 +164,7 @@ const VIEWS = [
   ...CHAT_VIEWS,
   ...KNOWLEDGE_VIEWS,
   ...MODEL_VIEWS,
+  ...NEWS_VIEWS,
   ...PICTURE_VIEWS,
   ...SPEAK_VIEWS,
   ...REPORT_VIEWS,

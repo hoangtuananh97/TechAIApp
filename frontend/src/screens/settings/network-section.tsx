@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { Ban, Check, Clock, ShieldCheck, TriangleAlert } from 'lucide-react';
 import { PrivacyService } from '../../api/localai/internal/api';
 import { Purpose, type Entry } from '../../api/localai/internal/netgate';
@@ -25,6 +26,7 @@ const PURPOSE: Record<Purpose, TextKey> = {
   [Purpose.ModelSearch]: 'network.purpose_model_search',
   [Purpose.WebSearch]: 'network.purpose_web_search',
   [Purpose.WebRead]: 'network.purpose_web_read',
+  [Purpose.News]: 'network.purpose_news',
 };
 
 export function NetworkSection() {
@@ -85,7 +87,7 @@ function LedgerTable({ entries }: { entries: Entry[] }) {
           {entries.map((entry, index) => (
             <tr key={index}>
               <td className={`${CELL} whitespace-nowrap tabular-nums`}>{formatMoment(entry.at)}</td>
-              <td className={`${CELL} [overflow-wrap:anywhere]`}>{entry.host}</td>
+              <td className={`${CELL} [overflow-wrap:anywhere]`}>{entry.times > 1 ? t('network.host_times', { host: entry.host, n: String(entry.times) }) : entry.host}</td>
               <td className={`${CELL} whitespace-nowrap`}>{t(PURPOSE[entry.purpose] ?? 'network.purpose_other')}</td>
               <td className={NUMBER}>{formatBytes(entry.bytes_out)}</td>
               <td className={NUMBER}>{formatBytes(entry.bytes_in)}</td>

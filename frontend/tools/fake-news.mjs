@@ -1,0 +1,66 @@
+// The news of a person who follows some websites, and how the Go side answers about them.
+const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
+const site = (id, name, more) => ({ id, name, address: `https://${name}/`, host: name, subdomains: false, by_links: false, unseen: 0, error: '', moved: '', reason_vi: '', ...more });
+const item = (id, title, more) => ({ id, title, about: '', host: 'vnexpress.net', at: ago(id * 37), guessed: false, seen: false, readable: true, sites: ['VnExpress'], topics: [], summary: null, ...more });
+
+export const PAPERS = [['VnExpress', 'vnexpress.net'], ['Tuổi Trẻ', 'tuoitre.vn'], ['Thanh Niên', 'thanhnien.vn'], ['VietNamNet', 'vietnamnet.vn']].map(([name, host]) => ({ name, host }));
+
+const LONG = 'Báo cáo đầy đủ về tình hình xuất nhập khẩu nông sản, thuỷ sản và đồ gỗ của các tỉnh đồng bằng sông Cửu Long trong mười hai tháng qua, cùng dự báo của các hiệp hội cho năm tới';
+export const SUMMARY = { points: ['Lãi suất tiền gửi kỳ hạn 12 tháng giảm còn 5,2% một năm từ ngày 2/1.', 'Bốn ngân hàng lớn cùng điều chỉnh, các ngân hàng nhỏ giữ nguyên.', 'Lãi suất cho vay mua nhà chưa thay đổi.'], cut: false };
+
+const ITEMS = [
+  item(1, 'Bốn ngân hàng lớn cùng giảm lãi suất tiền gửi từ đầu năm', { about: 'Mức cao nhất cho kỳ hạn 12 tháng còn 5,2% một năm. Nhiều người gửi tiết kiệm chuyển sang kỳ hạn dài để giữ mức cũ, trong khi các ngân hàng nhỏ chưa công bố thay đổi nào và cho biết sẽ chờ thêm tín hiệu của thị trường trong quý đầu năm.', topics: ['Lãi suất'], sites: ['VnExpress', 'Tuổi Trẻ'] }),
+  item(2, 'Giá xăng giảm lần thứ ba liên tiếp', { host: 'tuoitre.vn', sites: ['Tuổi Trẻ'], about: 'Giá mới áp dụng từ 15 giờ chiều nay.' }),
+  item(4, LONG, { seen: true, topics: ['Xuất nhập khẩu nông sản'], summary: { ...SUMMARY, cut: true } }),
+  item(9, 'Thông báo lịch nghỉ Tết của khu công nghiệp', { host: 'khucongnghiep.example.vn', sites: ['khucongnghiep.example.vn'], guessed: true, seen: true, readable: false }),
+  item(60, '<b>Chèn thẻ</b> trong tiêu đề vẫn chỉ là chữ', { seen: true }),
+];
+
+export function fakeNews(changes = {}) {
+  return {
+    sites: [site(1, 'VnExpress', { host: 'vnexpress.net', unseen: 1 }), site(2, 'Tuổi Trẻ', { host: 'tuoitre.vn', unseen: 2 }), site(3, 'khucongnghiep.example.vn', { by_links: true })],
+    topics: [{ id: 1, name: 'Lãi suất', words: 'lãi suất, tiền gửi, ngân hàng nhà nước', unseen: 1 }, { id: 2, name: 'Xuất nhập khẩu nông sản', words: '', unseen: 0 }],
+    items: ITEMS,
+    more: true,
+    updated_at: ago(12),
+    working: false,
+    ask: '', // another website that the next one leads to
+    ...changes,
+  };
+}
+
+export const TROUBLE = fakeNews({
+  sites: [
+    site(1, 'VnExpress', { host: 'vnexpress.net', unseen: 1 }),
+    site(4, 'baodientu.example.vn', { error: 'page_missing', reason_vi: 'Không tìm thấy trang này. Địa chỉ có thể đã đổi.' }),
+    site(5, 'Báo Kinh tế và Đời sống', { host: 'kinhte.example.vn', subdomains: true, error: 'news_outside', moved: 'tin.kinhte-moi.example.vn', reason_vi: 'Trang này đã chuyển sang một trang khác.' }),
+  ],
+});
+
+export const CHANGES_NEWS = new Set(['Follow', 'AllowMoved', 'Unfollow', 'SaveTopic', 'DropTopic', 'Update', 'Summarize', 'Open', 'SeenAll'].map((name) => `NewsService.${name}`));
+
+export function newsCalls(state) {
+  const news = { ...state.news }; // a view is opened several times, each time as it was
+  const change = (id, to) => (news.items = news.items.map((one) => (one.id === id ? { ...one, ...to } : one)));
+  const shown = ({ site: from, topic }) => {
+    const wanted = from ? news.sites.find((one) => one.id === from)?.name : news.topics.find((one) => one.id === topic)?.name;
+    return wanted ? news.items.filter((one) => (from ? one.sites : one.topics).includes(wanted)) : news.items;
+  };
+  return {
+    'NewsService.View': (filter) => ({ sites: news.sites, topics: news.topics, items: shown(filter), more: news.more && !filter.site && !filter.topic, unseen: 2, updated_at: news.sites.length ? news.updated_at : null, working: news.working }),
+    'NewsService.Follow': (address, subdomains, also) => {
+      if (news.ask && !also.includes(news.ask)) return { site: 0, ask: news.ask };
+      const id = 20 + news.sites.length;
+      news.sites = [...news.sites, site(id, PAPERS.find(({ host }) => host === address)?.name ?? address, { host: address, subdomains })];
+      return { site: id, ask: '' };
+    },
+    'NewsService.AllowMoved': (id) => ((news.sites = news.sites.map((one) => (one.id === id ? { ...one, moved: '', error: '', reason_vi: '' } : one))), true),
+    'NewsService.Unfollow': (id) => ((news.sites = news.sites.filter((one) => one.id !== id)), true),
+    'NewsService.SaveTopic': (id, name, words) => ((news.topics = id ? news.topics.map((one) => (one.id === id ? { ...one, name, words } : one)) : [...news.topics, { id: 9, name, words, unseen: 0 }]), true),
+    'NewsService.DropTopic': (id) => ((news.topics = news.topics.filter((one) => one.id !== id)), true),
+    'NewsService.Update': () => true,
+    'NewsService.Summarize': (id) => (change(id, { summary: SUMMARY }), SUMMARY),
+    'NewsService.Open': (id) => (change(id, { seen: true }), state.opened.push(id), true),
+    'NewsService.SeenAll': () => ((news.items = news.items.map((one) => ({ ...one, seen: true }))), true),
+  };
+}

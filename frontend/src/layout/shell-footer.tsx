@@ -1,3 +1,4 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { StepState } from '../api/localai/internal/agent';
 import { cn, FOCUS } from '../lib/class-names';
 import { t } from '../lib/translate';
@@ -5,6 +6,8 @@ import { useUpdate } from '../lib/use-update';
 import { useChat } from '../screens/chat/chat-context';
 import { onWeb } from '../screens/chat/step-text';
 import { useChatBot, useWebIn } from '../screens/chat/use-web';
+import { useNews } from '../screens/news/news-context';
+import { isFetching } from '../screens/news/news-store';
 import { LiveFooter } from './privacy-footer';
 
 type Props = { /** The conversation on screen, '' for a new one, null on any other page. */ session: string | null; offlineMode: boolean; onOpen: () => void; onOpenModels: () => void; onOpenAbout: () => void };
@@ -14,8 +17,9 @@ export function ShellFooter({ session, onOpenAbout, ...rest }: Props) {
   const web = useWebIn(session ?? '', useChatBot(session ?? ''));
   // An answer goes on while the person looks elsewhere.
   const working = useChat(({ running, live }) => running !== null && !!live[running]?.steps.some(({ tool, state }) => onWeb(tool) && state === StepState.Running));
+  const news = useNews(isFetching);
   const here = session === null ? null : web;
-  const words = here?.on ? t('privacy.web_on') : working ? t('privacy.web_working') : here?.sites.length ? t('privacy.web_sites', { n: String(here.sites.length) }) : undefined;
+  const words = here?.on ? t('privacy.web_on') : working ? t('privacy.web_working') : news ? t('privacy.news') : here?.sites.length ? t('privacy.web_sites', { n: String(here.sites.length) }) : undefined;
   return <LiveFooter {...rest} web={words} version={<VersionTag onOpen={onOpenAbout} />} />;
 }
 

@@ -18,8 +18,9 @@ import (
 )
 
 const (
-	pageBytes   = 5 << 20
-	searchBytes = 2 << 20
+	pageBytes    = 5 << 20
+	searchBytes  = 2 << 20
+	pictureBytes = 10 << 20 // some newspapers offer the original of the photographer
 	// The same words for everybody, without the name of the app or of the person.
 	userAgent = "Mozilla/5.0 (compatible)"
 )
@@ -81,6 +82,31 @@ func (NewsGate) Search(context.Context, string, string, map[string]string, []byt
 // ReadPage gets a page or a feed, without following redirects.
 func (n NewsGate) ReadPage(ctx context.Context, a Address) (Page, error) {
 	return n.g.readPage(ctx, News, a)
+}
+
+// ReadPicture gets a picture as it is, which nobody has looked into yet. An address that leads to another one has none.
+func (n NewsGate) ReadPicture(ctx context.Context, a Address) ([]byte, error) {
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL, nil)
+	if err != nil {
+		return nil, ErrRefused
+	}
+	req.Header.Set("Accept", "image/webp,image/jpeg,image/png")
+	res, err := n.g.web(NewsPicture, req)
+	if err != nil {
+		return nil, err
+	}
+	defer res.Body.Close()
+	switch kind, _, _ := mime.ParseMediaType(res.Header.Get("Content-Type")); {
+	case res.StatusCode != http.StatusOK:
+		return nil, ErrRefused
+	case !strings.HasPrefix(kind, "image/"):
+		return nil, ErrNotText
+	}
+	b, err := upTo(res.Body, pictureBytes)
+	if err != nil {
+		return nil, n.g.why(ctx, err)
+	}
+	return b, nil
 }
 
 func (g *Gate) readPage(ctx context.Context, purpose Purpose, a Address) (Page, error) {

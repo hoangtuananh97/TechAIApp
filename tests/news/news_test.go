@@ -2,6 +2,7 @@ package news_test
 
 import (
 	"context"
+	"database/sql"
 	"errors"
 	"fmt"
 	"os"
@@ -86,11 +87,22 @@ type desk struct {
 	now  time.Time
 	keep int
 	t    *testing.T
+	db   *sql.DB
+}
+
+func (d *desk) count(table string) (n int) {
+	d.t.Helper()
+	if err := d.db.QueryRow(`SELECT count(*) FROM ` + table).Scan(&n); err != nil {
+		d.t.Fatal(err)
+	}
+	return n
 }
 
 var noon = time.Date(2026, 12, 31, 12, 0, 0, 0, time.UTC)
 
-func open(t *testing.T, model llm.Source) *desk {
+func open(t *testing.T, model llm.Source) *desk { return openWith(t, model, nil) }
+
+func openWith(t *testing.T, model llm.Source, picture func(context.Context, netgate.Address) ([]byte, error)) *desk {
 	t.Helper()
 	s, err := storage.Open(t.Context(), t.TempDir())
 	if err != nil {
@@ -101,11 +113,11 @@ func open(t *testing.T, model llm.Source) *desk {
 	if err != nil {
 		t.Fatal(err)
 	}
-	d := &desk{net: &internet{pages: map[string]netgate.Page{}, errs: map[string]error{}}, now: noon, keep: 14, t: t}
+	d := &desk{net: &internet{pages: map[string]netgate.Page{}, errs: map[string]error{}}, now: noon, keep: 14, t: t, db: s.DB}
 	d.web = web.New(s.DB, d.net, func() string { return "auto" }, "test")
 	d.Desk = news.New(s.DB, d.web, worker, news.Options{
 		KeepDays: func() int { return d.keep }, Now: func() time.Time { return d.now },
-		Zone: func() *time.Location { return time.FixedZone("", 9*3600) }, Model: model,
+		Zone: func() *time.Location { return time.FixedZone("", 9*3600) }, Model: model, Picture: picture,
 	})
 	return d
 }

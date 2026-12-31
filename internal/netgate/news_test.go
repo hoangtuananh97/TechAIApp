@@ -93,3 +93,47 @@ func TestNewsDoNotFillTheLedger(t *testing.T) {
 		t.Errorf("%+v %v", list, err)
 	}
 }
+
+func TestPicturesOfTheNews(t *testing.T) {
+	sent := 0
+	kinds := map[string]string{"/1.jpg": "image/jpeg", "/2.webp": "image/webp; x=1", "/trang": "text/html", "/khong": ""}
+	g := gate(t, fake(func(r *http.Request) *http.Response {
+		sent++
+		if r.Header.Get("Cookie")+r.Header.Get("Referer") != "" {
+			t.Error("more than the address was sent")
+		}
+		if r.URL.Path == "/di" {
+			res := typed(302, "image/jpeg", "")
+			res.Header.Set("Location", "https://khac.vn/1.jpg")
+			return res
+		}
+		if r.URL.Path == "/to.jpg" {
+			return typed(200, "image/jpeg", strings.Repeat("x", pictureBytes+1))
+		}
+		return typed(200, kinds[r.URL.Path], "anh")
+	}))
+	n := g.ForNews()
+	for path, good := range map[string]bool{"/1.jpg": true, "/2.webp": true, "/trang": false, "/khong": false, "/di": false, "/to.jpg": false} {
+		if b, err := n.ReadPicture(t.Context(), address(t, "https://anh.vn"+path)); good != (err == nil && string(b) == "anh") {
+			t.Errorf("%s: %d %v", path, len(b), err)
+		}
+	}
+	if sent != 6 {
+		t.Error(sent, "requests: a redirect was followed")
+	}
+	list, err := g.Ledger(t.Context(), 10)
+	if err != nil || len(list) != 2 || list[0].Purpose != NewsPicture || list[0].Times+list[1].Times != 6 {
+		t.Errorf("%+v %v", list, err)
+	}
+	if _, err := n.ReadPicture(t.Context(), Address{URL: "https://192.168.1.1/1.jpg"}); err == nil {
+		t.Error("a device at home was asked")
+	}
+	req, _ := http.NewRequestWithContext(t.Context(), http.MethodGet, "https://anh.vn/", nil)
+	if _, err := g.Do(NewsPicture, req); !errors.Is(err, ErrRefused) {
+		t.Errorf("redirects would be followed: %v", err)
+	}
+	g.offline = func() bool { return true }
+	if _, err := n.ReadPicture(t.Context(), address(t, "anh.vn")); !errors.Is(err, ErrOffline) {
+		t.Error(err)
+	}
+}

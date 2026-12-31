@@ -2603,7 +2603,7 @@
   "news.first_papers": "Báo có sẵn",
   "news.first_other": "Trang khác (không bắt buộc)",
   "news.first_topic": "Chủ đề quan tâm (không bắt buộc)",
-  "news.first_privacy": "App sẽ mở những trang bạn chọn để lấy tin. Chủ đề của bạn không rời khỏi máy này.",
+  "news.first_privacy": "App sẽ mở những trang bạn chọn để lấy tin và ảnh của bài. Chủ đề của bạn không rời khỏi máy này.",
   "news.first_start": "Bắt đầu theo dõi",
   "news.address_example": "Ví dụ: vneconomy.vn",
   "news.followed": "Đang theo dõi {name}",
@@ -2652,5 +2652,8 @@
   "news.every_hours": "Tự cập nhật sau mỗi",
   "news.hours": "giờ",
   "news.keep_days": "Giữ tin trong",
-  "news.days": "ngày"
+  "news.days": "ngày",
+  "network.purpose_news_picture": "Lấy ảnh của tin",
+  "news.pictures": "Hiện ảnh của bài",
+  "news.pictures_hint": "Ảnh được tải từ máy chủ ảnh của báo khi bạn xem danh sách tin"
 }

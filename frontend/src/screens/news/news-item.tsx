@@ -5,22 +5,27 @@ import { Button } from '../../components/button';
 import { Spinner } from '../../components/spinner';
 import { cn, FOCUS } from '../../lib/class-names';
 import { formatTime } from '../../lib/format';
+import { useSetting } from '../../lib/settings-context';
+import { opening } from '../../lib/opening';
 import { OpenModels } from '../../lib/open-models';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { howLongAgo } from './how-long-ago';
 import { useNews, useNewsStore } from './news-context';
+import { NewsPicture } from './news-picture';
 
+const MOST = 170; // letters of an introduction: about two lines
 const NEEDS_MODEL = ['no_model', 'no_engine'];
 
 /** One article. Title and introduction come from a website, so they are only ever text. */
 export function NewsItem({ item }: { item: Item }) {
-  const { id, title, about, host, at, guessed, seen, readable, sites, topics, summary } = item;
+  const { id, title, about, host, at, guessed, seen, readable, picture, sites, topics, summary } = item;
   const store = useNewsStore();
   const open = useNews((state) => state.open[id] === true);
   const writing = useNews((state) => state.writing);
   const fault = useNews((state) => state.faults[id]);
   const openModels = useContext(OpenModels);
+  const pictures = useSetting('news.pictures') === true;
   const { run } = useAction();
   const read = () => void run(() => store.read(id));
   const facts = [sites.join(', '), guessed ? t('news.seen_at', { time: formatTime(at) }) : howLongAgo(at), topics.join(', ')].filter(Boolean);
@@ -32,7 +37,7 @@ export function NewsItem({ item }: { item: Item }) {
       <div className="min-w-0 flex-1 [overflow-wrap:anywhere]">
         <button type="button" onClick={read} data-tip={t('news.opens', { host })} className={cn('cursor-pointer rounded text-left text-[15px] leading-6 hover:text-accent hover:underline', seen ? 'font-medium text-text-secondary' : 'font-semibold', FOCUS)}>{title}</button>
         <p className="mt-0.5 text-caption text-text-muted">{facts.join(' · ')}</p>
-        {about && <p className="mt-1 line-clamp-2 text-[13px] leading-5 text-text-secondary" title={about}>{about}</p>}
+        {about && <p className="mt-1 text-[13px] leading-5 text-text-secondary" title={about}>{opening(about, MOST)}</p>}
         <div className="mt-2 flex flex-wrap items-center gap-2">
           {writing === id ? (
             <>
@@ -54,6 +59,7 @@ export function NewsItem({ item }: { item: Item }) {
         )}
         {summary && open && <Points summary={summary} />}
       </div>
+      {picture && pictures && <NewsPicture item={id} />}
     </li>
   );
 }

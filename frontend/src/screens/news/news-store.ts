@@ -18,12 +18,16 @@ export type NewsState = {
   writing: number | null;
   /** Articles whose summary is open. */
   open: Record<number, boolean>;
+  /** The pictures of articles, by number. Empty when one cannot be shown. */
+  pictures: Record<number, string>;
+  /** Pictures that are being fetched now. */
+  loading: number;
   /** Why an article has no summary. */
   faults: Record<number, { code: string; message: string }>;
 };
 
 /** The app gets something from the followed websites now, so it does not work offline. */
-export const isFetching = ({ working, adding, writing }: NewsState) => working || adding > 0 || writing !== null;
+export const isFetching = ({ working, adding, loading, writing }: NewsState) => working || adding > 0 || loading > 0 || writing !== null;
 
 export const ALL = new Filter();
 
@@ -31,10 +35,11 @@ export const ALL = new Filter();
 export class NewsStore extends Store<NewsState> {
   private asked = 0;
   private most = PAGE;
+  private wanted = new Set<number>(); // articles whose picture was asked for
   private call: { cancel: () => unknown } | null = null;
 
   constructor() {
-    super({ view: { status: 'loading' }, filter: ALL, working: false, adding: 0, writing: null, open: {}, faults: {} });
+    super({ view: { status: 'loading' }, filter: ALL, working: false, adding: 0, writing: null, open: {}, pictures: {}, loading: 0, faults: {} });
   }
 
   load = async () => {
@@ -56,7 +61,14 @@ export class NewsStore extends Store<NewsState> {
   };
 
   onChanged = () => void this.load();
-  onState = ({ working }: { working: boolean }) => this.set({ working });
+  onState = ({ working }: { working: boolean }) => {
+    this.set({ working });
+    if (working) return;
+    // The network may be there again, so pictures that did not come are asked for once more.
+    const all = Object.entries(this.state.pictures);
+    for (const [item, src] of all) if (!src) this.wanted.delete(Number(item));
+    this.set({ pictures: Object.fromEntries(all.filter(([, src]) => src)) });
+  };
 
   choose = async (filter: Filter) => {
     this.most = PAGE;
@@ -119,6 +131,15 @@ export class NewsStore extends Store<NewsState> {
   seenAll = async () => {
     await unwrap(NewsService.SeenAll(this.state.filter), false);
     await this.load();
+  };
+
+  /** Asks once for each picture. A picture that does not come is no reason to say anything. */
+  loadPicture = async (item: number) => {
+    if (this.wanted.has(item)) return;
+    this.wanted.add(item);
+    this.set({ loading: this.state.loading + 1 });
+    const src = await unwrap(NewsService.Picture(item), '').catch(() => '');
+    this.set({ loading: this.state.loading - 1, pictures: { ...this.state.pictures, [item]: src } });
   };
 
   toggle = (item: number) => this.set({ open: { ...this.state.open, [item]: !this.state.open[item] } });

@@ -28,6 +28,7 @@ const (
 type entry struct {
 	netgate.Address
 	title, about string
+	picture      string    // its address, or empty
 	at           time.Time // zero when it is not known
 }
 
@@ -235,7 +236,11 @@ func (d *Desk) readFeed(ctx context.Context, s Site, p netgate.Page, a netgate.A
 			continue
 		}
 		at, _ := when(i.At, zone)
-		out = append(out, entry{to, i.Title, i.About, at})
+		picture, err := netgate.ParseAddress(i.Picture)
+		if err != nil { // none, or one that is never opened
+			picture.URL = ""
+		}
+		out = append(out, entry{to, i.Title, i.About, picture.URL, at})
 	}
 	return out, nil
 }

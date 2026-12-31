@@ -40,6 +40,7 @@ type Options struct {
 	Now      func() time.Time
 	Zone     func() *time.Location // of the person
 	Model    llm.Source
+	Picture  func(context.Context, netgate.Address) ([]byte, error) // gets a picture
 }
 
 // Desk is safe for use from several goroutines.
@@ -51,11 +52,13 @@ type Desk struct {
 	one     sync.Mutex // held by the update
 	working atomic.Bool
 	writing sync.Mutex // held by the summary
+
+	pictures chan struct{}
 }
 
 // New returns the news. Pages come through the gate of w.
 func New(db *sql.DB, w *web.Web, worker *parsers.Worker, o Options) *Desk {
-	return &Desk{db: db, web: w, worker: worker, o: o}
+	return &Desk{db: db, web: w, worker: worker, o: o, pictures: make(chan struct{}, picturesAtOnce)}
 }
 
 // Site is a website or a page of it that the person follows.
@@ -96,6 +99,7 @@ type Item struct {
 	Guessed  bool      `json:"guessed"` // At is when the app saw it, not when it was published
 	Seen     bool      `json:"seen"`
 	Readable bool      `json:"readable"` // the app may open it for a summary
+	Picture  bool      `json:"picture"`  // there is one to ask for
 	Sites    []string  `json:"sites"`
 	Topics   []string  `json:"topics"`
 	Summary  *Summary  `json:"summary"`

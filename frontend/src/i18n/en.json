@@ -2603,7 +2603,7 @@
   "news.first_papers": "Newspapers",
   "news.first_other": "Another website (optional)",
   "news.first_topic": "A topic you care about (optional)",
-  "news.first_privacy": "The app will open the websites you choose to get the news. Your topics never leave this computer.",
+  "news.first_privacy": "The app will open the websites you choose to get the news and their pictures. Your topics never leave this computer.",
   "news.first_start": "Start following",
   "news.address_example": "For example: vneconomy.vn",
   "news.followed": "You now follow {name}",
@@ -2652,5 +2652,8 @@
   "news.every_hours": "Update by itself every",
   "news.hours": "hours",
   "news.keep_days": "Keep news for",
-  "news.days": "days"
+  "news.days": "days",
+  "network.purpose_news_picture": "Get pictures of the news",
+  "news.pictures": "Show pictures of the articles",
+  "news.pictures_hint": "They come from the picture server of the newspaper when you look at the list"
 }

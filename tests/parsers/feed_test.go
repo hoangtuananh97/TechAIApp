@@ -54,7 +54,10 @@ func TestFeedsOfAllKinds(t *testing.T) {
 			t.Errorf("%s: %+v %v", name, got, err)
 			continue
 		}
-		want.At = c.at
+		want.At, want.Picture = c.at, ""
+		if strings.HasPrefix(name, "rss") {
+			want.Picture = "https://anh.bao.vn/1.jpg"
+		}
 		if got.Items[0] != want {
 			t.Errorf("%s:\n%+v\n%+v", name, got.Items[0], want)
 		}
@@ -107,5 +110,25 @@ func TestAPageNamesItsFeedsAndGivesMoreLinks(t *testing.T) {
 	w.Limits.Links = 2000
 	if got, err = w.WebPage(t.Context(), []byte(b.String()), "https://bao.vn/"); err != nil || len(got.Links) != 900 {
 		t.Fatal(len(got.Links), err)
+	}
+}
+
+func TestThePictureOfAnArticle(t *testing.T) {
+	for name, c := range map[string]struct{ item, want string }{
+		"in the text":       {`<description><![CDATA[<a href="/a"><img src="https://anh.bao.vn/1.jpg?w=1&s=x_y"></a>Chữ]]></description>`, "https://anh.bao.vn/1.jpg?w=1&s=x_y"},
+		"enclosure":         {`<description>Chữ</description><enclosure type="image/jpeg" url="/2.jpg"/>`, "https://bao.vn/2.jpg"},
+		"a sound":           {`<enclosure type="audio/mpeg" url="https://bao.vn/2.mp3"/>`, ""},
+		"thumbnail":         {`<media:thumbnail url="https://anh.bao.vn/3.jpg"/><media:content medium="video" url="https://bao.vn/3.mp4"/>`, "https://anh.bao.vn/3.jpg"},
+		"in a group":        {`<media:group><media:title>Khác</media:title><media:content type="image/png" url="https://anh.bao.vn/4.png"/></media:group>`, "https://anh.bao.vn/4.png"},
+		"in the whole text": {`<content:encoded><![CDATA[<p>Chữ</p><img src="https://anh.bao.vn/5.jpg">]]></content:encoded>`, "https://anh.bao.vn/5.jpg"},
+		"a dot that counts": {`<description><![CDATA[<img src="https://dem.vn/x.gif" width="1" height="1"><img src="https://anh.bao.vn/6.jpg">]]></description>`, "https://anh.bao.vn/6.jpg"},
+		"no address":        {`<description><![CDATA[<img src="data:image/png;base64,AAAA"><img src="javascript:alert(1)">]]></description>`, ""},
+		"none":              {`<description>Chữ</description>`, ""},
+	} {
+		file := `<rss xmlns:media="http://search.yahoo.com/mrss/" xmlns:content="http://purl.org/rss/1.0/modules/content/"><channel><item>` + c.item + `<title>Tin</title><link>/a</link></item></channel></rss>`
+		got, err := worker(t).Feed(t.Context(), []byte(file), from)
+		if err != nil || len(got.Items) != 1 || got.Items[0].Title != "Tin" || got.Items[0].URL != "https://bao.vn/a" || got.Items[0].Picture != c.want {
+			t.Errorf("%s: %+v %v", name, got.Items, err)
+		}
 	}
 }

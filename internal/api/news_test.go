@@ -1,8 +1,11 @@
 package api
 
 import (
+	"bytes"
 	"context"
 	"fmt"
+	"image"
+	"image/png"
 	"net/http"
 	"path/filepath"
 	"slices"
@@ -172,5 +175,43 @@ func TestDeletingAllDataDoesNotWaitForTheNews(t *testing.T) {
 	}
 	if r := <-done; r.OK || r.Error.Code != "stopped" {
 		t.Errorf("%+v", r)
+	}
+}
+
+func TestPicturesCanBeSwitchedOff(t *testing.T) {
+	c, s, _, net, now := withNews(t)
+	asked := 0
+	worker, err := c.newWorker()
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.news = news.New(c.store.DB, c.web.Behind(net), worker, news.Options{
+		KeepDays: func() int { return 14 }, Now: func() time.Time { return *now }, Zone: func() *time.Location { return time.UTC },
+		Picture: func(context.Context, netgate.Address) ([]byte, error) {
+			asked++
+			var b bytes.Buffer
+			err := png.Encode(&b, image.NewRGBA(image.Rect(0, 0, 4, 4)))
+			return b.Bytes(), err
+		},
+	})
+	if r := s.Follow(t.Context(), "https://a.vn/rss", false, nil); !r.OK {
+		t.Fatalf("%+v", r)
+	}
+	if _, err := c.store.DB.Exec(`UPDATE news_item SET picture = 'https://anh.vn/1.png'`); err != nil {
+		t.Fatal(err)
+	}
+	item := s.View(t.Context(), news.Filter{}, 50).Data.Items[0]
+	set := func(on string) {
+		if err := c.settings.Set(t.Context(), "news.pictures", []byte(on)); err != nil {
+			t.Fatal(err)
+		}
+	}
+	set("false")
+	if r := s.Picture(t.Context(), item.ID); !r.OK || r.Data != "" || asked != 0 {
+		t.Errorf("%+v %d", r, asked)
+	}
+	set("true")
+	if r := s.Picture(t.Context(), item.ID); !r.OK || !strings.HasPrefix(r.Data, "data:image/jpeg;base64,") || asked != 1 {
+		t.Errorf("%+v %d", r, asked)
 	}
 }

@@ -136,12 +136,16 @@ function Sites({ sites }: { sites: Site[] }) {
 function ByItself() {
   const { save } = useSettings();
   const on = useSetting('news.auto_update') === true;
+  const pictures = useSetting('news.pictures') === true;
   const hours = useSetting('news.every_hours');
   return (
     <>
       <Card>
         <SettingRow title={t('news.auto')} hint={t('news.auto_hint', { n: String(hours ?? 3) })}>
           <Switch label={t('news.auto')} checked={on} onChange={(next) => void save('news.auto_update', next)} />
+        </SettingRow>
+        <SettingRow title={t('news.pictures')} hint={t('news.pictures_hint')}>
+          <Switch label={t('news.pictures')} checked={pictures} onChange={(next) => void save('news.pictures', next)} />
         </SettingRow>
       </Card>
       <Fold title={t('news.advanced')}>

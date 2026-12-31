@@ -1,17 +1,20 @@
 // The news of a person who follows some websites, and how the Go side answers about them.
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
 const site = (id, name, more) => ({ id, name, address: `https://${name}/`, host: name, subdomains: false, by_links: false, unseen: 0, error: '', moved: '', reason_vi: '', ...more });
-const item = (id, title, more) => ({ id, title, about: '', host: 'vnexpress.net', at: ago(id * 37), guessed: false, seen: false, readable: true, sites: ['VnExpress'], topics: [], summary: null, ...more });
+const item = (id, title, more) => ({ id, title, about: '', host: 'vnexpress.net', at: ago(id * 37), guessed: false, seen: false, readable: true, picture: false, sites: ['VnExpress'], topics: [], summary: null, ...more });
 
 export const PAPERS = [['VnExpress', 'vnexpress.net'], ['Tuổi Trẻ', 'tuoitre.vn'], ['Thanh Niên', 'thanhnien.vn'], ['VietNamNet', 'vietnamnet.vn']].map(([name, host]) => ({ name, host }));
+
+/** A wide and a tall one: the page cuts both to the same size. */
+const picture = (id) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${id === 1 ? 400 : 240}" height="${id === 1 ? 210 : 400}"><rect width="400" height="400" fill="#8fb3c9"/><circle cx="150" cy="150" r="70" fill="#f3d27a"/><path d="M0 210L120 120L260 230L400 140V400H0z" fill="#4f7a5b"/></svg>`)}`;
 
 const LONG = 'Báo cáo đầy đủ về tình hình xuất nhập khẩu nông sản, thuỷ sản và đồ gỗ của các tỉnh đồng bằng sông Cửu Long trong mười hai tháng qua, cùng dự báo của các hiệp hội cho năm tới';
 export const SUMMARY = { points: ['Lãi suất tiền gửi kỳ hạn 12 tháng giảm còn 5,2% một năm từ ngày 2/1.', 'Bốn ngân hàng lớn cùng điều chỉnh, các ngân hàng nhỏ giữ nguyên.', 'Lãi suất cho vay mua nhà chưa thay đổi.'], cut: false };
 
 const ITEMS = [
-  item(1, 'Bốn ngân hàng lớn cùng giảm lãi suất tiền gửi từ đầu năm', { about: 'Mức cao nhất cho kỳ hạn 12 tháng còn 5,2% một năm. Nhiều người gửi tiết kiệm chuyển sang kỳ hạn dài để giữ mức cũ, trong khi các ngân hàng nhỏ chưa công bố thay đổi nào và cho biết sẽ chờ thêm tín hiệu của thị trường trong quý đầu năm.', topics: ['Lãi suất'], sites: ['VnExpress', 'Tuổi Trẻ'] }),
-  item(2, 'Giá xăng giảm lần thứ ba liên tiếp', { host: 'tuoitre.vn', sites: ['Tuổi Trẻ'], about: 'Giá mới áp dụng từ 15 giờ chiều nay.' }),
-  item(4, LONG, { seen: true, topics: ['Xuất nhập khẩu nông sản'], summary: { ...SUMMARY, cut: true } }),
+  item(1, 'Bốn ngân hàng lớn cùng giảm lãi suất tiền gửi từ đầu năm', { picture: true, about: 'Mức cao nhất cho kỳ hạn 12 tháng còn 5,2% một năm. Nhiều người gửi tiết kiệm chuyển sang kỳ hạn dài để giữ mức cũ, trong khi các ngân hàng nhỏ chưa công bố thay đổi nào và cho biết sẽ chờ thêm tín hiệu của thị trường trong quý đầu năm.', topics: ['Lãi suất'], sites: ['VnExpress', 'Tuổi Trẻ'] }),
+  item(2, 'Giá xăng giảm lần thứ ba liên tiếp', { picture: true, host: 'tuoitre.vn', sites: ['Tuổi Trẻ'], about: 'Giá mới áp dụng từ 15 giờ chiều nay.' }),
+  item(4, LONG, { picture: true, seen: true, topics: ['Xuất nhập khẩu nông sản'], summary: { ...SUMMARY, cut: true } }),
   item(9, 'Thông báo lịch nghỉ Tết của khu công nghiệp', { host: 'khucongnghiep.example.vn', sites: ['khucongnghiep.example.vn'], guessed: true, seen: true, readable: false }),
   item(60, '<b>Chèn thẻ</b> trong tiêu đề vẫn chỉ là chữ', { seen: true }),
 ];
@@ -59,6 +62,7 @@ export function newsCalls(state) {
     'NewsService.SaveTopic': (id, name, words) => ((news.topics = id ? news.topics.map((one) => (one.id === id ? { ...one, name, words } : one)) : [...news.topics, { id: 9, name, words, unseen: 0 }]), true),
     'NewsService.DropTopic': (id) => ((news.topics = news.topics.filter((one) => one.id !== id)), true),
     'NewsService.Update': () => true,
+    'NewsService.Picture': (id) => (id === 4 ? '' : picture(id)), // one that could not be had
     'NewsService.Summarize': (id) => (change(id, { summary: SUMMARY }), SUMMARY),
     'NewsService.Open': (id) => (change(id, { seen: true }), state.opened.push(id), true),
     'NewsService.SeenAll': () => ((news.items = news.items.map((one) => ({ ...one, seen: true }))), true),

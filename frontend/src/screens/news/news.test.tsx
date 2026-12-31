@@ -20,7 +20,10 @@ const site = new Site({ id: 1, name: 'VnExpress', host: 'vnexpress.net', unseen:
 const topic = new Topic({ id: 7, name: 'Lãi suất' });
 const article = new Item({ id: 5, title: 'Lãi suất <b>giảm</b>', about: 'Giới thiệu', host: 'vnexpress.net', at: new Date().toISOString(), readable: true, sites: ['VnExpress'], topics: ['Lãi suất'] });
 let view: NewsView;
+let pictures = true;
 const openModels = vi.fn();
+/** Everything that is watched comes into view when the test says so. */
+let look = () => {};
 
 const show = async () => {
   render(<ToastProvider><SettingsProvider><ConfirmProvider><OpenModels value={openModels}><NewsProvider><NewsScreen /></NewsProvider></OpenModels></ConfirmProvider></SettingsProvider></ToastProvider>);
@@ -30,8 +33,16 @@ const press = async (name: string | RegExp) => fireEvent.click(await screen.find
 
 beforeEach(() => {
   vi.resetAllMocks();
+  const watched = new Set<() => void>();
+  look = () => watched.forEach((tell) => tell());
+  vi.stubGlobal('IntersectionObserver', class {
+    tell = () => this.said([{ isIntersecting: true }]);
+    constructor(private said: (seen: { isIntersecting: boolean }[]) => void) {}
+    observe = () => void watched.add(this.tell);
+    disconnect = () => void watched.delete(this.tell);
+  });
   view = new NewsView({ sites: [site], topics: [topic], items: [article], unseen: 1, updated_at: new Date().toISOString() });
-  vi.mocked(SettingsService.GetAll).mockImplementation(() => answer({ 'news.every_hours': 3, 'news.keep_days': 14 }));
+  vi.mocked(SettingsService.GetAll).mockImplementation(() => answer({ 'news.every_hours': 3, 'news.keep_days': 14, 'news.pictures': pictures }));
   vi.mocked(SettingsService.Set).mockImplementation(() => answer(true));
   vi.mocked(Service.View).mockImplementation(() => answer(view));
   vi.mocked(Service.Papers).mockImplementation(() => Promise.resolve([new Paper({ name: 'VnExpress', host: 'vnexpress.net' }), new Paper({ name: 'Tuổi Trẻ', host: 'tuoitre.vn' })]) as never);
@@ -54,6 +65,41 @@ describe('the list', () => {
     await press('Đánh dấu đã xem hết');
     expect(Service.SeenAll).toHaveBeenCalledWith(new Filter({ topic: 7 }));
     await waitFor(() => expect(vi.mocked(Service.View).mock.lastCall?.[0]).toEqual(new Filter()));
+  });
+});
+
+describe('a picture', () => {
+  const images = () => [...document.querySelectorAll('img')].map((one) => one.src);
+  beforeEach(() => {
+    pictures = true;
+    view = new NewsView({ ...view, items: [new Item({ ...article, picture: true }), new Item({ ...article, id: 6, title: 'Không ảnh' })] });
+    vi.mocked(Service.Picture).mockImplementation(() => answer('data:image/jpeg;base64,AAAA'));
+  });
+
+  it('is only asked for when its article comes into view, and only once', async () => {
+    await show();
+    await screen.findByText('Không ảnh');
+    expect(Service.Picture).not.toHaveBeenCalled();
+    await act(async () => { look(); look(); });
+    expect(images()).toEqual(['data:image/jpeg;base64,AAAA']);
+    expect(vi.mocked(Service.Picture).mock.calls).toEqual([[5]]);
+  });
+
+  it('leaves no hole when it cannot be shown, and says nothing about it', async () => {
+    vi.mocked(Service.Picture).mockImplementation(() => refusal('page_refused', 'Không được.'));
+    await show();
+    await screen.findByText('Không ảnh');
+    await act(async () => look());
+    expect(images()).toEqual([]);
+    expect(screen.queryByText('Không được.')).toBeNull();
+  });
+
+  it('is never asked for when the person does not want pictures', async () => {
+    pictures = false;
+    await show();
+    await screen.findByText('Không ảnh');
+    await act(async () => look());
+    expect(Service.Picture).not.toHaveBeenCalled();
   });
 });
 

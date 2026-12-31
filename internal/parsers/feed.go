@@ -24,7 +24,9 @@ type FeedItem struct {
 	Title string `json:"title"`
 	About string `json:"about,omitempty"`
 	URL   string `json:"url"`
-	At    string `json:"at,omitempty"`
+	// Picture is the address of a picture, empty when the feed names none.
+	Picture string `json:"picture,omitempty"`
+	At      string `json:"at,omitempty"`
 }
 
 const (
@@ -98,14 +100,17 @@ func readFeed(file []byte, address string) (*Feed, error) {
 
 func readItem(d *xml.Decoder, base *url.URL) (FeedItem, error) {
 	var out FeedItem
-	parts := map[string]string{}
+	parts, open := map[string]string{}, 0
 	for {
 		t, err := d.Token()
 		if err != nil {
 			return out, err
 		}
 		if _, ends := t.(xml.EndElement); ends {
-			break
+			if open == 0 {
+				break
+			}
+			open--
 		}
 		s, ok := t.(xml.StartElement)
 		if !ok {
@@ -115,9 +120,19 @@ func readItem(d *xml.Decoder, base *url.URL) (FeedItem, error) {
 		for _, a := range s.Attr {
 			attrs[a.Name.Local] = a.Value
 		}
+		if s.Name.Space == mediaSpace && name == "group" { // pictures stand in it
+			open++
+			continue
+		}
 		text, err := inElement(d)
 		if err != nil {
 			return out, err
+		}
+		if out.Picture == "" && isPictureOf(s.Name, attrs) {
+			out.Picture = pictureAt(base, attrs["url"])
+		}
+		if s.Name.Space == wholeSpace && name == "encoded" {
+			parts["encoded"] = text
 		}
 		if name == "guid" && attrs["isPermaLink"] == "false" || name == "link" && attrs["rel"] != "" && attrs["rel"] != "alternate" {
 			continue
@@ -140,11 +155,59 @@ func readItem(d *xml.Decoder, base *url.URL) (FeedItem, error) {
 	out.Title = shorten(plainWords(pick("title")), mostTitle)
 	out.About = shorten(plainWords(pick("description", "summary", "content")), mostAbout)
 	out.At = shorten(oneLine(pick("pubDate", "published", "date", "updated")), 100)
+	for _, part := range []string{"description", "summary", "content", "encoded"} {
+		if out.Picture == "" {
+			out.Picture = pictureIn(base, parts[part])
+		}
+	}
 	if to, err := base.Parse(pick("link", "guid")); err == nil && (to.Scheme == "https" || to.Scheme == "http") && len(to.String()) <= longLink && pick("link", "guid") != "" {
 		to.Fragment = ""
 		out.URL = to.String()
 	}
 	return out, nil
+}
+
+const (
+	mediaSpace = "http://search.yahoo.com/mrss/"
+	wholeSpace = "http://purl.org/rss/1.0/modules/content/"
+)
+
+// isPictureOf says whether a part of an article names its picture.
+func isPictureOf(name xml.Name, attrs map[string]string) bool {
+	switch {
+	case name.Space == mediaSpace && name.Local == "thumbnail":
+		return true
+	case name.Space == mediaSpace && name.Local == "content", feedSpaces[name.Space] && name.Local == "enclosure":
+		return attrs["medium"] == "image" || strings.HasPrefix(attrs["type"], "image/")
+	}
+	return false
+}
+
+func pictureAt(base *url.URL, address string) string {
+	to, err := base.Parse(strings.TrimSpace(address))
+	if address == "" || err != nil || to.Scheme != "https" && to.Scheme != "http" || len(to.String()) > longLink {
+		return ""
+	}
+	return to.String()
+}
+
+// pictureIn finds the first picture in a piece of HTML. One dot is no picture: it counts readers.
+func pictureIn(base *url.URL, s string) string {
+	if !strings.Contains(s, "<img") {
+		return ""
+	}
+	doc, err := html.Parse(strings.NewReader(s))
+	if err != nil {
+		return ""
+	}
+	for n := range doc.Descendants() {
+		if n.DataAtom == atom.Img && attr(n, "width") != "1" && attr(n, "height") != "1" {
+			if at := pictureAt(base, attr(n, "src")); at != "" {
+				return at
+			}
+		}
+	}
+	return ""
 }
 
 // inElement gives the text up to the end of the element that has just begun, also that of the elements in it.

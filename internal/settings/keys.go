@@ -117,6 +117,7 @@ var keys = map[string]kind{
 	"news.auto_update": onOff(false), // without it websites are only opened when the person asks for it
 	"news.every_hours": number(3, 1, 24),
 	"news.keep_days":   number(14, 1, 90),
+	"news.pictures":    onOff(true), // they come from the websites that are followed, when the person looks at an article
 
 	"web.enabled":         onOff(true), // offers the web to the assistants; nothing is sent before the person allows it in a conversation
 	"web.on_in_new_chats": onOff(false),

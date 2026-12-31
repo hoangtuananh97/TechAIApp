@@ -142,8 +142,8 @@ func (d *Desk) save(ctx context.Context, tx *sql.Tx, s Site, list []entry, first
 		}
 		seen := first || guessed[e.Key] && !met
 		var id int64
-		err := tx.QueryRowContext(ctx, `INSERT INTO news_item (url, key, host, title, about, at, guessed, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?)
-			ON CONFLICT (key) DO UPDATE SET key = excluded.key RETURNING id`, e.URL, e.Key, e.Host, e.title, e.about, e.at.UnixMilli(), guessed[e.Key], seen).Scan(&id)
+		err := tx.QueryRowContext(ctx, `INSERT INTO news_item (url, key, host, title, about, picture, at, guessed, seen) VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)
+			ON CONFLICT (key) DO UPDATE SET key = excluded.key RETURNING id`, e.URL, e.Key, e.Host, e.title, e.about, e.picture, e.at.UnixMilli(), guessed[e.Key], seen).Scan(&id)
 		if err != nil {
 			return err
 		}

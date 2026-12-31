@@ -29,12 +29,19 @@ CREATE TABLE news_item (
   host TEXT NOT NULL,
   title TEXT NOT NULL,
   about TEXT NOT NULL,
+  picture TEXT NOT NULL DEFAULT '', -- its address; empty when there is none that can be shown
   at INTEGER NOT NULL,
   guessed INTEGER NOT NULL DEFAULT 0, -- 1: at is when the app saw it
   seen INTEGER NOT NULL DEFAULT 0,
   summary_json TEXT NOT NULL DEFAULT ''
 ) STRICT;
 CREATE INDEX news_item_at ON news_item (at);
+
+-- The pictures that were looked at, made small.
+CREATE TABLE news_picture (
+  item INTEGER PRIMARY KEY REFERENCES news_item (id) ON DELETE CASCADE,
+  jpeg BLOB NOT NULL
+) STRICT;
 
 CREATE TABLE news_item_site (
   item INTEGER NOT NULL REFERENCES news_item (id) ON DELETE CASCADE,

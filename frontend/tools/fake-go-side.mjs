@@ -27,7 +27,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     os: 'darwin',
     problem: null,
     refuse: {}, // call name -> message, or { code, message_vi }
-    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 14, ...settings },
+    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 14, 'news.pictures': true, ...settings },
     startAtLogin: false,
     picks: true,
     folders: [
@@ -36,6 +36,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       { id: '3', name: 'Hồ sơ nghiệm thu công trình nhà kho Bình Dương giai đoạn hai', place: 'Samsung T7 › Dự án › Hồ sơ nghiệm thu công trình nhà kho Bình Dương giai đoạn hai', mode: 'read', state: 'unavailable' },
     ],
     ledger: [
+      ['2026-12-24T21:05:04+07:00', 'news_picture', 'i1-vnexpress.vnecdn.net', 8100, 1_240_000, '200', 14],
       ['2026-12-24T21:05:00+07:00', 'news_read', 'vnexpress.net', 3900, 912_000, '200', 6],
       ['2026-12-24T20:41:05+07:00', 'web_read', 'vi.wikipedia.org', 640, 48_200, '200'],
       ['2026-12-24T20:41:00+07:00', 'web_search', 'html.duckduckgo.com', 210, 9_100, '200'],

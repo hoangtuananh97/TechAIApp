@@ -29,6 +29,7 @@ const (
 	WebSearch   Purpose = "web_search"
 	WebRead     Purpose = "web_read"  // any public website: who asks has to know that the person allowed it
 	News        Purpose = "news_read" // the same, for the websites the person follows
+	NewsPicture Purpose = "news_picture"
 )
 
 var (
@@ -37,7 +38,10 @@ var (
 )
 
 // onWeb says whether requests go to websites of any kind, and not only to places the app knows.
-func (p Purpose) onWeb() bool { return p == WebSearch || p == WebRead || p == News }
+func (p Purpose) onWeb() bool { return p == WebSearch || p.anywhere() }
+
+// anywhere says whether any public website may be asked. Who asks has to know that the person wants it.
+func (p Purpose) anywhere() bool { return p == WebRead || p == News || p == NewsPicture }
 
 // Hosts lists the hosts each purpose may reach. A name that starts with a dot stands for all names below it.
 type Hosts map[Purpose][]string
@@ -125,7 +129,7 @@ func (t trip) RoundTrip(req *http.Request) (*http.Response, error) {
 			return refuse("refused", err)
 		}
 	}
-	if req.URL.Scheme != "https" || (req.URL.Port() != "" && req.URL.Port() != "443") || t.purpose != WebRead && t.purpose != News && !t.g.hosts.allow(t.purpose, host) {
+	if req.URL.Scheme != "https" || (req.URL.Port() != "" && req.URL.Port() != "443") || !t.purpose.anywhere() && !t.g.hosts.allow(t.purpose, host) {
 		return refuse("refused", ErrRefused)
 	}
 	// Written before sending: a request that cannot be shown to the person is not made.
@@ -206,7 +210,7 @@ type Entry struct {
 func (g *Gate) Ledger(ctx context.Context, limit int) ([]Entry, error) {
 	_, zone := clock.Now().Zone()
 	rows, err := g.db.QueryContext(ctx, `SELECT max(at), purpose, host, sum(bytes_out), sum(bytes_in), status, count(*) FROM net_ledger
-		GROUP BY CASE WHEN purpose = ? THEN host || ' ' || status || ' ' || ((at + ?) / 86400) ELSE id END ORDER BY max(id) DESC LIMIT ?`, News, zone, limit)
+		GROUP BY CASE WHEN purpose IN (?, ?) THEN purpose || ' ' || host || ' ' || status || ' ' || ((at + ?) / 86400) ELSE id END ORDER BY max(id) DESC LIMIT ?`, News, NewsPicture, zone, limit)
 	if err != nil {
 		return nil, err
 	}

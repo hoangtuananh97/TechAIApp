@@ -57,7 +57,7 @@ func (d *Desk) View(ctx context.Context, f Filter, most int) (View, error) {
 	if err != nil {
 		return v, err
 	}
-	rows, err := d.db.QueryContext(ctx, `SELECT i.id, i.title, i.about, i.host, i.at, i.guessed, i.seen, i.summary_json,
+	rows, err := d.db.QueryContext(ctx, `SELECT i.id, i.title, i.about, i.host, i.at, i.guessed, i.seen, i.picture <> '', i.summary_json,
 		(SELECT json_group_array(l.site) FROM news_item_site l WHERE l.item = i.id), (SELECT json_group_array(l.topic) FROM news_item_topic l WHERE l.item = i.id)
 		FROM news_item i WHERE `+chosen+` ORDER BY i.at DESC, i.id LIMIT ?4`, old, f.Site, f.Topic, most+1)
 	if err != nil {
@@ -68,7 +68,7 @@ func (d *Desk) View(ctx context.Context, f Filter, most int) (View, error) {
 		var i Item
 		var at int64
 		var summary, sites, topics string
-		if err := rows.Scan(&i.ID, &i.Title, &i.About, &i.Host, &at, &i.Guessed, &i.Seen, &summary, &sites, &topics); err != nil {
+		if err := rows.Scan(&i.ID, &i.Title, &i.About, &i.Host, &at, &i.Guessed, &i.Seen, &i.Picture, &summary, &sites, &topics); err != nil {
 			return v, err
 		}
 		i.At = time.UnixMilli(at)

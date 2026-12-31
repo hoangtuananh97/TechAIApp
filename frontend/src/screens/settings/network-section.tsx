@@ -27,6 +27,7 @@ const PURPOSE: Record<Purpose, TextKey> = {
   [Purpose.WebSearch]: 'network.purpose_web_search',
   [Purpose.WebRead]: 'network.purpose_web_read',
   [Purpose.News]: 'network.purpose_news',
+  [Purpose.NewsPicture]: 'network.purpose_news_picture',
 };
 
 export function NetworkSection() {

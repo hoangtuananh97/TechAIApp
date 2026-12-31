@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"encoding/base64"
 	"errors"
 	"time"
 
@@ -48,7 +49,7 @@ func (c *Core) openNews() error {
 	}
 	c.newsLife.Store(newNewsLife())
 	c.news = news.New(c.store.DB, c.web.Behind(c.gate.ForNews()), worker, news.Options{
-		KeepDays: func() int { return c.settings.Int("news.keep_days") }, Now: clock.Now, Zone: func() *time.Location { return clock.Now().Location() }, Model: c.first(),
+		KeepDays: func() int { return c.settings.Int("news.keep_days") }, Now: clock.Now, Zone: func() *time.Location { return clock.Now().Location() }, Model: c.first(), Picture: c.gate.ForNews().ReadPicture,
 	})
 	go c.followNews()
 	return nil
@@ -214,6 +215,22 @@ func (s *NewsService) Summarize(ctx context.Context, item int64) Result[news.Sum
 	})
 	s.core.emit("news.changed", nil) // it counts as seen, whatever came out
 	return r
+}
+
+// Picture returns the picture of an article as an address that the page can show. The page asks when the person looks at the article.
+func (s *NewsService) Picture(ctx context.Context, item int64) Result[string] {
+	return with(s.core, "Picture", func() (string, error) {
+		if !s.core.settings.Bool("news.pictures") {
+			return "", nil
+		}
+		ctx, stop := s.core.whileNews(ctx)
+		defer stop()
+		b, err := s.core.news.Picture(ctx, item)
+		if err != nil {
+			return "", err
+		}
+		return "data:image/jpeg;base64," + base64.StdEncoding.EncodeToString(b), nil
+	})
 }
 
 // Open shows an article in the browser of the system.

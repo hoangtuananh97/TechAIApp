@@ -115,6 +115,7 @@ Models can also be imported from a folder or a USB stick, for computers without 
 Everything stays on your computer: files, recordings, chats and results. There is no account and no telemetry. TechAIApp goes online only
 
 - to download a model or a tool that you asked for,
+- on a computer with an NVIDIA card: to fetch the faster CUDA engine once (about 500 to 670 MB), by itself after the first model,
 - to look for a new version, which you can switch off,
 - to search the web or open pages, when you switch it on.
 

@@ -11,6 +11,13 @@ Original work: https://github.com/viettranx/emree-app
 Commit:        2e30a9d2af5f052b255e0b0441ed90ce91fdcbf1
 Copied on:     2026-12-29
 
-Files changed after that commit are modifications made for TechAIApp and
-are not part of the original work. The licences of third-party components
-are listed in docs/licences.md.
+Taken from the original work later, on 2026-12-31, and adapted:
+  89f32047c80f462bdceab42f20c2d22d3cb5b455  TinyASR for speech
+  5d2a85aa8085753be121e0426eb24907a8da6559  Windows on ARM (by dethoima101)
+  1ee0161bef45fa451562b66e170fecd11634e10b  licence and package checks for it
+  1df10a9eb5f0bdcaedfcd73e0e7df8c137997143  CUDA engine for NVIDIA cards
+  a4cad24b33a93fc5fb64065455d421e2d49f1526  fallback when it does not start
+
+Other changes after the first commit above are modifications made for
+TechAIApp and are not part of the original work. The licences of
+third-party components are listed in docs/licences.md.

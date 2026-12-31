@@ -25,8 +25,8 @@ type aged struct {
 	stale                    int
 }
 
-// Renew brings documents up to date that an earlier version of the app read: their pieces name all headings above them, and can be found by words in Chinese
-// and Japanese. Only headings need the original, and only one that is still the same is read, because that is what the person gave. told gets the set of
+// Renew brings documents up to date that an earlier version of the app read: their pieces name all headings above them, and are found by their words
+// as those are kept now. Only headings need the original, and only one that is still the same is read, because that is what the person gave. told gets the set of
 // each document that changed. What fails for a document is tried again the next time.
 func (l *Library) Renew(ctx context.Context, open func(path string, most int64) ([]byte, error), told func(set string)) error {
 	rows, err := l.db.QueryContext(ctx, `SELECT id, set_id, name, path, sum, size, stale FROM knowledge_source WHERE stale > 0 ORDER BY rowid`)
@@ -149,9 +149,6 @@ func (l *Library) pieces(ctx context.Context, source string) (ids []int64, out [
 // reindex makes the words anew of pieces that are kept in another way now.
 func reindex(ctx context.Context, tx *sql.Tx, name string, ids []int64, pieces []piece) error {
 	for i, p := range pieces {
-		if indexed(name, p) == parsers.Fold(name+"\n"+p.place+"\n"+p.text)+"\n" { // no such signs in it
-			continue
-		}
 		if _, err := tx.ExecContext(ctx, `DELETE FROM knowledge_words WHERE rowid = ?`, ids[i]); err != nil {
 			return err
 		}

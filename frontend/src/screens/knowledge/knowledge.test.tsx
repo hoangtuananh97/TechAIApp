@@ -289,6 +289,8 @@ describe('found words', () => {
     expect(found('Gọi khách và xe', 'khách và kho')).toEqual(['khách và']);
     expect(found('Anh nhân viên xác nhận', 'xac nhan')).toEqual(['xác nhận']);
     expect(found('Có một nhân viên', 'xác nhận')).toEqual(['nhân']);
+    expect(found('The companies signed two agreements', 'company agreement')).toEqual(['companies', 'agreements']);
+    expect(found('Kho hàng cũ', 'khoe')).toEqual([]);
     expect(found('Tổng cộng: 24.500.000 đ', '24.500.000')).toEqual(['24.500.000']);
   });
   it('marks what stands in a text without spaces', () => {

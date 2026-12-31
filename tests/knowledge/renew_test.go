@@ -149,3 +149,19 @@ func TestTablesOfAnEarlierVersionAreReadAgain(t *testing.T) {
 		t.Error(hits)
 	}
 }
+
+func TestWordsOfAnEarlierVersionAreKeptAnew(t *testing.T) {
+	l, set, store := shelf(t)
+	must[knowledge.Source](t)(l.Add(t.Context(), set, "a.txt", "/x/a.txt", []byte("Receipts over 1.250.000 need approval.")))
+	if _, err := store.DB.Exec(`UPDATE knowledge_source SET stale = 1; DELETE FROM knowledge_words; INSERT INTO knowledge_words (rowid, words) SELECT id, text FROM knowledge_piece`); err != nil {
+		t.Fatal(err)
+	}
+	if err := l.Renew(t.Context(), disk{}.open, func(string) {}); err != nil {
+		t.Fatal(err)
+	}
+	for _, q := range []string{"receipt", "1250000"} {
+		if hits := must[[]knowledge.Hit](t)(l.Search(t.Context(), set, q, 5)); len(hits) != 1 {
+			t.Errorf("%s: %+v", q, hits)
+		}
+	}
+}

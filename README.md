@@ -12,6 +12,7 @@ TechAIApp is made for people who want to get office work done with AI and do not
 | System | Needs | Download |
 |---|---|---|
 | Windows | Windows 10 or 11, 64-bit (x64) | [Setup (.exe)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-windows-x64-setup.exe) |
+| Windows on ARM | NVIDIA RTX Spark, Windows 11 | [Setup (.exe)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-windows-arm64-setup.exe), from version 0.1.7 |
 | macOS | Apple silicon (M1 or newer), macOS 13.3 or later | [Disk image (.dmg)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-mac-arm64.dmg) |
 | Linux | Ubuntu 24.04 or later, 64-bit (x64) | [Package (.deb)](https://github.com/hoangtuananh97/TechAIApp/releases/latest/download/techaiapp-ubuntu-amd64.deb) |
 
@@ -101,7 +102,7 @@ Making pictures and clips needs an NVIDIA card. The app shows which jobs your co
 |---|---|
 | Chat, translation, reports, reading pictures | Gemma 3 and Gemma 4, SEA-LION v5, Qwen3.5, Qwen4 |
 | Translation | Hy-MT3 |
-| Speech to text | Whisper large-v3 and large-v3 Turbo |
+| Speech to text | TinyASR for speaking in the chat and for computers without a graphics card, Whisper large-v3 and large-v3 Turbo for recordings |
 | Text from scans | PaddleOCR-VL, and Apple's own recognition on a Mac |
 | Finding documents by meaning | EmbeddingGemma 300M, Multilingual E5 Small, BGE-M3 |
 | Reading aloud | VieNeu-TTS v3 Turbo |
@@ -114,6 +115,7 @@ Models can also be imported from a folder or a USB stick, for computers without 
 Everything stays on your computer: files, recordings, chats and results. There is no account and no telemetry. TechAIApp goes online only
 
 - to download a model or a tool that you asked for,
+- on a computer with an NVIDIA card: to fetch the faster CUDA engine once (about 500 to 670 MB), by itself after the first model,
 - to look for a new version, which you can switch off,
 - to search the web or open pages, when you switch it on.
 

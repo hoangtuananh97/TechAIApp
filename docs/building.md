@@ -1,6 +1,6 @@
 # Building TechAIApp
 
-You need Go in the version of `go.mod`, Node 22 or newer and pnpm (`corepack enable` brings it). The engines are not in git: `scripts/get-engines.sh <mac|windows|linux> <folder>` fetches the versions named in `scripts/engines.txt` and checks them.
+You need Go in the version of `go.mod`, Node 22 or newer and pnpm (`corepack enable` brings it). The engines are not in git: `scripts/get-engines.sh <mac|windows|windows-arm64|linux> <folder>` fetches the versions named in `scripts/engines.txt` and checks them. The small speech engine is in `native/` and needs a current [Rust](https://rustup.rs): `scripts/build-ear.sh <mac|windows|linux> <speech folder>` builds it. For Windows it also needs MinGW-w64 (`apt install gcc-mingw-w64-x86-64`, `brew install mingw-w64`).
 
 `VERSION=1.2.3` before a build command sets the version. Without it the app calls itself a trial build and never looks for updates.
 
@@ -10,6 +10,7 @@ Apple silicon and the command line tools of Xcode (`xcode-select --install`).
 
 ```sh
 scripts/get-engines.sh mac engines
+scripts/build-ear.sh mac engines/speech
 scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
 open "out/TechAIApp.app"
 ```
@@ -21,6 +22,7 @@ open "out/TechAIApp.app"
 ```sh
 sudo apt install build-essential pkg-config libgtk-4-dev libwebkitgtk-6.0-dev
 scripts/get-engines.sh linux engines
+scripts/build-ear.sh linux engines/speech
 scripts/build-deb.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
 sudo apt install ./out/techaiapp-ubuntu-amd64.deb
 ```
@@ -36,15 +38,29 @@ The program is built without a C compiler, on any system. The installer needs [N
 
 ```sh
 scripts/get-engines.sh windows engines
+scripts/build-ear.sh windows engines/speech
 scripts/build-windows.sh out
 VERSION=1.2.3 scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech engines/vectors out/setup.exe
 ```
 
 To run it without the installer, put the engines into `out/LocalAI-windows/engine`, `speech` and `vectors`. Windows needs the WebView2 runtime, which Windows 11 has, and the Visual C++ Redistributable (x64), which the app offers to install when it is missing.
 
+### Windows on ARM
+
+For computers with NVIDIA RTX Spark (N1X). transcribe.cpp has no build for Windows on ARM, so the x64 one, and the small engine as well, run in `speech-worker.exe`, a small x64 program that the build script makes too.
+
+```sh
+scripts/get-engines.sh windows-arm64 engines
+scripts/build-ear.sh windows engines/speech
+ARCH=arm64 scripts/build-windows.sh out
+VERSION=1.2.3 scripts/build-windows-setup.sh out/LocalAI-windows-arm64 engines/engine engines/speech - out/setup.exe
+```
+
+To run it without the installer, put the engines into `engine` and `speech` of `out/LocalAI-windows-arm64`, beside `speech-worker.exe`. Reading aloud, pictures and outfits have no pack for Windows on ARM yet. Chroma has no build for it either (the `-` above), so documents are searched by their words only.
+
 ## NVIDIA cards
 
-The packages hold the Vulkan engine, which is small and runs on cards of every maker. TechAIApp prefers CUDA when the engine folder has it. To build with CUDA, unpack the CUDA files of the same [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13368) (`…-cuda-13.5-x64` and `cudart-…`) into one folder and give it to the build script instead. The package then has about 660 MB.
+The packages hold the Vulkan engine, which is small and runs on cards of every maker. On a computer with an NVIDIA card (GTX 16, RTX 20 or newer, driver 580 or newer) the app fetches the CUDA build of the same [llama.cpp release](https://github.com/ggml-org/llama.cpp/releases/tag/b13368) by itself after the first model, about 500 to 670 MB, and uses it from then on. Its addresses are in `internal/cuda/builds.go`; a new release of llama.cpp has to be entered there and in `scripts/engines.txt`. `LOCALAI_TRY_CUDA=<empty folder> go test -run TestTheRealFiles ./internal/cuda` fetches the files for this system.
 
 ## While you work
 
@@ -58,14 +74,14 @@ go run ./cmd/localai
 |---|---|
 | `LOCALAI_DATA_DIR` | Uses this folder for chats, settings and models |
 | `LOCALAI_ENGINE` | Full path of a `llama-server` |
-| `LOCALAI_SPEECH_ENGINE` | Folder with the library of transcribe.cpp |
+| `LOCALAI_SPEECH_ENGINE` | Folder with the libraries of transcribe.cpp and `native/ear` |
 | `LOCALAI_VECTORS` | Folder with the library of Chroma. Without it documents are only searched by their words. The tests that need the library are left out unless this is set |
 
 `go run ./cmd/try-engine -engine <llama-server> -model <file.gguf> -id <id from the catalogue>` loads a model, prints its speed and asks it a few questions, without the window.
 
 ## Releases
 
-A tag such as `v1.2.3` on a commit of `main` starts `.github/workflows/release.yml`. It runs the checks, builds the three packages, tries them, signs the list for updates and publishes the release. Started by hand under "Actions", the same workflow does everything except publish.
+A tag such as `v1.2.3` on a commit of `main` starts `.github/workflows/release.yml`. It runs the checks, builds the packages, tries them, signs the list for updates and publishes the release. Started by hand under "Actions", the same workflow does everything except publish.
 
 The Mac package is signed without an Apple certificate, so no paid account is needed. The workflow needs one secret in the environment `release`:
 

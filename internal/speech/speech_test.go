@@ -8,6 +8,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 )
@@ -146,7 +147,13 @@ func TestRealEngine(t *testing.T) {
 	if dir == "" {
 		t.Skip("no engine")
 	}
-	p := Program{Path: os.Args[0], Args: []string{"worker", "real"}}
+	p, err := For(dir)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if len(p.Args) > 0 {
+		p.Args = []string{"worker", "real"}
+	}
 	bad := filepath.Join(t.TempDir(), "bad.gguf")
 	_ = os.WriteFile(bad, []byte("GGUF nothing here"), 0o600)
 	if _, err := Open(t.Context(), p, Launch{Library: dir, Model: bad}); code(err) != CodeModel {
@@ -169,5 +176,70 @@ func TestRealEngine(t *testing.T) {
 	t.Logf("%s %v %+v %v", e.Device, time.Since(begun), h, err)
 	if err != nil || len(h.Segments) == 0 {
 		t.Error("nothing heard")
+	}
+}
+
+func TestLinesOfTheSmallEngine(t *testing.T) {
+	var words []tinyWord
+	in := `[["Chào",0.1,0.3,0],["anh",0.4,0.6,0],[".",0.6,0.6,1],["Em",0.7,0.9,0],["nghe",1,1.2,0],["Rồi",3,3.2,0]]`
+	if err := json.Unmarshal([]byte(in), &words); err != nil {
+		t.Fatal(err)
+	}
+	want := []Segment{{100 * time.Millisecond, 600 * time.Millisecond, "Chào anh."}, {700 * time.Millisecond, 1200 * time.Millisecond, "Em nghe"}, {3 * time.Second, 3200 * time.Millisecond, "Rồi"}}
+	if got := tinyLines(words); !slices.Equal(got, want) {
+		t.Error(got)
+	}
+	var long []tinyWord
+	for i := range 60 {
+		long = append(long, tinyWord{text: "a", start: time.Duration(i) * time.Second / 2, end: time.Duration(i+1) * time.Second / 2})
+	}
+	if got := tinyLines(long); len(got) != 2 || got[0].End > lineLongest {
+		t.Error("speech without a pause:", got)
+	}
+}
+
+func TestOnlyAVeryQuietRecordingIsRaised(t *testing.T) {
+	for in, want := range map[float32]float32{0: 0, 0.01: 0.6, 0.001: 0.2, 0.2: 0.2} {
+		got := []float32{-in}
+		if audible(got); got[0] < -want-0.001 || got[0] > -want+0.001 {
+			t.Error(in, got)
+		}
+	}
+}
+
+// The true engine and model, when LOCALAI_SPEECH_ENGINE and LOCALAI_TINY_MODEL name them.
+func TestSmallEngine(t *testing.T) {
+	library, model := os.Getenv("LOCALAI_SPEECH_ENGINE"), os.Getenv("LOCALAI_TINY_MODEL")
+	if library == "" || model == "" {
+		t.Skip("no engine and model")
+	}
+	e, err := Open(t.Context(), Program{Path: os.Args[0], Args: []string{"worker", "real"}}, Launch{Library: library, Model: model})
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer e.Close()
+	silence := make([]byte, 2*Rate*2)
+	if got, err := e.Hear(t.Context(), silence, Options{}); err != nil || len(got.Segments) > 0 {
+		t.Error("silence:", got, err)
+	}
+	if _, err := e.Hear(t.Context(), silence, Options{Language: "ja"}); code(err) != CodeLanguage {
+		t.Error("a language it does not know:", err)
+	}
+	if _, err := e.Hear(t.Context(), silence, Options{Language: "vi", Words: []string{"Emree"}}); err != nil {
+		t.Error("after an error:", err)
+	}
+}
+
+func TestWorkerBesideTheEngineGoesFirst(t *testing.T) {
+	dir := t.TempDir()
+	if p, err := For(dir); err != nil || len(p.Args) != 2 {
+		t.Error("not the app itself:", p, err)
+	}
+	beside := filepath.Join(dir, worker)
+	if err := os.WriteFile(beside, nil, 0o600); err != nil {
+		t.Fatal(err)
+	}
+	if p, err := For(dir); err != nil || p.Path != beside || len(p.Args) != 0 {
+		t.Error("the worker was not taken:", p, err)
 	}
 }

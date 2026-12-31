@@ -51,6 +51,7 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: engines, key: "engines-mac-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh mac engines
+      - run: scripts/build-ear.sh mac engines/speech
       - run: scripts/build-mac.sh out "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
       - name: Sign without a certificate, pack
         run: |
@@ -63,6 +64,7 @@ jobs:
           app=$(echo try/*.app)
           codesign --verify --deep --strict "$app"
           "$app/Contents/MacOS/engine/llama-server" --version
+          python3 -c 'import ctypes, sys; assert ctypes.CDLL(sys.argv[1]).ear_version() == 1' "$app/Contents/MacOS/speech/libear.dylib"
           [ "$(plutil -extract CFBundleShortVersionString raw "$app/Contents/Info.plist")" = "$VERSION" ]
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: mac, path: packages/*, if-no-files-found: error, compression-level: 0, retention-days: 7 }
@@ -81,12 +83,21 @@ jobs:
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with: { path: engines, key: "engines-linux-${{ hashFiles('scripts/engines.txt') }}" }
       - run: scripts/get-engines.sh linux engines
+      - run: scripts/build-ear.sh linux engines/speech
       - run: scripts/build-deb.sh packages "$PWD/engines/engine" "$PWD/engines/speech" "$PWD/engines/vectors"
       - name: Try the package
         run: |
           sudo apt-get install -yq --no-install-recommends ./packages/*.deb
           /usr/lib/techaiapp/engine/llama-server --version
+          python3 -c 'import ctypes, sys; assert ctypes.CDLL(sys.argv[1]).ear_version() == 1' /usr/lib/techaiapp/speech/libear.so
           [ "$(dpkg-query -W -f '${Version}' techaiapp)" = "$VERSION" ]
+      - name: Try the CUDA engine that the app fetches # there is no card here, but it has to arrive, start and find all of its libraries
+        run: |
+          LOCALAI_TRY_CUDA="$RUNNER_TEMP/cuda" go test -count=1 -timeout 10m -run TestTheRealFiles ./internal/cuda
+          cd "$RUNNER_TEMP"/cuda/engines/cuda/*/
+          ./llama-server --version
+          missing=$(ldd libggml-cuda.so | grep 'not found' | grep -v 'libcuda.so.1' || true) # that one comes with the driver
+          [ -z "$missing" ] || { echo "::error::$missing"; exit 1; }
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with: { name: ubuntu, path: packages/*.deb, if-no-files-found: error, compression-level: 0, retention-days: 7 }
 
@@ -94,29 +105,41 @@ jobs:
     needs: version
     runs-on: ubuntu-24.04
     timeout-minutes: 40
+    strategy:
+      matrix:
+        include:
+          - { arch: amd64, engines: windows, folder: LocalAI-windows, vectors: engines/vectors, package: x64 }
+          - { arch: arm64, engines: windows-arm64, folder: LocalAI-windows-arm64, vectors: '-', package: arm64 } # Chroma has no build for ARM
     env:
       VERSION: ${{ needs.version.outputs.version }}
+      ARCH: ${{ matrix.arch }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with: { persist-credentials: false }
       - uses: ./.github/actions/tools
         with: { builds: scripts/build-windows.sh }
-      - run: sudo apt-get install -yq --no-install-recommends nsis
+      - run: sudo apt-get install -yq --no-install-recommends nsis gcc-mingw-w64-x86-64
       - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with: { path: engines, key: "engines-windows-${{ hashFiles('scripts/engines.txt') }}" }
-      - run: scripts/get-engines.sh windows engines
+        with: { path: engines, key: "engines-${{ matrix.engines }}-${{ hashFiles('scripts/engines.txt') }}" }
+      - run: scripts/get-engines.sh ${{ matrix.engines }} engines
+      - run: scripts/build-ear.sh windows engines/speech
       - run: scripts/build-windows.sh out
-      - run: scripts/build-windows-setup.sh out/LocalAI-windows engines/engine engines/speech engines/vectors packages/techaiapp-windows-x64-setup.exe
+      - run: scripts/build-windows-setup.sh out/${{ matrix.folder }} engines/engine engines/speech ${{ matrix.vectors }} packages/techaiapp-windows-${{ matrix.package }}-setup.exe
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with: { name: windows, path: packages/*.exe, if-no-files-found: error, compression-level: 0, retention-days: 7 }
+        with: { name: "windows-${{ matrix.package }}", path: packages/*.exe, if-no-files-found: error, compression-level: 0, retention-days: 7 }
 
   try-windows:
     needs: windows
-    runs-on: windows-2025
+    strategy:
+      matrix:
+        include:
+          - { os: windows-2025, package: x64 }
+          - { os: windows-11-arm, package: arm64 }
+    runs-on: ${{ matrix.os }}
     timeout-minutes: 15
     steps:
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
-        with: { name: windows }
+        with: { name: "windows-${{ matrix.package }}" }
       - name: Install, update, remove
         shell: pwsh
         run: |
@@ -130,6 +153,13 @@ jobs:
           Run $setup '/S'
           & "$app\engine\llama-server.exe" --version
           if ($LASTEXITCODE -ne 0) { throw 'the engine does not start' }
+          # Both speech engines have to load. Then they complain about the model, which is not there. On ARM they do so in a worker of their own.
+          $worker = "$app\speech\speech-worker.exe"
+          $program, $arguments = if (Test-Path $worker) { $worker, @() } else { "$app\TechAIApp.exe", @('worker', 'speech') }
+          foreach ($model in 'none.gguf', 'none.tzf.gz') {
+            $answer = @{ load = @{ library = "$app\speech"; model = "$app\$model"; cpu = $true } } | ConvertTo-Json -Compress | & $program @arguments
+            if ($answer -notmatch '"error":"model"') { throw "the speech engine for $model does not load: $answer" }
+          }
           Set-Content "$app\left-over.txt" x
           Run $setup '/S', '/UPDATE'
           if (Test-Path "$app\left-over.txt") { throw 'the old version was not replaced' }

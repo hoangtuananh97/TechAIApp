@@ -160,7 +160,7 @@ func TestStrictFormat(t *testing.T) {
 			t.Errorf("%s gave %v", name, err)
 		}
 	}
-	for v, ok := range map[string]bool{"0.1.5": true, "0.1.5-beta.1": false, "0.1.4": false, "1.0.0-rc1": true, "x": false} {
+	for v, ok := range map[string]bool{"0.1.7": true, "0.1.7-beta.1": false, "0.1.6": false, "1.0.0-rc1": true, "x": false} {
 		if _, err := Parse(bundled.List, v); (err == nil) != ok {
 			t.Errorf("app %s gave %v", v, err)
 		}

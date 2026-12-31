@@ -19,11 +19,17 @@ type Piece struct {
 	Text     string `json:"text"`
 }
 
+// where names the document and the place. The end of a place says the most, so a long one loses its beginning.
 func (p Piece) where() string {
 	if p.Place == "" {
-		return p.Name
+		return label(p.Name)
 	}
-	return p.Name + ", " + p.Place
+	const most = 120 // letters
+	place := []rune(oneLine(p.Place))
+	if len(place) > most {
+		place = append([]rune("…"), place[len(place)-most:]...)
+	}
+	return label(p.Name) + ", " + string(place)
 }
 
 // Knowledge are the knowledge sets the person gave an assistant. A model only says what it looks for, never in which set.
@@ -84,14 +90,14 @@ func (t *Tools) searchKnowledge(ctx context.Context, a args, s *Step, show func(
 		if n == 0 {
 			n = len(t.sources) + 1
 		}
-		framed := llm.Frame(lang.T("Nguồn [%d]: %s", n, label(p.where())), p.Text)
+		framed := llm.Frame(lang.T("Nguồn [%d]: %s", n, p.where()), p.Text)
 		if size += len(framed); size > t.most && len(out) > 0 { // the weakest are left out whole
 			break
 		}
 		if n > len(t.sources) {
 			t.sources = append(t.sources, Source{N: n, Piece: &p})
 		}
-		out, lines, s.Numbers = append(out, framed), append(lines, label(p.where())), append(s.Numbers, n)
+		out, lines, s.Numbers = append(out, framed), append(lines, p.where()), append(s.Numbers, n)
 	}
 	s.Total, s.Detail = len(out), strings.Join(lines, "\n")
 	return strings.Join(out, "\n") + "\n" + lang.T(onlyDocuments) + "\n" + lang.T("Dùng ý của đoạn nào thì ghi số của đoạn đó ngay cuối câu, ví dụ [%d].", s.Numbers[0]), nil

@@ -3,6 +3,8 @@ package parsers
 import (
 	"strings"
 	"testing"
+
+	"golang.org/x/text/encoding/japanese"
 )
 
 func TestAWebPageBecomesMarkdown(t *testing.T) {
@@ -34,6 +36,20 @@ func TestAWebPageIsCutAndRefused(t *testing.T) {
 		t.Error("a page made of boxes in boxes was read")
 	}
 	if got, err := readHTML([]byte("<meta charset=windows-1252><p>caf\xe9"), l); err != nil || got != "café" {
+		t.Error(got, err)
+	}
+}
+
+func TestAWebPageNamesItsEncoding(t *testing.T) {
+	page, err := japanese.ShiftJIS.NewEncoder().String(`<html><head><meta charset="Shift_JIS"></head><body><p>社員は年に12日の有給休暇を取得できます。</p></body></html>`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got, err := readHTML([]byte(page), DefaultLimits); err != nil || got != "社員は年に12日の有給休暇を取得できます。" {
+		t.Error(got, err)
+	}
+	// Many pages say something else than they are.
+	if got, err := readHTML([]byte(`<meta charset="Shift_JIS"><p>nghỉ phép</p>`), DefaultLimits); err != nil || got != "nghỉ phép" {
 		t.Error(got, err)
 	}
 }

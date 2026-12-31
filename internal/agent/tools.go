@@ -231,11 +231,15 @@ func (t *Tools) About(ctx context.Context) string {
 
 // label shortens a name for the instructions, where it must stay on its line and inside its quotes.
 func label(name string) string {
-	name = strings.NewReplacer("“", "'", "”", "'", "\n", " ", "\r", " ").Replace(norm.NFC.String(name))
+	name = oneLine(name)
 	if r := []rune(name); len(r) > 80 {
 		return string(r[:80]) + "…"
 	}
 	return name
+}
+
+func oneLine(s string) string {
+	return strings.NewReplacer("“", "'", "”", "'", "\n", " ", "\r", " ").Replace(norm.NFC.String(s))
 }
 
 // refused is a call that did not work. The code is for the person, the text for the model.

@@ -84,3 +84,12 @@ func TestFieldsOfADocument(t *testing.T) {
 		t.Error("a field is read wrongly")
 	}
 }
+
+func TestWideFiguresAreTheSame(t *testing.T) {
+	if got := New("休暇は１２０日、手当は１，２００円です。").Missing("休暇は120日、手当は1,200円です。"); len(got) != 0 {
+		t.Error(got)
+	}
+	if got := New("休暇は120日です。").Missing("休暇は１３０日です。"); len(got) != 1 {
+		t.Error(got)
+	}
+}

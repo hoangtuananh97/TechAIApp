@@ -6,7 +6,7 @@ export default defineConfig({
   plugins: [react(), tailwindcss()],
   // Go embeds this folder. public/.gitkeep is copied back in, so the folder stays in git after a build.
   build: { outDir: 'page', emptyOutDir: true },
-  // Tests read the ready workflows of the Go side. Without this they fail as soon as one of those files changes, because Vitest keeps the rest in its cache.
-  server: { fs: { allow: ['.', '../internal/flow/nodes/ready'] } },
+  // The icon and, in tests, the ready workflows come from the Go side. Without this they are refused as soon as one of those files changes, because Vitest keeps the rest in its cache.
+  server: { fs: { allow: ['.', '../internal/brand', '../internal/flow/nodes/ready'] } },
   test: { environment: 'jsdom', setupFiles: 'src/test/setup.ts', include: ['src/**/*.test.{ts,tsx}'], maxWorkers: 1 },
 });

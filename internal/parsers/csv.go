@@ -85,8 +85,8 @@ func CSVOverview(b []byte) (string, error) {
 	return text, nil
 }
 
-// readCSV adds the rows themselves: all of a short table, the first ones of a long one.
-func readCSV(file []byte) (string, error) {
+// readCSV adds the rows themselves: all of a short table, the first ones of a long one unless all are asked for.
+func readCSV(file []byte, l Limits) (string, error) {
 	s, err := CSV(file, mostCSVRows)
 	if err != nil || len(s.Rows) == 0 {
 		return "", err
@@ -99,7 +99,10 @@ func readCSV(file []byte) (string, error) {
 			size += len(shortCell(c)) + 3
 		}
 	}
-	if len(rows) > wholeRows || size > wholeText {
+	if l.AllRows && int64(size) > l.Text {
+		return "", &Error{Code: CodeBlocks, Value: l.Text}
+	}
+	if !l.AllRows && (len(rows) > wholeRows || size > wholeText) {
 		shown = min(sampleRows, len(rows))
 	}
 	b.WriteString(text + "\n\n")

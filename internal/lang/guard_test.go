@@ -28,6 +28,7 @@ var words = map[string]string{
 	"internal/idcard/fields.go: Forever":              "what a card says instead of its last day",
 	"internal/idcard/fields.go: formed":               "the sex as a card says it",
 	"internal/idcard/zone.go: zoneOf":                 "the sex as a card says it",
+	"internal/knowledge/search.go: common":            "words that say little in what a person looks for",
 	"internal/parsers/cell_kinds.go":                  "ways to write money in a cell",
 	"internal/parsers/fold.go":                        "letters without their marks",
 	"internal/settings/keys.go":                       "the name of a voice",

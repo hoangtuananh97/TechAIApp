@@ -4,9 +4,13 @@ package knowledge
 
 import (
 	"context"
+	"regexp"
 	"slices"
 	"strings"
 	"unicode"
+	"unicode/utf8"
+
+	"golang.org/x/text/unicode/norm"
 
 	"localai/internal/parsers"
 )
@@ -22,25 +26,120 @@ type Hit struct {
 
 const mostWords = 40 // of a question; the rest is left out
 
-// common words say nothing about what is looked for. They are written as Fold leaves them.
-var common = strings.Fields("la va cua co cho cac nhung mot nay do thi ma o tai voi ve tu den duoc bi se da dang khong gi nao ai bao nhieu the sao nhu hay hoac toi ban em anh chi minh cua hoi xin hay the of and is are what how who when a an to in on for")
+// common words say nothing about what is looked for. Folded they are what somebody types who leaves the accents out.
+var (
+	common       = strings.Fields("là và của có cho các những một này đó do thì mà ở tại với về từ đến được bị sẽ đã đang không gì nào ai bao nhiêu thế sao như hay hãy hoặc tôi bạn em anh chị chỉ mình hỏi xin the of and is are what how who when where which why a an to in on for at by from with or if it its this that these those we you your our do does did can could will would should have has had was were been be get")
+	commonFolded = strings.Fields(folded(strings.Join(common, " ")))
+)
+
+// eachRun gives the stretches of Chinese and Japanese in a folded text to signs and all other letters to rest.
+func eachRun(text string, signs func(run []rune), rest func(r rune)) {
+	var run []rune
+	end := func() {
+		if len(run) > 0 {
+			signs(run)
+		}
+		run = run[:0]
+	}
+	for _, r := range text {
+		if isSign(r) {
+			run = append(run, r)
+			continue
+		}
+		end()
+		rest(r)
+	}
+	end()
+}
+
+func isSign(r rune) bool {
+	return r == 'ー' || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana)
+}
+
+var (
+	inWord  = regexp.MustCompile(`(\pL)['’](\pL)`)            // "don't"
+	grouped = regexp.MustCompile(`\b\d{1,3}(?:[.,]\d{3})+\b`) // "1.250.000"
+)
+
+func apart(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) }
+
+// folded gives the words of a text as they are kept and looked for: without accents and English endings, wide and narrow letters as the usual ones, and
+// Chinese and Japanese, which have no spaces, as pairs of neighbouring signs.
+func folded(text string) string {
+	var b strings.Builder
+	eachRun(parsers.Fold(norm.NFKC.String(inWord.ReplaceAllString(text, "$1$2"))), func(run []rune) {
+		for i := range max(len(run)-1, 1) {
+			b.WriteString(" " + string(run[i:min(i+2, len(run))]))
+		}
+		b.WriteByte(' ')
+	}, func(r rune) { b.WriteRune(r) })
+	words := strings.FieldsFunc(b.String(), apart)
+	for i, w := range words {
+		words[i] = root(w)
+	}
+	return strings.Join(words, " ")
+}
+
+// whole gives the grouped numbers of a text in one piece: "1.250.000" and "1,250,000" are 1250000.
+func whole(text string) []string {
+	all := grouped.FindAllString(norm.NFKC.String(text), mostWords*100)
+	for i, n := range all {
+		all[i] = strings.NewReplacer(".", "", ",", "").Replace(n)
+	}
+	slices.Sort(all)
+	return slices.Compact(all)
+}
+
+// indexed is what a piece is found by. The last sign of each stretch stands once more at the end: every sign begins a word then, and one alone can be found.
+func indexed(name string, p piece) string {
+	words := folded(name + "\n" + p.place + "\n" + p.text)
+	var last []string
+	eachRun(words, func(run []rune) { last = append(last, string(run[len(run)-1:])) }, func(rune) {})
+	slices.Sort(last)
+	return strings.Join(slices.Concat([]string{words}, slices.Compact(last), whole(p.text)), " ")
+}
+
+// isEnding is true for the ending of a verb or a small word between others, as Japanese writes them. They stand in every sentence.
+func isEnding(word string) bool {
+	return !strings.ContainsFunc(word, func(r rune) bool { return !unicode.Is(unicode.Hiragana, r) })
+}
 
 // question makes the search for the words of a person. A pair of neighbours counts by itself, because one syllable of Vietnamese says little.
 func question(text string) string {
-	words := strings.FieldsFunc(parsers.Fold(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	words := strings.Fields(folded(text))
 	words = words[:min(len(words), mostWords)]
+	var meant []string // "bán" is not "bạn", but only the accents tell
+	for _, w := range strings.FieldsFunc(strings.ToLower(norm.NFC.String(text)), apart) {
+		if f := parsers.Fold(w); f != w && !slices.Contains(common, w) {
+			meant = append(meant, f)
+		}
+	}
+	saysLittle := func(w string) bool {
+		return slices.Contains(commonFolded, w) && !slices.Contains(meant, w) || isEnding(w)
+	}
+	if len(words) == 1 || !slices.ContainsFunc(words, func(w string) bool { return !isEnding(w) }) { // nothing else to go by
+		saysLittle = func(string) bool { return false }
+	}
 	var out []string
 	add := func(s string) {
-		if s = `"` + s + `"`; !slices.Contains(out, s) {
+		last, n := utf8.DecodeLastRuneInString(s)
+		alone := isSign(last) && (n == len(s) || s[len(s)-n-1] == ' ')
+		if s = `"` + s + `"`; alone { // it is the first of a pair in the text
+			s += "*"
+		}
+		if !slices.Contains(out, s) {
 			out = append(out, s)
 		}
 	}
+	for _, n := range whole(text) {
+		add(n)
+	}
 	for i, w := range words {
-		plain := slices.Contains(common, w)
+		plain := saysLittle(w)
 		if !plain {
 			add(w)
 		}
-		if i > 0 && !(plain && slices.Contains(common, words[i-1])) {
+		if i > 0 && !(plain && saysLittle(words[i-1])) {
 			add(words[i-1] + " " + w)
 		}
 	}

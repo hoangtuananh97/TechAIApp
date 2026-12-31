@@ -4,7 +4,15 @@ import { plainText } from '../../lib/plain-text';
 export type Part = { text: string; found: boolean };
 
 type Word = { from: number; to: number; plain: string };
-const wordsOf = (text: string): Word[] => [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((match) => ({ from: match.index, to: match.index + match[0].length, plain: plainText(match[0]) }));
+/** Chinese and Japanese have no spaces, so each sign is a word there. Wide and narrow letters are the usual ones, as in internal/knowledge/search.go. */
+const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー][\p{M}ﾞﾟ]*|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])[\p{L}\p{M}\p{N}])+/gu;
+/** English words are found in every form, as in internal/knowledge/english.go. No syllable of Vietnamese ends like this. */
+const rootOf = (word: string) => {
+  if (!/^[a-z]{4,}$/.test(word)) return word;
+  const root = word.replace(/(?:ies|ied)$/, 'y').replace(/(?<![sui])s$|(?<!e)ed$|(?<=[aeiouy].*)ing$/, '');
+  return root.length > 4 ? root.replace(/e$/, '').replace(/([^aeiouylsz])\1$/, '$1') : root;
+};
+const wordsOf = (text: string): Word[] => [...text.matchAll(WORD)].map((match) => ({ from: match.index, to: match.index + match[0].length, plain: rootOf(plainText(match[0].normalize('NFKC'))) }));
 
 /**
  * Divides a text into what was found and the rest, however the accents were typed. Words that stand together in the search are
@@ -49,9 +57,11 @@ export function shortened(parts: Part[]): Part[] {
   const best = parts.find(({ text, found }) => found && /\s/.test(text)) ?? parts.find(({ found }) => found);
   const text = parts.map((part) => part.text).join('');
   const start = best ? parts.slice(0, parts.indexOf(best)).reduce((sum, part) => sum + part.text.length, 0) : 0;
-  const cut = start <= BEFORE ? 0 : text.indexOf(' ', start - BEFORE) + 1;
-  const from = cut > start ? start : cut;
-  const to = text.length - from <= MOST ? text.length : Math.max(text.lastIndexOf(' ', from + MOST), start + (best?.text.length ?? 0));
+  const end = start + (best?.text.length ?? 0);
+  const space = text.indexOf(' ', start - BEFORE);
+  const from = start <= BEFORE ? 0 : space >= 0 && space < start ? space + 1 : start - BEFORE; // some texts have no spaces
+  const last = text.lastIndexOf(' ', from + MOST);
+  const to = text.length - from <= MOST ? text.length : Math.max(last > end ? last : from + MOST, end);
 
   let at = 0;
   const out = parts.flatMap(({ text: own, found }) => {

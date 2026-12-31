@@ -82,6 +82,7 @@ func (l *Library) hits(ctx context.Context, sets []string, vectors []int64) ([]H
 type unread struct {
 	id     int64
 	source string
+	place  string
 	about  string // the document and the place, which the piece itself may not say
 	text   string
 }
@@ -98,13 +99,13 @@ func (l *Library) unprepared(ctx context.Context, most int) ([]unread, error) {
 	var out []unread
 	for rows.Next() {
 		var u unread
-		var name, place string
-		if err := rows.Scan(&u.id, &u.source, &name, &place, &u.text); err != nil {
+		var name string
+		if err := rows.Scan(&u.id, &u.source, &name, &u.place, &u.text); err != nil {
 			return nil, err
 		}
 		u.about = strings.TrimSuffix(name, path.Ext(name)) + "\n"
-		if place != "" {
-			u.about += place + "\n"
+		if u.place != "" {
+			u.about += u.place + "\n"
 		}
 		out = append(out, u)
 	}
@@ -117,7 +118,7 @@ func (l *Library) only(ctx context.Context, model string) error {
 	return err
 }
 
-// save keeps the vectors of some pieces. A piece whose document was taken out meanwhile gets none, also when another one has its number now.
+// save keeps the vectors of some pieces. A piece that is gone meanwhile gets none, also when another one has its number now, in the same document or not.
 func (l *Library) save(ctx context.Context, model string, pieces []unread, packed [][]byte) error {
 	tx, err := l.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -125,8 +126,8 @@ func (l *Library) save(ctx context.Context, model string, pieces []unread, packe
 	}
 	defer func() { _ = tx.Rollback() }()
 	for i, p := range pieces {
-		if _, err := tx.ExecContext(ctx, `INSERT INTO knowledge_vector (piece_id, model, vector) SELECT id, ?, ? FROM knowledge_piece WHERE id = ? AND source_id = ?
-			ON CONFLICT DO NOTHING`, model, packed[i], p.id, p.source); err != nil {
+		if _, err := tx.ExecContext(ctx, `INSERT INTO knowledge_vector (piece_id, model, vector) SELECT id, ?, ? FROM knowledge_piece WHERE id = ? AND source_id = ? AND place = ? AND text = ?
+			ON CONFLICT DO NOTHING`, model, packed[i], p.id, p.source, p.place, p.text); err != nil {
 			return err
 		}
 	}

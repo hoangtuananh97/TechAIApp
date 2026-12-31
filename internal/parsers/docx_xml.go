@@ -57,7 +57,7 @@ func readXML(b []byte, maxDepth int) (*node, error) {
 			n := &node{name: namespaces[t.Name.Space] + t.Name.Local, start: from, open: int(d.InputOffset())}
 			for _, a := range t.Attr {
 				switch a.Name.Local {
-				case "val", "fldCharType", "type", "space", "PartName", "ContentType", "id", "name":
+				case "val", "fldCharType", "type", "space", "PartName", "ContentType", "id", "name", "styleId":
 					if n.attr == nil {
 						n.attr = map[string]string{}
 					}

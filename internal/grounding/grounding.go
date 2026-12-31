@@ -12,6 +12,7 @@ import (
 	"unicode"
 
 	"golang.org/x/text/unicode/norm"
+	"golang.org/x/text/width"
 )
 
 // Source knows the figures, days and words of the material.
@@ -64,6 +65,9 @@ func onlyDigits(s string) string {
 	}, s)
 }
 
+// narrow is a text with one way of writing for each letter. Japanese texts have figures as wide as their signs: １２０ is 120.
+func narrow(s string) string { return width.Fold.String(norm.NFC.String(s)) }
+
 // Words divides a text into its words, in small letters.
 func Words(s string) []string {
 	return strings.FieldsFunc(strings.ToLower(norm.NFC.String(s)), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
@@ -100,7 +104,7 @@ func readings(s string) (likely, possible []float64) {
 func New(texts ...string) *Source {
 	s := &Source{map[string]bool{}, nil, map[string]bool{}, map[string]bool{}, map[float64]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, map[string]bool{}, false}
 	for _, t := range texts {
-		s.read(norm.NFC.String(t))
+		s.read(narrow(t))
 	}
 	slices.Sort(s.values)
 	s.values = slices.Compact(s.values)

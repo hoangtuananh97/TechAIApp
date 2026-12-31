@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package netgate is the only door to the internet. Every request names its purpose, goes to a known host and is written down.
 package netgate
 
@@ -11,6 +13,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"localai/internal/clock"
 )
 
 // Purpose says why the app goes online. The person sees it on the network screen.
@@ -23,13 +27,17 @@ const (
 	ModelSearch Purpose = "model_search"
 	Tool        Purpose = "tool_download"
 	WebSearch   Purpose = "web_search"
-	WebRead     Purpose = "web_read" // any public website: who asks has to know that the person allowed it
+	WebRead     Purpose = "web_read"  // any public website: who asks has to know that the person allowed it
+	News        Purpose = "news_read" // the same, for the websites the person follows
 )
 
 var (
 	ErrOffline = errors.New("offline mode is on")
 	ErrRefused = errors.New("this address is not allowed")
 )
+
+// onWeb says whether requests go to websites of any kind, and not only to places the app knows.
+func (p Purpose) onWeb() bool { return p == WebSearch || p == WebRead || p == News }
 
 // Hosts lists the hosts each purpose may reach. A name that starts with a dot stands for all names below it.
 type Hosts map[Purpose][]string
@@ -65,7 +73,7 @@ func New(db *sql.DB, offline func() bool, hosts Hosts) *Gate {
 // Do sends a request. Each redirect passes the same checks as the first address. The caller closes the body.
 // Searching and reading the web have their own calls, because there a redirect needs the permission of the person.
 func (g *Gate) Do(purpose Purpose, req *http.Request) (*http.Response, error) {
-	if purpose == WebSearch || purpose == WebRead {
+	if purpose.onWeb() {
 		return nil, ErrRefused
 	}
 	c := http.Client{Transport: trip{g, purpose}, CheckRedirect: func(_ *http.Request, via []*http.Request) error {
@@ -111,13 +119,13 @@ func (t trip) RoundTrip(req *http.Request) (*http.Response, error) {
 		return refuse("offline", ErrOffline)
 	}
 	next := t.g.next
-	if t.purpose == WebSearch || t.purpose == WebRead {
+	if t.purpose.onWeb() {
 		next = t.g.open
 		if err := check(req.URL); err != nil {
 			return refuse("refused", err)
 		}
 	}
-	if req.URL.Scheme != "https" || (req.URL.Port() != "" && req.URL.Port() != "443") || t.purpose != WebRead && !t.g.hosts.allow(t.purpose, host) {
+	if req.URL.Scheme != "https" || (req.URL.Port() != "" && req.URL.Port() != "443") || t.purpose != WebRead && t.purpose != News && !t.g.hosts.allow(t.purpose, host) {
 		return refuse("refused", ErrRefused)
 	}
 	// Written before sending: a request that cannot be shown to the person is not made.
@@ -190,11 +198,15 @@ type Entry struct {
 	BytesOut int64     `json:"bytes_out"`
 	BytesIn  int64     `json:"bytes_in"`
 	Status   string    `json:"status"`
+	// Times is how many requests this line stands for. Those for news to one website on one day are one line: there are many, and they would push the others out.
+	Times int `json:"times"`
 }
 
 // Ledger returns the newest requests first.
 func (g *Gate) Ledger(ctx context.Context, limit int) ([]Entry, error) {
-	rows, err := g.db.QueryContext(ctx, `SELECT at, purpose, host, bytes_out, bytes_in, status FROM net_ledger ORDER BY id DESC LIMIT ?`, limit)
+	_, zone := clock.Now().Zone()
+	rows, err := g.db.QueryContext(ctx, `SELECT max(at), purpose, host, sum(bytes_out), sum(bytes_in), status, count(*) FROM net_ledger
+		GROUP BY CASE WHEN purpose = ? THEN host || ' ' || status || ' ' || ((at + ?) / 86400) ELSE id END ORDER BY max(id) DESC LIMIT ?`, News, zone, limit)
 	if err != nil {
 		return nil, err
 	}
@@ -203,7 +215,7 @@ func (g *Gate) Ledger(ctx context.Context, limit int) ([]Entry, error) {
 	for rows.Next() {
 		var e Entry
 		var at int64
-		if err := rows.Scan(&at, &e.Purpose, &e.Host, &e.BytesOut, &e.BytesIn, &e.Status); err != nil {
+		if err := rows.Scan(&at, &e.Purpose, &e.Host, &e.BytesOut, &e.BytesIn, &e.Status, &e.Times); err != nil {
 			return nil, err
 		}
 		e.At = time.Unix(at, 0)

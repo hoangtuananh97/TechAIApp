@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 // Package web searches the web and reads pages for an assistant. It keeps the lists of websites that the person allowed or blocked and the keys
 // of the search services. Whether a conversation may go online at all is decided by who calls it.
 package web
@@ -42,6 +44,9 @@ type Web struct {
 func New(db *sql.DB, gate Gate, source func() string, service string) *Web {
 	return &Web{db: db, gate: gate, source: source, keys: Keys{service}, rest: rest{now: time.Now, until: map[turn]time.Time{}}}
 }
+
+// Behind returns the same lists of websites behind another gate.
+func (w *Web) Behind(gate Gate) *Web { return New(w.db, gate, w.source, w.keys.service) }
 
 // Offline says whether the person switched all connections off.
 func (w *Web) Offline() bool { return w.gate.Offline() }

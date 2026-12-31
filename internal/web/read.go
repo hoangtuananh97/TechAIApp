@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package web
 
 import (
@@ -38,7 +40,7 @@ func (r *Redirect) Error() string { return "the page leads to another website" }
 
 // Read opens an address. may is asked about the website behind every redirect. Reading takes place in the worker, apart from the app.
 func (w *Web) Read(ctx context.Context, worker *parsers.Worker, a netgate.Address, may func(host string) bool) (Page, error) {
-	got, a, err := w.fetch(ctx, a, may)
+	got, a, err := w.Fetch(ctx, a, may)
 	if err != nil {
 		return Page{}, err
 	}
@@ -75,7 +77,8 @@ func (w *Web) Read(ctx context.Context, worker *parsers.Worker, a netgate.Addres
 	return p, nil
 }
 
-func (w *Web) fetch(ctx context.Context, a netgate.Address, may func(string) bool) (netgate.Page, netgate.Address, error) {
+// Fetch gets what an address holds, as it came. may is asked about the website behind every redirect.
+func (w *Web) Fetch(ctx context.Context, a netgate.Address, may func(string) bool) (netgate.Page, netgate.Address, error) {
 	ctx, cancel := context.WithTimeout(ctx, pageTime)
 	defer cancel()
 	first := a.Host // each hop is compared with the website that was allowed, so that names cannot grow hop by hop

@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package netgate
 
 import (
@@ -35,7 +37,7 @@ var (
 // Page is one answer of a website. A redirect is only reported in To: whether to follow it is decided by who knows the permissions.
 type Page struct {
 	Status int
-	Type   string // text/html, text/plain or application/pdf
+	Type   string // text/html, text/plain or application/pdf; for news also application/xml
 	Body   []byte
 	To     string
 }
@@ -59,12 +61,39 @@ func (g *Gate) Offline() bool { return g.offline() }
 
 // ReadPage gets one page, without following redirects. Nothing but the address is sent.
 func (g *Gate) ReadPage(ctx context.Context, a Address) (Page, error) {
+	return g.readPage(ctx, WebRead, a)
+}
+
+// NewsGate opens the websites that the person follows. It cannot do anything else.
+type NewsGate struct{ g *Gate }
+
+// ForNews returns the gate for news, whose requests have a purpose of their own.
+func (g *Gate) ForNews() NewsGate { return NewsGate{g} }
+
+// Offline says whether the person switched all connections off.
+func (n NewsGate) Offline() bool { return n.g.offline() }
+
+// Search is refused: following websites asks no search service.
+func (NewsGate) Search(context.Context, string, string, map[string]string, []byte) (Reply, error) {
+	return Reply{}, ErrRefused
+}
+
+// ReadPage gets a page or a feed, without following redirects.
+func (n NewsGate) ReadPage(ctx context.Context, a Address) (Page, error) {
+	return n.g.readPage(ctx, News, a)
+}
+
+func (g *Gate) readPage(ctx context.Context, purpose Purpose, a Address) (Page, error) {
 	req, err := http.NewRequestWithContext(ctx, http.MethodGet, a.URL, nil)
 	if err != nil {
 		return Page{}, ErrRefused
 	}
-	req.Header.Set("Accept", "text/html,application/xhtml+xml,text/plain,application/pdf;q=0.8")
-	res, err := g.web(WebRead, req)
+	accept := "text/html,application/xhtml+xml,text/plain,application/pdf;q=0.8"
+	if purpose == News {
+		accept = "application/rss+xml,application/atom+xml,application/xml,text/xml," + accept
+	}
+	req.Header.Set("Accept", accept)
+	res, err := g.web(purpose, req)
 	if err != nil {
 		return Page{}, err
 	}
@@ -85,21 +114,21 @@ func (g *Gate) ReadPage(ctx context.Context, a Address) (Page, error) {
 		return p, ErrTooLarge
 	}
 	named := res.Header.Get("Content-Type")
-	if p.Type = pageType(named); named != "" && p.Type == "" {
+	if p.Type = pageType(purpose, named); named != "" && p.Type == "" {
 		return p, ErrNotText
 	}
 	if p.Body, err = upTo(res.Body, pageBytes); err != nil {
 		return p, g.why(ctx, err)
 	}
 	if p.Type == "" {
-		if p.Type = pageType(http.DetectContentType(p.Body)); p.Type == "" {
+		if p.Type = pageType(purpose, http.DetectContentType(p.Body)); p.Type == "" {
 			return p, ErrNotText
 		}
 	}
 	return p, nil
 }
 
-func pageType(header string) string {
+func pageType(purpose Purpose, header string) string {
 	switch t, _, _ := mime.ParseMediaType(header); t {
 	case "text/html", "application/xhtml+xml":
 		return "text/html"
@@ -107,6 +136,10 @@ func pageType(header string) string {
 		return "text/plain"
 	case "application/pdf":
 		return t
+	case "application/rss+xml", "application/atom+xml", "application/rdf+xml", "application/xml", "text/xml":
+		if purpose == News {
+			return "application/xml"
+		}
 	}
 	return ""
 }
@@ -206,7 +239,7 @@ func connected() bool {
 // sentBytes counts the address too: in a search by address, the words are in it.
 func sentBytes(p Purpose, req *http.Request) int64 {
 	n := max(req.ContentLength, 0)
-	if p == WebSearch || p == WebRead {
+	if p.onWeb() {
 		n += int64(len(req.URL.RequestURI()))
 	}
 	return n

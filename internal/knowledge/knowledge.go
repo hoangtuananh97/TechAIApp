@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"encoding/hex"
 	"errors"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -64,6 +65,10 @@ type Source struct {
 	Error     string    `json:"error"`     // the code of why it could not be read; empty when it could
 	Reason    string    `json:"reason_vi"` // the same in words, filled in by who shows it
 	CreatedAt time.Time `json:"created_at"`
+	Old       bool      `json:"old"` // an earlier version of the app read it and its original is gone: adding it again finds more
+	// Only Add tells the next two.
+	Replaced bool     `json:"replaced,omitempty"` // it took the place of what was read from the same path before
+	Alike    []string `json:"alike,omitempty"`    // documents with the same name from other folders; the person says whether they are older ones of it
 }
 
 // Reader reads files. A parsers.Worker does it in a process of its own.
@@ -144,7 +149,7 @@ func (l *Library) List(ctx context.Context) ([]Set, error) {
 
 // Sources returns the documents of a set, the newest first.
 func (l *Library) Sources(ctx context.Context, set string) ([]Source, error) {
-	rows, err := l.db.QueryContext(ctx, `SELECT id, name, size, (SELECT count(*) FROM knowledge_piece WHERE source_id = s.id), error_code, created_at FROM knowledge_source s WHERE set_id = ? ORDER BY created_at DESC, rowid DESC`, set)
+	rows, err := l.db.QueryContext(ctx, `SELECT id, name, size, (SELECT count(*) FROM knowledge_piece WHERE source_id = s.id), error_code, created_at, stale = ? FROM knowledge_source s WHERE set_id = ? ORDER BY created_at DESC, rowid DESC`, leftSoft, set)
 	if err != nil {
 		return nil, err
 	}
@@ -153,7 +158,7 @@ func (l *Library) Sources(ctx context.Context, set string) ([]Source, error) {
 	for rows.Next() {
 		var s Source
 		var made int64
-		if err := rows.Scan(&s.ID, &s.Name, &s.Size, &s.Pieces, &s.Error, &made); err != nil {
+		if err := rows.Scan(&s.ID, &s.Name, &s.Size, &s.Pieces, &s.Error, &made, &s.Old); err != nil {
 			return nil, err
 		}
 		s.CreatedAt = time.Unix(made, 0)
@@ -188,20 +193,62 @@ func (l *Library) Drop(ctx context.Context, source string) error {
 	return tx.Commit()
 }
 
-// Add reads a document into a set. One that cannot be read stays in the list with the reason, so that the person sees what is missing.
+// held is a document that is in a set already.
+type held struct {
+	id, name, path, sum string
+	good, stale         bool // it could be read; an earlier version of the app did it
+	pieces              int
+}
+
+func (l *Library) held(ctx context.Context, set string) ([]held, error) {
+	rows, err := l.db.QueryContext(ctx, `SELECT id, name, path, sum, error_code = '', stale > 0, (SELECT count(*) FROM knowledge_piece WHERE source_id = s.id) FROM knowledge_source s
+		WHERE set_id = ? ORDER BY created_at DESC, rowid DESC`, set)
+	if err != nil {
+		return nil, err
+	}
+	defer rows.Close()
+	var out []held
+	for rows.Next() {
+		var h held
+		if err := rows.Scan(&h.id, &h.name, &h.path, &h.sum, &h.good, &h.stale, &h.pieces); err != nil {
+			return nil, err
+		}
+		out = append(out, h)
+	}
+	return out, rows.Err()
+}
+
+// Add reads a document into a set. One that comes from the same path as another takes its place: it is the same document after a change. When it cannot be
+// read, the old one stays, and the new one is in the list with the reason, so that the person sees what is missing.
 func (l *Library) Add(ctx context.Context, set, name, path string, file []byte) (Source, error) {
 	limits := l.Limits()
-	sum := sha256.Sum256(file)
+	raw := sha256.Sum256(file)
+	sum := hex.EncodeToString(raw[:])
 	s := Source{ID: rand.Text(), Name: name, Size: int64(len(file)), CreatedAt: time.Now().Truncate(time.Second)}
-	var known, failed, count, there int
-	err := l.db.QueryRowContext(ctx, `SELECT count(*), coalesce(sum(sum = ?1 AND error_code = ''), 0), coalesce(sum(sum = ?1 AND error_code <> ''), 0),
-		(SELECT count(*) FROM knowledge_piece JOIN knowledge_source o ON o.id = source_id WHERE o.set_id = ?2) FROM knowledge_source WHERE set_id = ?2`, hex.EncodeToString(sum[:]), set).Scan(&count, &known, &failed, &there)
-	switch {
-	case err != nil:
+	all, err := l.held(ctx, set)
+	if err != nil {
 		return s, err
-	case known > 0:
+	}
+	var old, good []held // old ones make room for it
+	known, count, there := false, 0, 0
+	for _, h := range all {
+		switch {
+		case h.sum == sum || path != "" && h.path == path:
+			old = append(old, h)
+			if h.good {
+				good, known = append(good, h), known || h.sum == sum
+			}
+		case h.good:
+			count, there = count+1, there+h.pieces
+			if h.name == name {
+				s.Alike = append(s.Alike, h.id)
+			}
+		}
+	}
+	switch {
+	case known && len(good) == 1 && !good[0].stale:
 		return s, ErrTwice
-	case count-failed >= limits.Sources:
+	case count >= limits.Sources:
 		return s, ErrFull
 	}
 	pieces, err := l.read(ctx, name, file, limits)
@@ -212,9 +259,15 @@ func (l *Library) Add(ctx context.Context, set, name, path string, file []byte) 
 		pieces, err = nil, &parsers.Error{Code: CodeSetFull}
 	}
 	if p := (*parsers.Error)(nil); errors.As(err, &p) {
-		s.Error = p.Code
+		if known {
+			return s, ErrTwice // it could be read before, and that is still there
+		}
+		s.Error, s.Alike = p.Code, nil
+		old = slices.DeleteFunc(old, func(h held) bool { return h.good })
 	} else if err != nil {
 		return s, err
+	} else if len(good) > 0 {
+		s.ID, s.Replaced = good[0].id, true // so that earlier answers can still open it
 	}
 	s.Pieces = len(pieces)
 	tx, err := l.db.BeginTx(ctx, nil)
@@ -225,27 +278,43 @@ func (l *Library) Add(ctx context.Context, set, name, path string, file []byte) 
 	if err := one(tx.ExecContext(ctx, `UPDATE knowledge_set SET updated_at = ? WHERE id = ?`, s.CreatedAt.Unix(), set)); err != nil {
 		return s, err
 	}
-	if _, err := tx.ExecContext(ctx, `DELETE FROM knowledge_source WHERE set_id = ? AND sum = ?`, set, hex.EncodeToString(sum[:])); err != nil { // an earlier try that failed
-		return s, err
+	for _, h := range old {
+		if _, err := tx.ExecContext(ctx, `DELETE FROM knowledge_source WHERE id = ?`, h.id); err != nil {
+			return s, err
+		}
 	}
 	if _, err := tx.ExecContext(ctx, `INSERT INTO knowledge_source (id, set_id, name, path, size, sum, error_code, created_at) VALUES (?, ?, ?, ?, ?, ?, ?, ?)`,
-		s.ID, set, name, path, s.Size, hex.EncodeToString(sum[:]), s.Error, s.CreatedAt.Unix()); err != nil {
+		s.ID, set, name, path, s.Size, sum, s.Error, s.CreatedAt.Unix()); err != nil {
 		return s, err
 	}
+	if err := fill(ctx, tx, s.ID, name, pieces); err != nil {
+		return s, err
+	}
+	return s, tx.Commit()
+}
+
+// fill gives a document its pieces.
+func fill(ctx context.Context, tx *sql.Tx, source, name string, pieces []piece) error {
 	for i, p := range pieces {
-		r, err := tx.ExecContext(ctx, `INSERT INTO knowledge_piece (source_id, seq, place, text) VALUES (?, ?, ?, ?)`, s.ID, i, p.place, p.text)
+		r, err := tx.ExecContext(ctx, `INSERT INTO knowledge_piece (source_id, seq, place, text) VALUES (?, ?, ?, ?)`, source, i, p.place, p.text)
 		if err != nil {
-			return s, err
+			return err
 		}
 		id, err := r.LastInsertId()
 		if err != nil {
-			return s, err
+			return err
 		}
-		if _, err := tx.ExecContext(ctx, `INSERT INTO knowledge_words (rowid, words) VALUES (?, ?)`, id, parsers.Fold(name+"\n"+p.place+"\n"+p.text)); err != nil {
-			return s, err
+		if err := index(ctx, tx, id, name, p); err != nil {
+			return err
 		}
 	}
-	return s, tx.Commit()
+	return nil
+}
+
+// index lets a piece be found by its words.
+func index(ctx context.Context, tx *sql.Tx, id int64, name string, p piece) error {
+	_, err := tx.ExecContext(ctx, `INSERT INTO knowledge_words (rowid, words) VALUES (?, ?)`, id, folded(name+"\n"+p.place+"\n"+p.text))
+	return err
 }
 
 func (l *Library) read(ctx context.Context, name string, file []byte, limits Limits) ([]piece, error) {

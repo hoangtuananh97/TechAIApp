@@ -60,3 +60,15 @@ func TestAddingBesideHeadingsAndFootnotes(t *testing.T) {
 		t.Fatal(after, err)
 	}
 }
+
+func TestHeadingsOfWordKeepTheirLevel(t *testing.T) {
+	p := func(props, text string) string {
+		return `<w:p><w:pPr>` + props + `</w:pPr><w:r><w:t>` + text + `</w:t></w:r></w:p>`
+	}
+	file := docx(t, p(`<w:pStyle w:val="Heading1"/>`, "Một")+p(`<w:pStyle w:val="heading 3"/>`, "Ba")+p(`<w:outlineLvl w:val="1"/>`, "Hai")+p(`<w:pStyle w:val="Heading2"/><w:outlineLvl w:val="3"/>`, "Bốn")+
+		p(`<w:pStyle w:val="Heading9"/>`, "Sâu")+p(`<w:pStyle w:val="HeadingOfMine"/>`, "Riêng")+p(`<w:outlineLvl w:val="x"/>`, "Hỏng"), nil)
+	got, err := worker("worker").Plain(t.Context(), DOCX, file)
+	if want := "# Một\n### Ba\n## Hai\n#### Bốn\n###### Sâu\n# Riêng\n# Hỏng"; err != nil || got != want {
+		t.Errorf("%v\n%s", err, got)
+	}
+}

@@ -10,6 +10,8 @@ import (
 
 const (
 	pieceSize = 900 // letters, about 300 tokens: small enough that eight of them fit in a small window
+	mostTitle = 100 // letters of a heading in a place
+	mostAbove = 60  // letters of each heading above that one
 	overlap   = 150 // most letters of the end that the next piece begins with, so that a thought cut in two is found
 )
 
@@ -23,6 +25,7 @@ var pageLine = regexp.MustCompile(`^\[(?:Trang|Page) (\d+)/\d+\]$`)
 func cut(text string) []piece {
 	var out []piece
 	var lines []string
+	var above headings
 	page, heading, columns := "", "", ""
 	size := 0
 	fresh := false // something stands there that is in no other piece
@@ -62,8 +65,11 @@ func cut(text string) []piece {
 			continue
 		}
 		if title := strings.TrimLeft(line, "#"); title != line && strings.HasPrefix(title, " ") {
+			if above.isNamedBelow(strings.TrimSpace(strings.Join(lines, "\n")), len(line)-len(title)) {
+				fresh = false
+			}
 			flush(false)
-			heading, columns = short(strings.TrimSpace(title), 100), ""
+			heading, columns = above.under(len(line)-len(title), strings.TrimSpace(title)), ""
 		}
 		isRow := strings.HasPrefix(line, "|")
 		if isRow && columns == "" && utf8.RuneCountInString(line) < pieceSize/3 {
@@ -81,6 +87,37 @@ func cut(text string) []piece {
 	}
 	flush(false)
 	return out
+}
+
+// headings are the ones a place in a document stands under, the highest first.
+type headings []struct {
+	level int
+	title string
+}
+
+// under goes on to the next heading and names it with all above it: "Đà Nẵng › Giờ mở cửa". The same words often stand under several of them.
+func (h *headings) under(level int, title string) string {
+	for len(*h) > 0 && (*h)[len(*h)-1].level >= level {
+		*h = (*h)[:len(*h)-1]
+	}
+	var names strings.Builder
+	for _, x := range *h {
+		names.WriteString(short(x.title, mostAbove) + " › ")
+	}
+	*h = append(*h, struct {
+		level int
+		title string
+	}{level, title})
+	return names.String() + short(title, mostTitle)
+}
+
+// isNamedBelow is true for a heading with nothing under it but the next one: every piece there names it, and alone it would only crowd them out.
+func (h headings) isNamedBelow(text string, next int) bool {
+	if len(h) == 0 || h[len(h)-1].level >= next {
+		return false
+	}
+	last := h[len(h)-1]
+	return text == strings.Repeat("#", last.level)+" "+last.title && utf8.RuneCountInString(last.title) <= mostAbove
 }
 
 // parts divides a line that is too long for a piece with the end of another one in front, at the end of a sentence or at least between two words.
@@ -119,7 +156,7 @@ func ending(line string) string {
 
 func short(s string, most int) string {
 	if r := []rune(s); len(r) > most {
-		return string(r[:most]) + "…"
+		return strings.TrimSpace(string(r[:most])) + "…"
 	}
 	return s
 }

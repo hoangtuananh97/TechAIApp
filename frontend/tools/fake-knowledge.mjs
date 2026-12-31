@@ -32,7 +32,7 @@ export const UNREAD = [
 
 const hit = (piece, id, name, place, text) => ({ piece, source: id, name, place, text });
 const HITS = [
-  hit(1, 's1', 'quy-trinh-giao-hang.docx', 'Xác nhận đơn', '## Xác nhận đơn\nTừ ngày 24/12, nhân viên kho gọi khách xác nhận địa chỉ trước khi đi giao. Gọi hai lần không được thì nhắn tin và chuyển đơn sang buổi sau.\nAnh Minh phụ trách việc này và ghi lại kết quả vào sổ giao hàng mỗi cuối ngày.'),
+  hit(1, 's1', 'quy-trinh-giao-hang.docx', 'Giao hàng dịp cuối năm › Trước khi đi giao › Xác nhận đơn', '## Xác nhận đơn\nTừ ngày 24/12, nhân viên kho gọi khách xác nhận địa chỉ trước khi đi giao. Gọi hai lần không được thì nhắn tin và chuyển đơn sang buổi sau.\nAnh Minh phụ trách việc này và ghi lại kết quả vào sổ giao hàng mỗi cuối ngày.'),
   hit(2, 's4', 'noi-quy-ca-toi.pdf', 'trang 2, Giao hàng buổi tối', 'Đơn giao trong nội thành phải rời kho trước 17 giờ. Đơn tới sau giờ đó chuyển sang sáng hôm sau, trừ khi khách đã xác nhận nhận hàng buổi tối.'),
   hit(3, 's3', LONG_FILE, 'Điều 7. Trách nhiệm của bên thuê trong việc giao nhận hàng hoá', 'Bên thuê tự chịu trách nhiệm về hàng hoá kể từ khi rời khỏi cổng kho. Bên cho thuê bố trí bãi đỗ cho tối đa ba xe tải cùng lúc trong giờ hành chính, ngoài giờ thì hai bên báo trước cho nhau ít nhất một ngày. Khi thay đổi nơi nhận, bên thuê gửi văn bản để hai bên xác nhận lại địa chỉ và thời gian giao nhận trước khi xe vào kho.'),
 ];
@@ -105,3 +105,8 @@ export function knowledgeCalls(state) {
     'KnowledgeService.ForgetAll': (id) => say(id, []),
   };
 }
+
+/** Documents whose name was in the set already, from another folder. */
+const again = (id, name, ...alike) => ({ ...source(id, name, 51_700), alike });
+export const ALIKE = { sources: [again('n1', 'quy-trinh-giao-hang.docx', 's1')], known: [] };
+export const ALIKE_SEVERAL = { sources: [again('n1', 'quy-trinh-giao-hang.docx', 's1'), again('n2', LONG_FILE, 's3'), { ...source('n3', 'noi-quy-ca-toi.pdf', 660_000), replaced: true }], known: [] };

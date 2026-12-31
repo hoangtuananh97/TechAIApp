@@ -6,6 +6,7 @@ import (
 	"slices"
 	"strings"
 	"testing"
+	"time"
 
 	"localai/internal/bots"
 	"localai/internal/llm"
@@ -115,5 +116,38 @@ func TestAnAssistantAnswersFromItsSets(t *testing.T) {
 	}
 	if got := ask(saved.Data); len(got.Steps) != 0 || got.Code != "" {
 		t.Errorf("the set is gone: %+v", got)
+	}
+}
+
+func TestDocumentsOfAnEarlierVersionAreRenewedWhenTheAppOpens(t *testing.T) {
+	base := t.TempDir()
+	d := &desktop{pick: filepath.Join(base, "nội quy.md")}
+	if err := os.WriteFile(d.pick, []byte("# Chi nhánh Đà Nẵng\n## Giờ mở cửa\nMở từ 9 giờ."), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	open := func() (*Core, *KnowledgeService) {
+		c := New(filepath.Join(base, "data"))
+		c.System = d
+		c.Open(t.Context())
+		return c, NewKnowledgeService(c)
+	}
+	c, s := open()
+	set := s.Create(t.Context(), "Nhân sự", "").Data
+	if r := s.AddFiles(t.Context(), set.ID); !r.OK {
+		t.Fatal(r.Error)
+	}
+	if _, err := c.store.DB.Exec(`UPDATE knowledge_source SET stale = 1; UPDATE knowledge_piece SET place = 'Giờ mở cửa'`); err != nil {
+		t.Fatal(err)
+	}
+	c.Close()
+	c, s = open()
+	defer c.Close()
+	for i := 0; ; i++ {
+		if hits := s.Search(t.Context(), set.ID, "mở cửa"); hits.OK && len(hits.Data) == 1 && hits.Data[0].Place == "Chi nhánh Đà Nẵng › Giờ mở cửa" {
+			break
+		} else if i > 500 {
+			t.Fatalf("%+v %+v", hits.Data, hits.Error)
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }

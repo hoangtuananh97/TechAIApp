@@ -56,10 +56,10 @@ function Reading({ adding: { name, file, files } }: { adding: KnowledgeAdding })
   );
 }
 
-function DocumentRow({ source: { id, name, size, error, reason_vi }, onDrop }: { source: Source; onDrop: () => void }) {
+function DocumentRow({ source: { id, name, size, error, reason_vi, old }, onDrop }: { source: Source; onDrop: () => void }) {
   const { busy, run } = useAction();
   return (
-    <ListRow icon={<FileBadge name={name} />} tone="muted" title={name} detail={error ? reason_vi || t('knowledge.unread') : formatBytes(size)}>
+    <ListRow icon={<FileBadge name={name} />} tone="muted" title={name} detail={error ? reason_vi || t('knowledge.unread') : [formatBytes(size), old && t('knowledge.add_again')].filter(Boolean).join(' · ')}>
       <StateIcon icon={error ? TriangleAlert : Check} tone={error ? 'bad' : 'ready'} label={t(error ? 'knowledge.unread' : 'knowledge.read')} />
       <IconButton size="sm" icon={ExternalLink} label={t('knowledge.open_name', { name })} data-tip={t('knowledge.open')} disabled={busy} onClick={() => void run(async () => void (await unwrap(KnowledgeService.Open(id), false)))} />
       <IconButton size="sm" icon={X} label={t('knowledge.drop_name', { name })} data-tip={t('knowledge.drop')} onClick={onDrop} />

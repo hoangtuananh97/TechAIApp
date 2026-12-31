@@ -3,6 +3,7 @@ package parsers
 import (
 	"slices"
 	"sort"
+	"strconv"
 	"strings"
 )
 
@@ -74,6 +75,7 @@ type docxPara struct {
 	*para
 	props       *node // w:pPr
 	first, last string
+	level       int  // of a heading
 	bookmarks   bool // some are inside the text and will move
 	deletions   bool
 }
@@ -96,7 +98,7 @@ func (p *docxPart) paragraph(n *node, cell bool) *docxPara {
 	r.fields()
 	kind := Paragraph
 	if r.props != nil {
-		if s := r.props.kid("w:pStyle"); s != nil && strings.HasPrefix(strings.ToLower(s.attr["val"]), "heading") || r.props.kid("w:outlineLvl") != nil {
+		if r.level = headingLevel(r.props); r.level > 0 {
 			kind = Heading
 		} else if r.props.kid("w:numPr") != nil {
 			kind = ListItem
@@ -109,6 +111,24 @@ func (p *docxPart) paragraph(n *node, cell bool) *docxPara {
 		return nil
 	}
 	return &r.docxPara
+}
+
+// headingLevel is 1 for a heading of the highest level and 0 for what is none. What it says itself goes before its style.
+func headingLevel(props *node) int {
+	level := 0
+	if s := props.kid("w:pStyle"); s != nil {
+		if of, ok := strings.CutPrefix(strings.ToLower(s.attr["val"]), "heading"); ok {
+			n, _ := strconv.Atoi(strings.TrimSpace(of))
+			level = max(n, 1)
+		}
+	}
+	if o := props.kid("w:outlineLvl"); o != nil {
+		if n, err := strconv.Atoi(o.attr["val"]); err == nil {
+			level = n + 1
+		}
+		level = max(level, 1)
+	}
+	return min(level, 6)
 }
 
 func (r *paragraphReader) wrap(w wrap, stack []int) []int {

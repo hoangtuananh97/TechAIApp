@@ -48,7 +48,28 @@ func (c *Core) openKnowledge() error {
 			SetPieces: c.settings.Int("knowledge.set_pieces"), Vectors: c.settings.Int("knowledge.vectors"),
 		}
 	}
-	return c.openMeaning()
+	if err := c.openMeaning(); err != nil {
+		return err
+	}
+	c.renewKnowledge()
+	return nil
+}
+
+// renewKnowledge brings documents up to date that an earlier version of the app read. It goes on in the background until renewing is called.
+func (c *Core) renewKnowledge() {
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	c.renewing = func() { stop(); <-done }
+	go func() {
+		defer close(done)
+		err := c.library.Renew(ctx, picked, func(set string) {
+			c.preparer.Load().Wake()
+			c.emit("knowledge.changed", map[string]string{"set": set})
+		})
+		if err != nil && ctx.Err() == nil {
+			c.log.Fail("knowledge.not_renewed")
+		}
+	}()
 }
 
 func moved[T any](c *Core, set string, r Result[T]) Result[T] {

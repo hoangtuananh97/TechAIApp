@@ -23,10 +23,44 @@ const mostWords = 40 // of a question; the rest is left out
 // common words say nothing about what is looked for. They are written as Fold leaves them.
 var common = strings.Fields("la va cua co cho cac nhung mot nay do thi ma o tai voi ve tu den duoc bi se da dang khong gi nao ai bao nhieu the sao nhu hay hoac toi ban em anh chi minh cua hoi xin hay the of and is are what how who when a an to in on for")
 
+// folded is a text as its words are kept and looked for: without accents, and Chinese and Japanese, which have no spaces, as pairs of neighbouring signs.
+func folded(text string) string {
+	var b strings.Builder
+	var run []rune
+	end := func() {
+		for i := range max(len(run)-1, min(len(run), 1)) {
+			b.WriteString(" " + string(run[i:min(i+2, len(run))]))
+		}
+		if len(run) > 0 {
+			b.WriteByte(' ')
+		}
+		run = run[:0]
+	}
+	for _, r := range parsers.Fold(text) {
+		if r == 'ー' || unicode.In(r, unicode.Han, unicode.Hiragana, unicode.Katakana) {
+			run = append(run, r)
+			continue
+		}
+		end()
+		b.WriteRune(r)
+	}
+	end()
+	return b.String()
+}
+
+// isEnding is true for the ending of a verb or a small word between others, as Japanese writes them. They stand in every sentence.
+func isEnding(word string) bool {
+	return !strings.ContainsFunc(word, func(r rune) bool { return !unicode.Is(unicode.Hiragana, r) })
+}
+
 // question makes the search for the words of a person. A pair of neighbours counts by itself, because one syllable of Vietnamese says little.
 func question(text string) string {
-	words := strings.FieldsFunc(parsers.Fold(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
+	words := strings.FieldsFunc(folded(text), func(r rune) bool { return !unicode.IsLetter(r) && !unicode.IsDigit(r) })
 	words = words[:min(len(words), mostWords)]
+	saysLittle := func(w string) bool { return slices.Contains(common, w) || isEnding(w) }
+	if !slices.ContainsFunc(words, func(w string) bool { return !isEnding(w) }) { // nothing else to go by
+		saysLittle = func(string) bool { return false }
+	}
 	var out []string
 	add := func(s string) {
 		if s = `"` + s + `"`; !slices.Contains(out, s) {
@@ -34,11 +68,11 @@ func question(text string) string {
 		}
 	}
 	for i, w := range words {
-		plain := slices.Contains(common, w)
+		plain := saysLittle(w)
 		if !plain {
 			add(w)
 		}
-		if i > 0 && !(plain && slices.Contains(common, words[i-1])) {
+		if i > 0 && !(plain && saysLittle(words[i-1])) {
 			add(words[i-1] + " " + w)
 		}
 	}

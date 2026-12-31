@@ -4,7 +4,9 @@ import { plainText } from '../../lib/plain-text';
 export type Part = { text: string; found: boolean };
 
 type Word = { from: number; to: number; plain: string };
-const wordsOf = (text: string): Word[] => [...text.matchAll(/[\p{L}\p{M}\p{N}]+/gu)].map((match) => ({ from: match.index, to: match.index + match[0].length, plain: plainText(match[0]) }));
+/** Chinese and Japanese have no spaces, so each sign is a word there. */
+const WORD = /[\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー]\p{M}*|(?:(?![\p{Script=Han}\p{Script=Hiragana}\p{Script=Katakana}ー])[\p{L}\p{M}\p{N}])+/gu;
+const wordsOf = (text: string): Word[] => [...text.matchAll(WORD)].map((match) => ({ from: match.index, to: match.index + match[0].length, plain: plainText(match[0]) }));
 
 /**
  * Divides a text into what was found and the rest, however the accents were typed. Words that stand together in the search are

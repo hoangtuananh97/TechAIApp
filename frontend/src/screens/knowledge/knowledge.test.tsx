@@ -122,6 +122,44 @@ describe('the page of a set', () => {
     expect(answers.getByText('Lấy từ')).toBeTruthy();
   });
 
+  describe('with a document whose name is there already', () => {
+    const old = new Source({ id: 's0', name: 'quy-trinh.docx', size: 10, created_at: new Date().toISOString() });
+    const added = (more: Partial<Added> = {}) => answer(new Added({ sources: [new Source({ id: 'n1', name: 'quy-trinh.docx', alike: ['s0'] })], known: [], ...more }));
+    const add = async () => {
+      vi.mocked(Service.Sources).mockImplementation(() => answer([old]));
+      vi.mocked(Service.Drop).mockImplementation(() => answer(true));
+      await show();
+      fireEvent.click(await screen.findByRole('button', { name: 'Thêm tài liệu' }));
+      return screen.findByRole('dialog', { name: 'Thay bản cũ bằng tệp vừa thêm?' });
+    };
+    it('replaces the old one when the person says so', async () => {
+      vi.mocked(Service.AddFiles).mockImplementation(() => added());
+      const dialog = await add();
+      expect(within(dialog).getByText('quy-trinh.docx')).toBeTruthy();
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Thay bản cũ' }));
+      expect(await screen.findByText('Đã thay 1 bản cũ.')).toBeTruthy();
+      expect(vi.mocked(Service.Drop).mock.calls).toEqual([['kho', 's0']]);
+    });
+    it('keeps both otherwise', async () => {
+      vi.mocked(Service.AddFiles).mockImplementation(() => added());
+      fireEvent.click(within(await add()).getByRole('button', { name: 'Giữ cả hai' }));
+      await waitFor(() => expect(screen.queryByRole('dialog')).toBeNull());
+      expect(Service.Drop).not.toHaveBeenCalled();
+    });
+    it('asks once for several', async () => {
+      vi.mocked(Service.AddFiles).mockImplementation(() => added({ sources: [new Source({ id: 'n1', name: 'a.docx', alike: ['s0', 's1'] }), new Source({ id: 'n2', name: 'b.docx', alike: ['s2'] }), new Source({ id: 'n3', name: 'c.docx' })] }));
+      const dialog = await add();
+      expect(within(dialog).getAllByRole('listitem').map((one) => one.textContent)).toEqual(['a.docx', 'b.docx']);
+      fireEvent.click(within(dialog).getByRole('button', { name: 'Thay bản cũ' }));
+      expect(await screen.findByText('Đã thay 3 bản cũ.')).toBeTruthy();
+      expect(vi.mocked(Service.Drop).mock.calls.map(([, id]) => id)).toEqual(['s0', 's1', 's2']);
+    });
+  });
+  it('asks for a document again that an earlier version read', async () => {
+    vi.mocked(Service.Sources).mockImplementation(() => answer([new Source({ id: 's0', name: 'quy-trinh.docx', size: 10, old: true })]));
+    await show();
+    expect(await screen.findByText(/Thêm lại tệp này/)).toBeTruthy();
+  });
   it('keeps an answer that comes after leaving with its own set', async () => {
     const field = await show();
     const { tell } = later();
@@ -237,6 +275,10 @@ describe('found words', () => {
     expect(found('Có một nhân viên', 'xác nhận')).toEqual(['nhân']);
     expect(found('Tổng cộng: 24.500.000 đ', '24.500.000')).toEqual(['24.500.000']);
   });
+  it('marks what stands in a text without spaces', () => {
+    expect(found('社員は年に12日の有給休暇を取得できます。', '有給休暇')).toEqual(['有給休暇']);
+    expect(found('Máy chủ サーバー mới', 'サーバー')).toEqual(['サーバー']);
+  });
   it('loses nothing of the text, and shortens it around the best place', () => {
     const text = `${'mở đầu dài dòng '.repeat(20)}gọi khách xác nhận địa chỉ rồi ${'đi giao '.repeat(60)}`;
     const parts = markWords(text, 'xác nhận địa chỉ');
@@ -251,4 +293,8 @@ describe('found words', () => {
 it('tells what became of the chosen documents', () => {
   const sources = [new Source({ id: 'a' }), new Source({ id: 'b' }), new Source({ id: 'c', error: 'file_damaged' })];
   expect(tellAdded(new Added({ sources, known: ['x'] }))).toBe('Đã thêm 2 tài liệu. 1 tài liệu đã có sẵn trong bộ. 1 tài liệu chưa đọc được.');
+});
+it('tells which documents took the place of older ones', () => {
+  const sources = [new Source({ id: 'a' }), new Source({ id: 'b', replaced: true })];
+  expect(tellAdded(new Added({ sources, known: [] }))).toBe('Đã thêm 1 tài liệu. Đã cập nhật 1 tài liệu.');
 });

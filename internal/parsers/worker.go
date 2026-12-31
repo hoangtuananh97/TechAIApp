@@ -161,7 +161,7 @@ func handle(q request, file []byte, a *response) (Document, []byte, error) {
 		case XLSX:
 			text, err = readXLSX(file, l)
 		case CSVTable:
-			text, err = readCSV(file)
+			text, err = readCSV(file, l)
 		case HTML:
 			text, err = readHTML(file, l)
 		}

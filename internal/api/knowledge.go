@@ -41,7 +41,7 @@ func (c *Core) openKnowledge() error {
 	if err != nil {
 		return err
 	}
-	worker.Limits.HTML = worker.Limits.Text // a web page is cut for a model, but here it is looked through piece by piece
+	worker.Limits.HTML, worker.Limits.AllRows = worker.Limits.Text, true // others get a long web page or table cut for a model; here it is looked through piece by piece
 	c.library = knowledge.New(c.store.DB, worker)
 	c.library.Limits = func() knowledge.Limits {
 		return knowledge.Limits{

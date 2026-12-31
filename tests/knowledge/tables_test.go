@@ -14,7 +14,9 @@ import (
 func office(t *testing.T) (*knowledge.Library, string) {
 	t.Helper()
 	_, set, store := shelf(t)
-	return knowledge.New(store.DB, &parsers.Worker{Program: os.Args[0], Args: []string{"worker"}, Limits: parsers.DefaultLimits}), set
+	limits := parsers.DefaultLimits
+	limits.HTML, limits.AllRows = limits.Text, true
+	return knowledge.New(store.DB, &parsers.Worker{Program: os.Args[0], Args: []string{"worker"}, Limits: limits}), set
 }
 
 func goods(n int) (csv string, rows [][]any) {

@@ -334,12 +334,7 @@ func (l *Library) read(ctx context.Context, name string, file []byte, limits Lim
 	if err != nil {
 		return nil, err
 	}
-	var text string
-	if format == parsers.CSVTable { // others get only the first rows of a long one
-		text, err = parsers.CSVText(file)
-	} else {
-		text, err = l.reader.Plain(ctx, format, file)
-	}
+	text, err := l.reader.Plain(ctx, format, file)
 	if err != nil {
 		return nil, err
 	}

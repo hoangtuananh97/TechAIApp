@@ -1,4 +1,6 @@
 // Answers the page's calls the way the Go services do. Used only by the picture check; never part of the app.
+import { readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { CHANGES_KNOWLEDGE, fakeKnowledge, knowledgeCalls } from './fake-knowledge.mjs';
 import { modelCalls, modelsView } from './fake-models.mjs';
 import { fakePictures, pictureCalls } from './fake-pictures.mjs';
@@ -11,6 +13,8 @@ import { CHANGES_RIGHTS, CHANGES_WEB, fakeWeb, rightsOf, webCalls } from './fake
 import { fakeWorkflows, workflowCalls } from './fake-workflows.mjs';
 import { ENGLISH, findInEnglish, said } from './in-english.mjs';
 import { chatCalls, fakeChats, LONG_NAME, sendEvent } from './fake-chats.mjs';
+
+const BRAND = JSON.parse(readFileSync(join(import.meta.dirname, '../../internal/brand/brand.json'), 'utf8'));
 
 // A refusal carries Go's empty value: an empty object for these, null or false for the rest.
 const STRUCTS = new Set(['SystemService.GetAppInfo', 'UpdateService.Check', 'PrivacyService.GetDataSizes', 'PrivacyService.CreateSupportFile', 'PrivacyService.DeleteAllData', 'ChatService.SendMessage', 'ModelsService.GetModels', 'ChatService.RetryAnswer', 'ChatService.ContinueAnswer', 'TranslateService.GetText', 'TranslateService.GetDocument', 'TranslateService.SaveTerm', 'TranscriptService.Get', 'BotsService.SaveBot', 'BotsService.CopyBot', 'BotsService.ResetBuiltIn', 'BotsService.TryBot', 'BotsService.SaveTemplate', 'KnowledgeService.Create', 'KnowledgeService.Ask', 'ChatService.GetWeb', 'WebService.GetWebAccess']);
@@ -40,7 +44,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       ['2025-12-20T17:02:00+07:00', 'catalogue', 'huggingface.co', 0, 312, '503'],
       ['2026-12-20T17:01:00+07:00', 'catalogue', 'huggingface.co', 0, 0, 'sent'],
     ].map(([at, purpose, host, bytes_out, bytes_in, status]) => ({ at, purpose, host, bytes_out, bytes_in, status })),
-    sizes: { place: 'Library › Application Support › Emree - Local AI', models: 14_500_000_000, recordings: 1_200_000_000, results: 640_000_000, pictures: 0, database: 12_400_000, logs: 82_000, others: 0, total: 16_352_482_000 },
+    sizes: { place: `Library › Application Support › ${BRAND.name}`, models: 14_500_000_000, recordings: 1_200_000_000, results: 640_000_000, pictures: 0, database: 12_400_000, logs: 82_000, others: 0, total: 16_352_482_000 },
     report: { failed: [], kept: [], start_at_login: false, quitting: true },
     chats: fakeChats(),
     web: fakeWeb(),
@@ -65,7 +69,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
   };
   const folder = (id) => state.folders.find((one) => one.id === id);
   const calls = {
-    'SystemService.GetAppInfo': () => ({ name: 'Emree - Local AI', version: '0.1.0', os: state.os, problem: state.problem }),
+    'SystemService.GetAppInfo': () => ({ name: BRAND.name, version: '0.1.0', os: state.os, problem: state.problem }),
     'UpdateService.Status': () => ({ version: '0.1.0', newest: '', state: '', size: 0, done: 0, itself: true, trial: false, ...state.update }),
     'UpdateService.Check': () => ({ version: '0.1.0', newest: '', state: '', size: 0, done: 0, itself: true, trial: false, ...state.update }),
     'SystemService.GetStartAtLogin': () => state.startAtLogin,

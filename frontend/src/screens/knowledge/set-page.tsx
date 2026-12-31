@@ -12,6 +12,7 @@ import { PagePanel } from '../../layout/page-panel';
 import { formatBytes } from '../../lib/format';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
+import { useBots } from '../bots/bots-context';
 import { AskBox } from './ask-box';
 import { changedDay } from './changed-day';
 import { DocumentList } from './document-list';
@@ -46,6 +47,7 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
   const prepared = useKnowledge((state) => state.meaning?.sets.find((one) => one.set === id));
   const field = useRef<HTMLTextAreaElement>(null);
   const addButton = useRef<HTMLButtonElement>(null);
+  const users = useBots(({ bots }) => (bots.status === 'ready' ? bots.data.filter(({ sets }) => sets?.includes(id)).length : 0));
   const confirm = useConfirm();
   const { run } = useAction();
   const add = useAddDocuments(id);
@@ -79,7 +81,7 @@ export function SetPage({ set, onBack }: { set: KnowledgeSet; onBack: () => void
     if (await confirm({ title: t('knowledge.forget_title'), text: t('knowledge.forget_text'), confirmLabel: t('flow.delete'), danger: true })) await run(() => store.forget(id, exchange));
   };
   const remove = async () => {
-    const yes = await confirm({ title: t('knowledge.delete_title'), text: t('knowledge.delete_text'), thing: { icon: BookOpen, title: name, detail: t('knowledge.count', { n: String(count) }) }, confirmLabel: t('knowledge.delete'), danger: true });
+    const yes = await confirm({ title: t('knowledge.delete_title'), text: [t('knowledge.delete_text'), users > 0 && t('knowledge.delete_used', { n: String(users) })].filter(Boolean).join(' '), thing: { icon: BookOpen, title: name, detail: t('knowledge.count', { n: String(count) }) }, confirmLabel: t('knowledge.delete'), danger: true });
     if (yes && (await run(() => store.remove(id), t('knowledge.deleted')))) onBack();
   };
 

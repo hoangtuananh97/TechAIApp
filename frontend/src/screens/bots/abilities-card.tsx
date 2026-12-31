@@ -7,6 +7,7 @@ import { shortLevel } from '../models/families';
 import { useModels } from '../models/models-context';
 import { EditorCard } from './editor-card';
 import { FilesAccess } from './files-access';
+import { SetsChoice } from './sets-choice';
 
 const NOW = [['bots.can_files', FileText], ['bots.can_pictures', Image]] as const satisfies (readonly [string, LucideIcon])[];
 
@@ -34,6 +35,7 @@ export function AbilitiesCard({ bot, onEdit }: { bot: Bot; onEdit: (change: Part
           </ul>
         </div>
       </div>
+      <SetsChoice chosen={bot.sets} onChange={(sets) => onEdit({ sets })} />
       <FilesAccess bot={bot} onEdit={onEdit} />
     </EditorCard>
   );

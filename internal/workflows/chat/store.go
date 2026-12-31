@@ -46,7 +46,9 @@ type Message struct {
 	Steps []agent.Step `json:"steps"`
 	// Doubts are the figures and days of the text that stand in nothing the model was given. That does not make them wrong: it may have worked them out.
 	Doubts []string `json:"doubts"`
-	// Sources are the web pages that were read for the answer. The text refers to them as [1].
+	// Loose are the sentences of an answer from knowledge sets that rest on no document, as they are written in Text and in the same order.
+	Loose []string `json:"loose"`
+	// Sources are the web pages that were read for the answer and the pieces of documents it names. The text refers to them as [1].
 	Sources  []agent.Source `json:"sources"`
 	SeenFrom int            `json:"seen_from"` // the bot no longer saw messages before this one
 	// What the answer took. 0 means unknown.
@@ -122,7 +124,7 @@ func (c *Chat) messages(ctx context.Context, session string, unsaved Message, lo
 	if err := c.exists(ctx, session); err != nil {
 		return nil, err
 	}
-	rows, err := c.db.QueryContext(ctx, `SELECT seq, role, state, text, thinking, error_code, model_id, seen_from, tokens_in, tokens_out, tokens_per_s, steps_json, doubts_json, sources_json, created_at FROM message WHERE session_id = ? ORDER BY seq`, session)
+	rows, err := c.db.QueryContext(ctx, `SELECT seq, role, state, text, thinking, error_code, model_id, seen_from, tokens_in, tokens_out, tokens_per_s, steps_json, doubts_json, loose_json, sources_json, created_at FROM message WHERE session_id = ? ORDER BY seq`, session)
 	if err != nil {
 		return nil, err
 	}
@@ -130,22 +132,25 @@ func (c *Chat) messages(ctx context.Context, session string, unsaved Message, lo
 	out := []Message{}
 	for rows.Next() {
 		var m Message
-		var steps, doubts, sources string
+		var steps, doubts, loose, sources string
 		var at int64
-		if err := rows.Scan(&m.Seq, &m.Role, &m.State, &m.Text, &m.Thinking, &m.Code, &m.Model, &m.SeenFrom, &m.TokensIn, &m.TokensOut, &m.Speed, &steps, &doubts, &sources, &at); err != nil {
+		if err := rows.Scan(&m.Seq, &m.Role, &m.State, &m.Text, &m.Thinking, &m.Code, &m.Model, &m.SeenFrom, &m.TokensIn, &m.TokensOut, &m.Speed, &steps, &doubts, &loose, &sources, &at); err != nil {
 			return nil, err
 		}
-		if err := errors.Join(json.Unmarshal([]byte(steps), &m.Steps), json.Unmarshal([]byte(doubts), &m.Doubts), json.Unmarshal([]byte(sources), &m.Sources)); err != nil {
+		if err := errors.Join(json.Unmarshal([]byte(steps), &m.Steps), json.Unmarshal([]byte(doubts), &m.Doubts), json.Unmarshal([]byte(loose), &m.Loose), json.Unmarshal([]byte(sources), &m.Sources)); err != nil {
 			return nil, err
 		}
 		for i := range m.Steps {
 			if m.Steps[i].Sites == nil { // stored before there were any
 				m.Steps[i].Sites = []agent.Site{}
 			}
+			if m.Steps[i].Numbers == nil {
+				m.Steps[i].Numbers = []int{}
+			}
 		}
 		m.CreatedAt = time.UnixMilli(at)
 		if m.State == Writing {
-			m.Text, m.Thinking, m.Steps, m.Doubts, m.Sources = "", "", []agent.Step{}, []string{}, []agent.Source{} // the page has the new text from the events; what is stored may be the earlier answer
+			m.Text, m.Thinking, m.Steps, m.Doubts, m.Loose, m.Sources = "", "", []agent.Step{}, []string{}, []string{}, []agent.Source{} // the page has the new text from the events; what is stored may be the earlier answer
 		}
 		if lost && unsaved.Seq == m.Seq && m.State == Writing {
 			unsaved.Role, unsaved.CreatedAt = m.Role, m.CreatedAt
@@ -275,11 +280,15 @@ func (c *Chat) save(session string, m Message) error {
 	if err != nil {
 		return err
 	}
+	loose, err := json.Marshal(append([]string{}, m.Loose...))
+	if err != nil {
+		return err
+	}
 	sources, err := json.Marshal(append([]agent.Source{}, m.Sources...))
 	if err != nil {
 		return err
 	}
-	_, err = c.db.Exec(`UPDATE message SET state = ?, text = ?, thinking = ?, error_code = ?, model_id = ?, seen_from = ?, tokens_in = ?, tokens_out = ?, tokens_per_s = ?, steps_json = ?, doubts_json = ?, sources_json = ? WHERE session_id = ? AND seq = ?`,
-		m.State, m.Text, m.Thinking, m.Code, m.Model, m.SeenFrom, m.TokensIn, m.TokensOut, m.Speed, string(steps), string(doubts), string(sources), session, m.Seq)
+	_, err = c.db.Exec(`UPDATE message SET state = ?, text = ?, thinking = ?, error_code = ?, model_id = ?, seen_from = ?, tokens_in = ?, tokens_out = ?, tokens_per_s = ?, steps_json = ?, doubts_json = ?, loose_json = ?, sources_json = ? WHERE session_id = ? AND seq = ?`,
+		m.State, m.Text, m.Thinking, m.Code, m.Model, m.SeenFrom, m.TokensIn, m.TokensOut, m.Speed, string(steps), string(doubts), string(loose), string(sources), session, m.Seq)
 	return err
 }

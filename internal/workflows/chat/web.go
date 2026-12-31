@@ -109,7 +109,7 @@ func (c *Chat) tellWeb(ctx context.Context, session string) error {
 	return err
 }
 
-// Source returns a page that was read for an answer. n counts from 1.
+// Source returns what an answer refers to by a number. n counts from 1.
 func (c *Chat) Source(ctx context.Context, session string, seq, n int) (agent.Source, error) {
 	list, err := c.Messages(ctx, session)
 	if err != nil {
@@ -239,7 +239,7 @@ func addresses(history []Message) map[string]string {
 
 func usedFiles(history []Message) bool {
 	return slices.ContainsFunc(history, func(m Message) bool {
-		return len(m.Files) > 0 || slices.ContainsFunc(m.Steps, func(s agent.Step) bool { return s.State == agent.Done && agent.OnFiles(s.Tool) })
+		return len(m.Files) > 0 || slices.ContainsFunc(m.Steps, agent.Step.ReadFiles)
 	})
 }
 

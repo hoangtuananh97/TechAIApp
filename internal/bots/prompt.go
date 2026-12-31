@@ -30,8 +30,9 @@ const noFolders = "Bạn không tự mở thư mục, tạo hay sửa tệp, g�
 
 // Abilities is what the tools of an assistant let it do. Tools describes them for the model; it is empty when there are none.
 type Abilities struct {
-	Tools string
-	Web   bool
+	Tools     string
+	Knowledge string // about the knowledge sets, empty when it has none
+	Web       bool
 }
 
 // Parts returns the instructions in the order the model reads them.
@@ -54,7 +55,7 @@ func (b Bot) Parts(can Abilities) []Part {
 	if can.Web {
 		where = placeWithWeb
 	}
-	return append(parts, Part{"abilities", lang.T(where) + "\n" + can.Tools})
+	return append(parts, Part{"abilities", lang.T(where) + "\n" + can.Knowledge + can.Tools})
 }
 
 func (b Bot) address() string {

@@ -46,10 +46,11 @@ type Talk interface {
 	Learn(ctx context.Context, list []netgate.Address) error
 }
 
-// Source is a page that was read for an answer. The answer refers to it as [1].
+// Source is a page that was read for an answer, or a piece of a document that was found for it. The answer refers to it as [1].
 type Source struct {
 	N int `json:"n"`
 	Site
+	Piece *Piece `json:"piece"` // nil: a page
 }
 
 type online struct {
@@ -58,7 +59,6 @@ type online struct {
 	question string
 	lastFind string          // the words of the last search
 	refused  map[string]bool // what the person said no to for this answer: searches, a website, one address or everything
-	sources  []Source
 }
 
 const (
@@ -75,13 +75,8 @@ func (t *Tools) In(talk Talk, question string) {
 	}
 }
 
-// Sources returns the pages that were really read.
-func (t *Tools) Sources() []Source {
-	if t.online == nil {
-		return nil
-	}
-	return slices.Clone(t.online.sources)
-}
+// Sources returns the pages that were really read and the pieces that were found.
+func (t *Tools) Sources() []Source { return slices.Clone(t.sources) }
 
 func webTools() []llm.Tool {
 	return []llm.Tool{
@@ -338,11 +333,12 @@ func (t *Tools) tell(ctx context.Context, page web.Page, s *Step) (string, error
 		title = page.Host
 	}
 	s.Sites = []Site{{title, page.URL, page.Host}}
-	n := slices.IndexFunc(o.sources, func(x Source) bool { return x.URL == page.URL }) + 1
+	n := slices.IndexFunc(t.sources, func(x Source) bool { return x.Piece == nil && x.URL == page.URL }) + 1
 	if n == 0 {
-		n = len(o.sources) + 1
-		o.sources = append(o.sources, Source{n, s.Sites[0]})
+		n = len(t.sources) + 1
+		t.sources = append(t.sources, Source{N: n, Site: s.Sites[0]})
 	}
+	s.Numbers = []int{n}
 	known := []netgate.Address{page.Address}
 	for _, l := range page.Links {
 		known = append(known, l.Address)

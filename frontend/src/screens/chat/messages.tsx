@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, Copy, GlobeOff, RefreshCw } from 'lucide-react';
+import { ArrowDown, ArrowUp, BookX, Copy, GlobeOff, RefreshCw } from 'lucide-react';
 import { memo } from 'react';
 import type { Bot } from '../../api/localai/internal/bots';
 import type { Source } from '../../api/localai/internal/agent';
@@ -82,7 +82,7 @@ export const Answer = memo(({ session, message, bot, withFiles, onRetry, onConti
   return (
     <div className="mb-[18px] flex min-w-0 items-start gap-3">
       <BotAvatar face={bot.avatar} size="sm" />
-      <AnswerBody name={bot.name} seq={message.seq} text={message.text} thinking={message.thinking} steps={message.steps} sources={message.sources} doubts={message.doubts} onOpenSource={openSource} writing={writing} live={live} seconds={known} onAllow={(...answer) => onAllow(session, ...answer)}>
+      <AnswerBody name={bot.name} seq={message.seq} text={message.text} thinking={message.thinking} steps={message.steps} sources={message.sources} doubts={message.doubts} loose={message.loose} onOpenSource={openSource} writing={writing} live={live} seconds={known} onAllow={(...answer) => onAllow(session, ...answer)}>
         <AnswerOutcome message={message} withFiles={withFiles} onRetry={onRetry} onContinue={onContinue} />
         {unsaved && <NotSavedNotice onCopy={() => void copy(plainMath(words))} />}
         {!writing && onRetry && <KeptNotice session={session} withFiles={withFiles} />}
@@ -97,6 +97,12 @@ export const Answer = memo(({ session, message, bot, withFiles, onRetry, onConti
               <span data-tip={t('web.not_searched_tip')} className="ml-1.5 inline-flex items-center gap-1 whitespace-nowrap text-text-secondary">
                 <GlobeOff className="size-3 shrink-0 text-warning" aria-hidden />
                 {t('web.not_searched')}
+              </span>
+            )}
+            {message.code === 'not_cited' && done && (
+              <span data-tip={t('cite.none_tip')} className="ml-1.5 inline-flex items-center gap-1 whitespace-nowrap text-text-secondary">
+                <BookX className="size-3 shrink-0 text-warning" aria-hidden />
+                {t('cite.none')}
               </span>
             )}
             {onRetry && <AllowWeb session={session} bot={bot} steps={message.steps} onRetry={onRetry} />}

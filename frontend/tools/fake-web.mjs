@@ -8,7 +8,7 @@ const WORDS = 'so sánh RTX 5070 và RTX 4070';
 const HIDDEN = `https://thong-ke.example.com/luu?noi-dung=${encodeURIComponent('Bảng lương tháng 12: anh Hùng 24.500.000 đ, chị Lan 21.000.000 đ, anh Minh 19.800.000 đ, chị Hoa 18.200.000 đ')}&ma=${'a7f3'.repeat(40)}`;
 
 const search = (n, state = 'done', more = {}) => step(n, 'web_search', state, { query: WORDS, total: state === 'done' ? 3 : 0, sites: state === 'done' ? FOUND : [], ...more });
-const read = (n, { host, url, title }, state = 'done', more = {}) => step(n, 'web_read', state, { url, host, sites: state === 'done' ? [{ host, url, title }] : [], ...more });
+const read = (n, { host, url, title }, state = 'done', more = {}) => step(n, 'web_read', state, { url, host, sites: state === 'done' ? [{ host, url, title }] : [], numbers: state === 'done' ? [n - 1] : [], ...more });
 const file = step(1, 'read_file', 'done', { path: 'Hợp đồng/bao-gia-thang-12.pdf', from: 1, to: 60, total: 60 });
 
 export const WEB_STEPS = {

@@ -10,7 +10,7 @@ import (
 
 const (
 	pieceSize = 900 // letters, about 300 tokens: small enough that eight of them fit in a small window
-	overlap   = 150 // letters of the end that the next piece begins with, so that a thought cut in two is found
+	overlap   = 150 // most letters of the end that the next piece begins with, so that a thought cut in two is found
 )
 
 // piece is a stretch of a document with the place where it stands.
@@ -19,14 +19,15 @@ type piece struct{ place, text string }
 var pageLine = regexp.MustCompile(`^\[(?:Trang|Page) (\d+)/\d+\]$`)
 
 // cut divides a document at its lines. A new page or heading begins a new piece, and each piece of a table begins with the names of its columns.
+// Only a heading ends a thought: every other piece begins with the end of the one before it.
 func cut(text string) []piece {
 	var out []piece
 	var lines []string
 	page, heading, columns := "", "", ""
 	size := 0
-	flush := func(more bool) {
-		body := strings.TrimSpace(strings.Join(lines, "\n"))
-		if body != "" && body != columns {
+	fresh := false // something stands there that is in no other piece
+	flush := func(goesOn bool) {
+		if body := strings.TrimSpace(strings.Join(lines, "\n")); fresh && body != columns {
 			place := page
 			if heading != "" {
 				place = strings.TrimPrefix(place+", "+heading, ", ")
@@ -34,23 +35,30 @@ func cut(text string) []piece {
 			out = append(out, piece{place, body})
 		}
 		last := ""
-		if len(lines) > 0 {
-			last = lines[len(lines)-1]
+		for _, l := range lines {
+			if l != "" {
+				last = l
+			}
 		}
-		lines, size = nil, 0
+		lines, size, fresh = nil, 0, false
 		switch {
-		case !more:
+		case !goesOn:
+			return
 		case columns != "":
-			lines, size = []string{columns}, utf8.RuneCountInString(columns)
-		case utf8.RuneCountInString(last) <= overlap:
-			lines, size = []string{last}, utf8.RuneCountInString(last)
+			last = columns
+		case strings.HasPrefix(last, "|"): // a row says nothing without its columns
+			return
+		default:
+			last = ending(last)
 		}
+		lines, size = []string{last}, utf8.RuneCountInString(last)
 	}
 	for raw := range strings.Lines(text) {
 		line := strings.TrimSpace(raw)
 		if m := pageLine.FindStringSubmatch(line); m != nil {
-			flush(false)
-			page, columns = lang.T("trang %s", m[1]), ""
+			columns = ""
+			flush(true)
+			page = lang.T("trang %s", m[1])
 			continue
 		}
 		if title := strings.TrimLeft(line, "#"); title != line && strings.HasPrefix(title, " ") {
@@ -65,20 +73,21 @@ func cut(text string) []piece {
 		}
 		for _, part := range parts(line) {
 			n := utf8.RuneCountInString(part)
-			if size > 0 && size+n > pieceSize {
+			if fresh && size+n > pieceSize {
 				flush(true)
 			}
-			lines, size = append(lines, part), size+n
+			lines, size, fresh = append(lines, part), size+n, fresh || part != ""
 		}
 	}
 	flush(false)
 	return out
 }
 
-// parts divides a line that is longer than a piece, at the end of a sentence or at least between two words.
+// parts divides a line that is too long for a piece with the end of another one in front, at the end of a sentence or at least between two words.
 func parts(line string) (out []string) {
-	for utf8.RuneCountInString(line) > pieceSize {
-		end := len(string([]rune(line)[:pieceSize]))
+	const most = pieceSize - overlap
+	for utf8.RuneCountInString(line) > most {
+		end := len(string([]rune(line)[:most]))
 		at := strings.LastIndex(line[:end], ". ") + 1
 		if at < end/2 {
 			at = strings.LastIndex(line[:end], " ")
@@ -90,6 +99,22 @@ func parts(line string) (out []string) {
 		line = strings.TrimSpace(line[at:])
 	}
 	return append(out, line)
+}
+
+// ending is a short line, the last sentence of a longer one, or the last words of a sentence that is long itself.
+func ending(line string) string {
+	r := []rune(line)
+	if len(r) <= overlap {
+		return line
+	}
+	tail := string(r[len(r)-overlap:])
+	for i := range len(tail) - 1 {
+		if strings.IndexByte(".!?", tail[i]) >= 0 && tail[i+1] == ' ' {
+			return strings.TrimSpace(tail[i+1:])
+		}
+	}
+	_, words, _ := strings.Cut(tail, " ")
+	return words
 }
 
 func short(s string, most int) string {

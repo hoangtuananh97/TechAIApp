@@ -11,7 +11,7 @@ type Texts = Pick<Bot, Text>;
 const PARTS = {
   identity: ['name', 'avatar', 'about', 'calls_self', 'calls_you'],
   soul: ['soul', 'template'],
-  abilities: ['model', 'access', 'folders'],
+  abilities: ['model', 'access', 'folders', 'sets'],
 } as const satisfies Record<string, (keyof Bot)[]>;
 export type Part = keyof typeof PARTS;
 
@@ -39,7 +39,7 @@ export function fromTemplate(template: Template | undefined): Pick<Bot, 'name' |
 }
 
 /** What a new assistant may do. Every change is still asked first. */
-export const NEW_ACCESS: Pick<Bot, 'access' | 'folders'> = { access: Access.Write, folders: [] };
+export const NEW_ACCESS: Pick<Bot, 'access' | 'folders' | 'sets'> = { access: Access.Write, folders: [], sets: [] };
 
 /** How it speaks to the person, or empty when it follows them. */
 export function addressLine({ calls_self: self, calls_you: you }: Pick<Bot, 'calls_self' | 'calls_you'>): string {

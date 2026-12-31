@@ -121,7 +121,7 @@ func TestDocumentsAreFoundByTheirMeaning(t *testing.T) {
 	}
 	first := func(question string) string {
 		t.Helper()
-		ids := c.library.Near(t.Context(), set.ID, question, 5)
+		ids := c.library.Near(t.Context(), []string{set.ID}, question, 5)
 		if len(ids) != 2 {
 			t.Fatal(question, "found", ids)
 		}
@@ -144,7 +144,7 @@ func TestDocumentsAreFoundByTheirMeaning(t *testing.T) {
 	if r := models.Remove(t.Context(), md.ID); !r.OK {
 		t.Fatalf("%+v", r.Error)
 	}
-	if m := s.Meaning(t.Context()); m.Data.Model != "" || c.library.Near(t.Context(), set.ID, "Vắng mặt?", 5) != nil {
+	if m := s.Meaning(t.Context()); m.Data.Model != "" || c.library.Near(t.Context(), []string{set.ID}, "Vắng mặt?", 5) != nil {
 		t.Errorf("after the model was removed: %+v", m.Data)
 	}
 	if r := NewPrivacyService(c).DeleteAllData(); !r.OK || len(r.Data.Failed)+len(r.Data.Kept) > 0 {

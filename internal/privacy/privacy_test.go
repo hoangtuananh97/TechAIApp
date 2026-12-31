@@ -29,7 +29,8 @@ func TestSupportFileHoldsNothingPrivate(t *testing.T) {
 	if _, err := files.New(st.DB, st.Dir).Allow(t.Context(), work, files.Read); err != nil {
 		t.Fatal(err)
 	}
-	if _, err := st.DB.Exec(`INSERT INTO settings VALUES ('tts.voice', '"GiongRieng"', 1); INSERT INTO net_ledger (at, purpose, host, status) VALUES (1, 'model', 'mayrieng.example', '200')`); err != nil {
+	if _, err := st.DB.Exec(`INSERT INTO settings VALUES ('tts.voice', '"GiongRieng"', 1); INSERT INTO net_ledger (at, purpose, host, status) VALUES (1, 'model', 'mayrieng.example', '200');
+		INSERT INTO news_topic (name, words) VALUES ('ChuDeRieng', '')`); err != nil {
 		t.Fatal(err)
 	}
 	log, err := logging.Open(filepath.Join(st.Dir, "logs"))
@@ -37,7 +38,7 @@ func TestSupportFileHoldsNothingPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	// These have the shape of an id, so the log itself lets them through.
-	log.Info("run.started", logging.ID("run", "R4ND0M"), logging.Num("bytes", 12), logging.ID("folder", "HopDongMat"), logging.ID("voice", "giongrieng"))
+	log.Info("run.started", logging.ID("run", "R4ND0M"), logging.Num("bytes", 12), logging.ID("folder", "HopDongMat"), logging.ID("voice", "giongrieng"), logging.ID("topic", "chuderieng"))
 	_ = log.Close()
 	f, err := os.OpenFile(filepath.Join(st.Dir, "logs", "app.log"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
@@ -74,7 +75,7 @@ func TestSupportFileHoldsNothingPrivate(t *testing.T) {
 		all += f.Name + "\n" + string(b)
 	}
 	host, _ := os.Hostname()
-	for _, bad := range []string{"hopdongmat", "giongrieng", "mayrieng", "bí mật", "diary", "panic", strings.ToLower(base), strings.ToLower(host)} {
+	for _, bad := range []string{"hopdongmat", "giongrieng", "chuderieng", "mayrieng", "bí mật", "diary", "panic", strings.ToLower(base), strings.ToLower(host)} {
 		if bad != "" && strings.Contains(strings.ToLower(all), bad) {
 			t.Errorf("%q is in the support file:\n%s", bad, all)
 		}

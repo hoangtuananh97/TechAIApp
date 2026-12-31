@@ -95,6 +95,10 @@ type AppEvents = {
   'knowledge.changed': { set: string };
   /** Documents are prepared for being found by their meaning, or that is over. */
   'knowledge.meaning': null;
+  /** There are other articles, websites or topics to show. */
+  'news.changed': null;
+  /** An update of all followed websites began or ended. */
+  'news.state': { working: boolean };
 };
 
 /** useAppEvent runs `handle` when Go sends the event. `handle` must keep its identity between renders. */

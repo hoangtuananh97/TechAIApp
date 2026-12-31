@@ -20,6 +20,8 @@ import { FashionScreen } from '../screens/fashion/fashion-screen';
 import { KnowledgeProvider } from '../screens/knowledge/knowledge-context';
 import { KnowledgeScreen } from '../screens/knowledge/knowledge-screen';
 import { KNOWLEDGE_LIST, type KnowledgeView } from '../screens/knowledge/knowledge-view';
+import { NewsProvider } from '../screens/news/news-context';
+import { NewsScreen } from '../screens/news/news-screen';
 import { ModelsScreen } from '../screens/models/models-screen';
 import { SpeakProvider } from '../screens/speak/speak-context';
 import { SpeakScreen } from '../screens/speak/speak-screen';
@@ -41,7 +43,7 @@ import { MEETING_WORKFLOW, PAPERS_WORKFLOW, WORKFLOWS_LIST, type WorkflowsView }
 import { ShellFooter } from './shell-footer';
 import { Sidebar, type Place } from './sidebar';
 
-type Page = { place: 'start' } | { place: 'chat' } | { place: 'bots'; view: BotsView } | { place: 'translate' } | { place: 'transcribe' } | { place: 'fashion' } | { place: 'pictures'; work: Work } | { place: 'speak' } | { place: 'knowledge'; view: KnowledgeView } | { place: 'reports' } | { place: 'workflows'; view: WorkflowsView } | { place: 'models' } | { place: 'settings'; section: SectionId };
+type Page = { place: 'start' } | { place: 'chat' } | { place: 'bots'; view: BotsView } | { place: 'translate' } | { place: 'transcribe' } | { place: 'fashion' } | { place: 'pictures'; work: Work } | { place: 'speak' } | { place: 'knowledge'; view: KnowledgeView } | { place: 'news' } | { place: 'reports' } | { place: 'workflows'; view: WorkflowsView } | { place: 'models' } | { place: 'settings'; section: SectionId };
 
 export function AppShell({ info }: { info: AppInfo }) {
   const [page, setPage] = useState<Page>(() => (languageWasChanged() ? { place: 'settings', section: 'general' } : { place: 'start' }));
@@ -91,7 +93,7 @@ export function AppShell({ info }: { info: AppInfo }) {
     <LeaveGuard value={leaving}>
       <BotsProvider>
         <ChatProvider>
-          <TranslateProvider><TranscriptsProvider><FashionProvider><PicturesProvider><SpeakProvider><KnowledgeProvider><WorkflowsProvider><ReportsProvider store={reports}>
+          <TranslateProvider><TranscriptsProvider><FashionProvider><PicturesProvider><SpeakProvider><KnowledgeProvider><NewsProvider><WorkflowsProvider><ReportsProvider store={reports}>
             <OpenModels value={openModels}><OpenPictures value={openPictures}><OpenFolders value={openFolders}><OpenWebSites value={openWebSites}><OpenKnowledge value={openKnowledge}>
               <ApplyTheme theme={theme} />
               <div className="flex min-h-0 flex-1 gap-2.5 p-2.5 pb-1.5">
@@ -131,6 +133,7 @@ export function AppShell({ info }: { info: AppInfo }) {
                 )}
                 {page.place === 'translate' && <TranslateScreen tab={tab} onTab={setTab} />}
                 {page.place === 'knowledge' && <KnowledgeScreen view={page.view} onOpen={(view) => open({ place: 'knowledge', view })} />}
+                {page.place === 'news' && <NewsScreen />}
                 {page.place === 'reports' && <ReportsScreen />}
                 {page.place === 'workflows' && <WorkflowsScreen view={page.view} onOpen={openWorkflow} />}
                 {page.place === 'models' && <ModelsScreen />}
@@ -138,7 +141,7 @@ export function AppShell({ info }: { info: AppInfo }) {
               </div>
               <ShellFooter session={page.place === 'chat' ? (session ?? '') : null} offlineMode={offlineMode} onOpen={() => openSettings('network')} onOpenAbout={() => openSettings('about')} onOpenModels={openModels} />
             </OpenKnowledge></OpenWebSites></OpenFolders></OpenPictures></OpenModels>
-          </ReportsProvider></WorkflowsProvider></KnowledgeProvider></SpeakProvider></PicturesProvider></FashionProvider></TranscriptsProvider></TranslateProvider>
+          </ReportsProvider></WorkflowsProvider></NewsProvider></KnowledgeProvider></SpeakProvider></PicturesProvider></FashionProvider></TranscriptsProvider></TranslateProvider>
         </ChatProvider>
       </BotsProvider>
     </LeaveGuard>

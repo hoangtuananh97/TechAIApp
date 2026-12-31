@@ -1,3 +1,5 @@
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+
 package web
 
 import (
@@ -53,7 +55,8 @@ func Twin(host string) string {
 	return "www." + host
 }
 
-func (s Site) covers(host string) bool {
+// Covers says whether the entry stands for a website.
+func (s Site) Covers(host string) bool {
 	return SameSite(host, s.Host) || s.Subdomains && strings.HasSuffix(host, "."+s.Host)
 }
 
@@ -110,11 +113,12 @@ func (w *Web) Judge(ctx context.Context, host string) (Verdict, error) {
 	if err != nil {
 		return Blocked, err
 	}
-	return judge(allowed, blocked, host), nil
+	return JudgeBy(allowed, blocked, host), nil
 }
 
-func judge(allowed []Group, blocked []Site, host string) Verdict {
-	covers := func(s Site) bool { return s.covers(host) }
+// JudgeBy looks a website up in lists from Sites.
+func JudgeBy(allowed []Group, blocked []Site, host string) Verdict {
+	covers := func(s Site) bool { return s.Covers(host) }
 	if slices.ContainsFunc(blocked, covers) {
 		return Blocked
 	}
@@ -130,7 +134,7 @@ func (w *Web) Allow(ctx context.Context, text string, subdomains bool) error {
 	if err != nil {
 		return err
 	}
-	if subdomains && tooWide(a.Host) {
+	if subdomains && TooWide(a.Host) {
 		return ErrTooWide
 	}
 	return w.put(ctx, Site{a.Host, subdomains}, "allowed")
@@ -140,7 +144,8 @@ func (w *Web) Allow(ctx context.Context, text string, subdomains bool) error {
 // out with care, so gov.vn and edu.vn are not among them.
 var openNames = []string{"com", "net", "org", "co", "info", "biz", "name", "pro", "id", "io", "ai", "ne", "or", "web", "blog"}
 
-func tooWide(host string) bool {
+// TooWide says whether an entry with everything below this name would stand for the websites of anybody.
+func TooWide(host string) bool {
 	first, country, _ := strings.Cut(host, ".")
 	return len(country) == 2 && slices.Contains(openNames, first)
 }

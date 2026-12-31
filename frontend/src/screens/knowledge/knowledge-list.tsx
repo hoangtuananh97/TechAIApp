@@ -10,6 +10,7 @@ import { useToast } from '../../components/toast';
 import { PagePanel } from '../../layout/page-panel';
 import { cn, FOCUS } from '../../lib/class-names';
 import { formatMoment } from '../../lib/format';
+import { opening } from '../../lib/opening';
 import { t } from '../../lib/translate';
 import { LOOKS } from '../start/jobs';
 import { changedDay } from './changed-day';
@@ -61,9 +62,7 @@ const TILES = [LOOKS.audio.tile, LOOKS.doc.tile, LOOKS.fashion.tile, LOOKS.image
 /** From the id, so that a set keeps its colour when the order changes. */
 const tileOf = (id: string) => TILES[[...id].reduce((sum, letter) => sum + letter.charCodeAt(0), 0) % TILES.length];
 
-const MOST = 130;
-/** A card has room for the beginning; the rest is in its tooltip. */
-const opening = (about: string) => (about.length > MOST ? `${about.slice(0, about.lastIndexOf(' ', MOST) + 1 || MOST).trimEnd()}…` : about);
+const MOST = 130; // letters a card has room for
 
 function SetCard({ set: { id, name, about, sources, updated_at }, onOpen }: { set: KnowledgeSet; onOpen: () => void }) {
   return (
@@ -74,7 +73,7 @@ function SetCard({ set: { id, name, about, sources, updated_at }, onOpen }: { se
     >
       <span className={cn('mb-3 grid size-11 place-items-center rounded-xl', tileOf(id))}><BookOpen className="size-5" aria-hidden /></span>
       <b className="text-[15.5px] font-semibold leading-snug">{name}</b>
-      {about && <span className="mt-1 text-[13px] leading-5 text-text-secondary" title={about}>{opening(about)}</span>}
+      {about && <span className="mt-1 text-[13px] leading-5 text-text-secondary" title={about}>{opening(about, MOST)}</span>}
       <span className="mt-auto flex w-full flex-wrap items-center justify-between gap-2 pt-4 text-caption text-text-muted">
         <Pill icon={FileText}>{t('knowledge.count', { n: String(sources) })}</Pill>
         <span title={t('knowledge.changed_at', { time: formatMoment(updated_at) })}>{changedDay(updated_at)}</span>

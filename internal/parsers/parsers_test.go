@@ -73,7 +73,9 @@ func docx(t *testing.T, body string, more map[string]string) []byte {
 	}
 	add("[Content_Types].xml", types+`</Types>`)
 	add("word/document.xml", `<?xml version="1.0"?><w:document `+ns+`><w:body>`+body+`</w:body></w:document>`)
-	add("word/styles.xml", "<styles/>")
+	if more["word/styles.xml"] == "" {
+		add("word/styles.xml", "<styles/>")
+	}
 	if err := w.Close(); err != nil {
 		t.Fatal(err)
 	}

@@ -72,3 +72,22 @@ func TestHeadingsOfWordKeepTheirLevel(t *testing.T) {
 		t.Errorf("%v\n%s", err, got)
 	}
 }
+
+// Word names its own styles in English in every language, but not their ids: a Japanese one has "1" and a Vietnamese one "u1".
+func TestHeadingsOfWordInOtherLanguages(t *testing.T) {
+	style := func(id, name, more string) string {
+		return `<w:style w:type="paragraph" w:styleId="` + id + `"><w:name w:val="` + name + `"/>` + more + `</w:style>`
+	}
+	outline := func(n string) string { return `<w:pPr><w:outlineLvl w:val="` + n + `"/></w:pPr>` }
+	based := func(on string) string { return `<w:basedOn w:val="` + on + `"/>` }
+	styles := `<w:styles ` + ns + `>` + style("1", "heading 1", outline("0")) + style("u2", "Heading 2", "") + style("a", "Normal", "") + style("DieuKhoan", "Điều khoản", outline("2")) +
+		style("Con", "Con", based("DieuKhoan")) + style("MucLuc", "TOC Heading", based("1")+outline("9")) + style("X", "x", based("Y")) + style("Y", "y", based("X")) + `</w:styles>`
+	p := func(style, text string) string {
+		return `<w:p><w:pPr><w:pStyle w:val="` + style + `"/></w:pPr><w:r><w:t>` + text + `</w:t></w:r></w:p>`
+	}
+	file := docx(t, p("1", "Một")+p("u2", "Hai")+p("a", "Chữ")+p("DieuKhoan", "Ba")+p("Con", "Con")+p("MucLuc", "Mục lục")+p("X", "Vòng")+p("Lạ", "Lạ")+p("Heading4", "Bốn"), map[string]string{"word/styles.xml": styles})
+	got, err := worker("worker").Plain(t.Context(), DOCX, file)
+	if want := "# Một\n## Hai\nChữ\n### Ba\n### Con\nMục lục\nVòng\nLạ\n#### Bốn"; err != nil || got != want {
+		t.Errorf("%v\n%s", err, got)
+	}
+}

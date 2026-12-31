@@ -1,6 +1,7 @@
 package parsers
 
 import (
+	"regexp"
 	"slices"
 	"sort"
 	"strconv"
@@ -15,11 +16,12 @@ type edit struct {
 
 // docxPart is one XML file inside a DOCX. Reading and writing walk through it in the same order, so blocks keep their numbers.
 type docxPart struct {
-	name  string
-	kind  int // its place in docxTypes
-	raw   []byte
-	root  *node
-	edits []edit // sorted, without overlap
+	name   string
+	kind   int // its place in docxTypes
+	raw    []byte
+	root   *node
+	edits  []edit         // sorted, without overlap
+	styles map[string]int // which ones are headings, and their level
 }
 
 // src returns a stretch of the file with the edits made so far.
@@ -98,7 +100,7 @@ func (p *docxPart) paragraph(n *node, cell bool) *docxPara {
 	r.fields()
 	kind := Paragraph
 	if r.props != nil {
-		if r.level = headingLevel(r.props); r.level > 0 {
+		if r.level = headingLevel(r.props, r.styles); r.level > 0 {
 			kind = Heading
 		} else if r.props.kid("w:numPr") != nil {
 			kind = ListItem
@@ -113,22 +115,75 @@ func (p *docxPart) paragraph(n *node, cell bool) *docxPara {
 	return &r.docxPara
 }
 
+const mostLevels = 6 // of headings, as in Markdown
+
 // headingLevel is 1 for a heading of the highest level and 0 for what is none. What it says itself goes before its style.
-func headingLevel(props *node) int {
-	level := 0
-	if s := props.kid("w:pStyle"); s != nil {
-		if of, ok := strings.CutPrefix(strings.ToLower(s.attr["val"]), "heading"); ok {
-			n, _ := strconv.Atoi(strings.TrimSpace(of))
-			level = max(n, 1)
+func headingLevel(props *node, styles map[string]int) int {
+	if level, ok := outline(props); ok {
+		return level
+	}
+	s := props.kid("w:pStyle")
+	if s == nil {
+		return 0
+	}
+	if level, ok := styles[s.attr["val"]]; ok {
+		return level
+	}
+	if of, ok := strings.CutPrefix(strings.ToLower(s.attr["val"]), "heading"); ok { // the file does not say what its styles are
+		n, _ := strconv.Atoi(strings.TrimSpace(of))
+		return min(max(n, 1), mostLevels)
+	}
+	return 0
+}
+
+// outline is the level that a paragraph or a style says it has. Word counts from 0, and 9 is plain text.
+func outline(props *node) (level int, ok bool) {
+	o := props.kid("w:outlineLvl")
+	if o == nil {
+		return 0, false
+	}
+	n, err := strconv.Atoi(o.attr["val"])
+	if err == nil && n >= 9 {
+		return 0, true
+	}
+	return min(max(n+1, 1), mostLevels), true
+}
+
+var headingName = regexp.MustCompile(`(?i)^heading ([1-9])$`)
+
+// headingStyles gives the level of each style. The ids of Word's own styles follow its language, their names are always English: "1" or "u1" is "heading 1".
+func headingStyles(root *node) map[string]int {
+	byID := map[string]*node{}
+	for _, s := range root.kids {
+		if s.name == "w:style" && s.attr["styleId"] != "" {
+			byID[s.attr["styleId"]] = s
 		}
 	}
-	if o := props.kid("w:outlineLvl"); o != nil {
-		if n, err := strconv.Atoi(o.attr["val"]); err == nil {
-			level = n + 1
+	levels := map[string]int{}
+	for id, s := range byID {
+		levels[id] = 0
+		for range 20 { // a style takes over from the one it is based on; a broken file may go in circles
+			if props := s.kid("w:pPr"); props != nil {
+				if level, ok := outline(props); ok {
+					levels[id] = level
+					break
+				}
+			}
+			if name := s.kid("w:name"); name != nil {
+				if m := headingName.FindStringSubmatch(name.attr["val"]); m != nil {
+					n, _ := strconv.Atoi(m[1])
+					levels[id] = min(n, mostLevels)
+					break
+				}
+			}
+			on := s.kid("w:basedOn")
+			if on == nil || byID[on.attr["val"]] == nil {
+				break
+			}
+			s = byID[on.attr["val"]]
 		}
-		level = max(level, 1)
 	}
-	return min(level, 6)
+	return levels
 }
 
 func (r *paragraphReader) wrap(w wrap, stack []int) []int {

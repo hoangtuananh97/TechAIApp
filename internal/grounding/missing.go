@@ -9,8 +9,6 @@ import (
 	"unicode"
 	"unicode/utf8"
 
-	"golang.org/x/text/unicode/norm"
-
 	"localai/internal/lang"
 )
 
@@ -71,7 +69,7 @@ const small = 20 // whole numbers up to here are mostly counts of the writer's o
 // Missing gives the figures and days of a text that do not stand in the material, as they are written, each once.
 // Numbers of a list, marks such as [2] and small counts are left alone.
 func (s *Source) Missing(text string) []string {
-	text = norm.NFC.String(text)
+	text = narrow(text)
 	blank := func(from, to int) { text = text[:from] + strings.Repeat(" ", to-from) + text[to:] }
 	for _, p := range []*regexp.Regexp{number, pointer} {
 		for _, at := range p.FindAllStringIndex(text, -1) {

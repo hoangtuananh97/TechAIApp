@@ -36,7 +36,12 @@ export function DocumentList({ sources, adding, addButton, onAdd, onDrop }: Prop
       </div>
       {adding && <Reading adding={adding} />}
       {sources.some(({ error }) => error === 'file_scanned') && <PictureReader title={t('reader.needed_scan')} />}
-      {sources.length > 0 && <Card>{sources.map((source) => <DocumentRow key={source.id} source={source} onDrop={() => onDrop(source)} />)}</Card>}
+      {sources.length > 0 && (
+        <Card>
+          {/* As high as the window has room for, so that the page itself need not scroll too. The bar stands in the edge of the card. */}
+          <div className="-mr-2.5 max-h-[max(240px,calc(100vh-330px))] overflow-y-auto pr-2.5">{sources.map((source) => <DocumentRow key={source.id} source={source} onDrop={() => onDrop(source)} />)}</div>
+        </Card>
+      )}
       <p className="text-caption text-text-muted">{t('knowledge.only_read')}</p>
     </section>
   );
@@ -56,10 +61,10 @@ function Reading({ adding: { name, file, files } }: { adding: KnowledgeAdding })
   );
 }
 
-function DocumentRow({ source: { id, name, size, error, reason_vi }, onDrop }: { source: Source; onDrop: () => void }) {
+function DocumentRow({ source: { id, name, size, error, reason_vi, old }, onDrop }: { source: Source; onDrop: () => void }) {
   const { busy, run } = useAction();
   return (
-    <ListRow icon={<FileBadge name={name} />} tone="muted" title={name} detail={error ? reason_vi || t('knowledge.unread') : formatBytes(size)}>
+    <ListRow icon={<FileBadge name={name} />} tone="muted" title={name} detail={error ? reason_vi || t('knowledge.unread') : [formatBytes(size), old && t('knowledge.add_again')].filter(Boolean).join(' · ')}>
       <StateIcon icon={error ? TriangleAlert : Check} tone={error ? 'bad' : 'ready'} label={t(error ? 'knowledge.unread' : 'knowledge.read')} />
       <IconButton size="sm" icon={ExternalLink} label={t('knowledge.open_name', { name })} data-tip={t('knowledge.open')} disabled={busy} onClick={() => void run(async () => void (await unwrap(KnowledgeService.Open(id), false)))} />
       <IconButton size="sm" icon={X} label={t('knowledge.drop_name', { name })} data-tip={t('knowledge.drop')} onClick={onDrop} />

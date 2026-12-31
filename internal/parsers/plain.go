@@ -90,7 +90,7 @@ func (r *lineReader) read(n *node) {
 		return
 	}
 	if x := r.part.paragraph(n, false); x != nil {
-		text := map[Kind]string{Heading: "# ", ListItem: "- "}[x.kind]
+		text := map[Kind]string{Heading: strings.Repeat("#", x.level) + " ", ListItem: "- "}[x.kind]
 		for _, piece := range x.block {
 			text += piece.Text
 		}

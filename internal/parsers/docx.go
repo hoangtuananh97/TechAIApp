@@ -107,6 +107,17 @@ func openDOCX(b []byte, l Limits) (*docxFile, error) {
 	if len(d.parts) == 0 {
 		return nil, &Error{Code: CodeDamaged}
 	}
+	const styles = "word/styles.xml" // every program puts them there; a file is read without them too
+	if byName[styles] != nil {
+		if raw, err := unpack(styles); err == nil {
+			if root, err := readXML(raw, l.Depth); err == nil {
+				levels := headingStyles(root)
+				for _, p := range d.parts {
+					p.styles = levels
+				}
+			}
+		}
+	}
 	return d, nil
 }
 

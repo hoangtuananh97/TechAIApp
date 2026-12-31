@@ -134,6 +134,7 @@ type Core struct {
 
 	fetching             func()         // ends the downloads and waits for them
 	hasten               func()         // fetches the faster engine for an NVIDIA card in the background, when it is time for that
+	renewing             func()         // ends the work on documents of an earlier version and waits for it
 	trying               sync.WaitGroup // first runs of a model with an engine of its own, and unpacking
 	pictureKit, voiceKit *unpacker
 }
@@ -300,6 +301,9 @@ func (c *Core) release() {
 	}
 	if c.ear != nil {
 		c.ear.Close()
+	}
+	if c.renewing != nil {
+		c.renewing() // tells the one below
 	}
 	c.closeMeaning()
 	if c.engines != nil {

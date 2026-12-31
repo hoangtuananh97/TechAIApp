@@ -5,6 +5,7 @@ import (
 	"net/url"
 	"regexp"
 	"strings"
+	"unicode/utf8"
 
 	"golang.org/x/net/html"
 	"golang.org/x/net/html/atom"
@@ -45,9 +46,12 @@ func readHTML(file []byte, l Limits) (string, error) {
 	return strings.TrimSpace(p.b.String()), nil
 }
 
+var namesCharset = regexp.MustCompile(`(?i)<meta[^>]+charset`)
+
 // pageText follows the encoding that the page names, else it is found out as for a plain text.
 func pageText(file []byte) (string, error) {
-	if e, name, sure := charset.DetermineEncoding(file[:min(len(file), 1024)], "text/html"); sure && name != "utf-8" && !strings.HasPrefix(name, "utf-16") {
+	head := file[:min(len(file), 1024)]
+	if e, name, _ := charset.DetermineEncoding(head, "text/html"); namesCharset.Match(head) && !utf8.Valid(file) && name != "utf-8" && !strings.HasPrefix(name, "utf-16") {
 		if out, err := e.NewDecoder().Bytes(file); err == nil {
 			return string(out), nil
 		}

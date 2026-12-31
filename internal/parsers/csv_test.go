@@ -19,7 +19,7 @@ func TestALongTableIsToldAndNotGiven(t *testing.T) {
 		fmt.Fprintf(&b, "%02d/11/2026;%s;1.%03d.000;%s\n", i%30+1, []string{"An", "Bình"}[i%2], i%1000, note)
 	}
 	b.WriteString("Tổng cộng;;999.999.999.999;\n")
-	got, err := readCSV([]byte(b.String()))
+	got, err := readCSV([]byte(b.String()), DefaultLimits)
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -34,6 +34,25 @@ func TestALongTableIsToldAndNotGiven(t *testing.T) {
 	}
 }
 
+// Who looks through a table piece by piece wants all of it, but no more than the limits allow.
+func TestAllRowsOfALongTable(t *testing.T) {
+	table := []byte("Mã,Tên\n" + strings.Repeat("A1,ghế gỗ\n", 2000) + "B9,bàn cuối\n")
+	w := worker("worker")
+	w.Limits.AllRows = true
+	if got, err := w.Plain(t.Context(), CSVTable, table); err != nil || !strings.Contains(got, "2002 | B9 | bàn cuối") {
+		t.Error(err, len(got))
+	}
+	w.Limits.Text = 10_000
+	if _, err := w.Plain(t.Context(), CSVTable, table); code(err) != CodeBlocks {
+		t.Error(err)
+	}
+	w = worker("worker") // one wide row makes all the others wide
+	w.Limits.AllRows, w.Limits.Memory = true, 64<<20
+	if _, err := w.Plain(t.Context(), CSVTable, []byte(strings.Repeat("a,", 200)+"\n"+strings.Repeat("b\n", 400_000))); code(err) != CodeMemory {
+		t.Error(err)
+	}
+}
+
 func TestSmallAndOddTables(t *testing.T) {
 	for _, c := range []struct{ name, csv, want string }{
 		{"all rows", "Mã,Tên\n0901,ghế\n0902,\"bàn, tủ\"\n", "Toàn bộ các hàng:\ndòng | Mã | Tên\n2 | 0901 | ghế\n3 | 0902 | bàn, tủ"},
@@ -44,7 +63,7 @@ func TestSmallAndOddTables(t *testing.T) {
 		{"only a head", "a,b\n", "Bảng có 0 hàng"},
 		{"empty", " \n", ""},
 	} {
-		got, err := readCSV([]byte(c.csv))
+		got, err := readCSV([]byte(c.csv), DefaultLimits)
 		if err != nil || !strings.Contains(got, c.want) || c.want == "" && got != "" {
 			t.Errorf("%s: %v\n%s", c.name, err, got)
 		}

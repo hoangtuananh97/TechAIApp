@@ -34,7 +34,7 @@ const piecesOfAPage = 3 // about 2500 letters
 
 // Added is what became of the chosen documents.
 type Added struct {
-	Sources []knowledge.Source `json:"sources"` // also those that could not be read, with the reason
+	Sources []knowledge.Source `json:"sources"` // also those that could not be read, with the reason. One without an ID could not even be opened and is not in the set
 	Known   []string           `json:"known"`   // names of those that were in the set already
 }
 
@@ -43,6 +43,7 @@ func (c *Core) openKnowledge() error {
 	if err != nil {
 		return err
 	}
+	worker.Limits.HTML, worker.Limits.AllRows = worker.Limits.Text, true // others get a long web page or table cut for a model; here it is looked through piece by piece
 	c.library = knowledge.New(c.store.DB, worker)
 	c.library.Limits = func() knowledge.Limits {
 		return knowledge.Limits{
@@ -50,7 +51,28 @@ func (c *Core) openKnowledge() error {
 			SetPieces: c.settings.Int("knowledge.set_pieces"), Vectors: c.settings.Int("knowledge.vectors"),
 		}
 	}
-	return c.openMeaning()
+	if err := c.openMeaning(); err != nil {
+		return err
+	}
+	c.renewKnowledge()
+	return nil
+}
+
+// renewKnowledge brings documents up to date that an earlier version of the app read. It goes on in the background until renewing is called.
+func (c *Core) renewKnowledge() {
+	ctx, stop := context.WithCancel(context.Background())
+	done := make(chan struct{})
+	c.renewing = func() { stop(); <-done }
+	go func() {
+		defer close(done)
+		err := c.library.Renew(ctx, picked, func(set string) {
+			c.preparer.Load().Wake()
+			c.emit("knowledge.changed", map[string]string{"set": set})
+		})
+		if err != nil && ctx.Err() == nil {
+			c.log.Fail("knowledge.not_renewed")
+		}
+	}()
 }
 
 func moved[T any](c *Core, set string, r Result[T]) Result[T] {
@@ -134,8 +156,10 @@ func (s *KnowledgeService) AddFiles(ctx context.Context, set string) Result[*Add
 			name := filepath.Base(p)
 			c.emit("knowledge.adding", KnowledgeAdding{set, name, i + 1, len(paths)})
 			body, err := picked(p, c.library.Limits().File)
-			if err != nil {
-				return out, err
+			if err != nil { // the others are read all the same
+				why := failure(err)
+				out.Sources = append(out.Sources, knowledge.Source{Name: name, Error: why.Code, Reason: why.Message})
+				continue
 			}
 			one, err := c.library.Add(ctx, set, name, p, body)
 			switch {

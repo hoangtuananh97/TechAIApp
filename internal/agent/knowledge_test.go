@@ -78,3 +78,11 @@ func TestKnowledgeNeedsNoFolder(t *testing.T) {
 		t.Error(s)
 	}
 }
+
+func TestTheLastHeadingOfALongPlaceIsNamed(t *testing.T) {
+	tools := Bare()
+	tools.Know(knowing(Piece{ID: 1, Name: "noi-quy.docx", Place: strings.Repeat("Chương dài ", 8) + "› Giờ mở cửa", Text: "Mở từ 9 giờ."}))
+	if s, said := tools.look(t.Context(), `{"query":"giờ"}`); !strings.Contains(said, "› Giờ mở cửa") || !strings.Contains(s.Detail, "› Giờ mở cửa") {
+		t.Errorf("%q\n%s", s.Detail, said)
+	}
+}

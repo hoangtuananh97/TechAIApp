@@ -2,7 +2,7 @@
 // The states of the knowledge sets for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { sendEvent } from './fake-chats.mjs';
 import { modelsView } from './fake-models.mjs';
-import { ASKED, fakeKnowledge, LONG_SET, REPLIES, UNREAD } from './fake-knowledge.mjs';
+import { ALIKE, ALIKE_SEVERAL, ASKED, fakeKnowledge, LONG_SET, REPLIES, UNREAD } from './fake-knowledge.mjs';
 
 const know = (more) => ({ knowledge: fakeKnowledge(more) });
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -72,6 +72,23 @@ export const KNOWLEDGE_VIEWS = [
     await add(page);
     await page.getByRole('status').filter({ hasText: 'Đã thêm' }).waitFor();
   })],
+  ['knowledge-alike', know({ added: ALIKE }), then(enter(), (page) => add(page))],
+  ['knowledge-alike-several', know({ added: ALIKE_SEVERAL }), then(enter(), (page) => add(page))],
+  ['knowledge-alike-replaced', know({ added: ALIKE }), then(enter(), async (page) => {
+    await add(page);
+    await button(page, 'Thay bản cũ').click();
+    await page.getByRole('status').filter({ hasText: 'Đã thay' }).waitFor();
+  })],
+  ['knowledge-many-sources', know({ sources: { kho: Array.from({ length: 6 }, (_, i) => fakeKnowledge().sources.kho.map((one) => ({ ...one, id: `${one.id}-${i}` }))).flat() } }), then(enter(), async (page) => {
+    const last = button(page, /^Bỏ/).last();
+    const list = page.locator('main .overflow-y-auto .overflow-y-auto');
+    await list.hover();
+    await page.mouse.wheel(0, 5000);
+    await page.waitForFunction((e) => e.scrollTop > 0 && e.scrollTop + e.clientHeight >= e.scrollHeight - 1, await list.elementHandle());
+    if (await page.locator('main > .overflow-y-auto').evaluate((e) => e.scrollHeight > e.clientHeight)) throw new Error('the page scrolls as well as the list');
+    await last.waitFor();
+  })],
+  ['knowledge-old-source', know({ sources: { kho: fakeKnowledge().sources.kho.map((one, i) => ({ ...one, old: i < 2 })) } }), enter()],
   ['knowledge-asking', { ...know(), never: ['KnowledgeService.Ask'] }, ask()],
   ['knowledge-stopped', { ...know(), never: ['KnowledgeService.Ask'] }, then(ask(), (page) => button(page, 'Dừng trả lời').click())],
   ['knowledge-answer', know(), ask()],

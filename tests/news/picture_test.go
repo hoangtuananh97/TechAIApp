@@ -4,8 +4,10 @@ import (
 	"bytes"
 	"context"
 	"errors"
+	"fmt"
 	"image"
 	"image/png"
+	"strings"
 	"sync"
 	"testing"
 	"time"
@@ -24,9 +26,14 @@ type gallery struct {
 	opened []string
 	body   []byte
 	err    error
+	stuck  bool // no answer comes until the time is up
 }
 
-func (g *gallery) read(_ context.Context, a netgate.Address) ([]byte, error) {
+func (g *gallery) read(ctx context.Context, a netgate.Address) ([]byte, error) {
+	if g.stuck {
+		<-ctx.Done()
+		return nil, netgate.ErrTimeout
+	}
 	g.mu.Lock()
 	defer g.mu.Unlock()
 	g.opened = append(g.opened, a.URL)
@@ -99,5 +106,41 @@ func TestNoPictureFromABlockedWebsite(t *testing.T) {
 	}
 	if _, err := d.Picture(t.Context(), d.view(news.Filter{}).Items[0].ID); !errors.Is(err, news.ErrBlocked) || len(g.opened) != 0 {
 		t.Error(err, g.opened)
+	}
+}
+
+func TestAPictureServerThatNeverAnswers(t *testing.T) {
+	d, g := withGallery(t)
+	ids := []int64{}
+	for i := range 3 {
+		d.net.pages["https://bao.vn/rss"] = feed(article{fmt.Sprint("Tin chậm ", i), fmt.Sprint("https://bao.vn/cham-", i), ago(time.Minute), `<![CDATA[<img src="https://cham.vn/1.jpg">]]>`})
+		d.update()
+	}
+	for _, i := range d.view(news.Filter{}).Items {
+		if strings.HasPrefix(i.Title, "Tin chậm") {
+			ids = append(ids, i.ID)
+		}
+	}
+	kept := d.view(news.Filter{}).Items[len(ids)].ID
+	if _, err := d.Picture(t.Context(), kept); err != nil || len(ids) != 3 {
+		t.Fatal(err, ids)
+	}
+	g.stuck = true
+	var all sync.WaitGroup
+	for _, id := range ids {
+		all.Go(func() {
+			if _, err := d.Picture(t.Context(), id); !errors.Is(err, netgate.ErrTimeout) {
+				t.Error(err)
+			}
+		})
+	}
+	time.Sleep(50 * time.Millisecond)
+	began := time.Now()
+	if b, err := d.Picture(t.Context(), kept); err != nil || len(b) == 0 || time.Since(began) > time.Second {
+		t.Error("one that is here already had to wait", err, time.Since(began))
+	}
+	all.Wait()
+	if !d.view(news.Filter{}).Items[0].Picture {
+		t.Error("it is not tried again")
 	}
 }

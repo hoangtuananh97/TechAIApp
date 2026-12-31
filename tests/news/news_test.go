@@ -117,7 +117,7 @@ func openWith(t *testing.T, model llm.Source, picture func(context.Context, netg
 	d.web = web.New(s.DB, d.net, func() string { return "auto" }, "test")
 	d.Desk = news.New(s.DB, d.web, worker, news.Options{
 		KeepDays: func() int { return d.keep }, Now: func() time.Time { return d.now },
-		Zone: func() *time.Location { return time.FixedZone("", 9*3600) }, Model: model, Picture: picture,
+		Zone: func() *time.Location { return time.FixedZone("", 9*3600) }, Model: model, Picture: picture, PictureTime: time.Second,
 	})
 	return d
 }

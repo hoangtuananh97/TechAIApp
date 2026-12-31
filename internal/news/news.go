@@ -41,6 +41,8 @@ type Options struct {
 	Zone     func() *time.Location // of the person
 	Model    llm.Source
 	Picture  func(context.Context, netgate.Address) ([]byte, error) // gets a picture
+	// PictureTime is how long a picture may take; 0 stands for 15 seconds.
+	PictureTime time.Duration
 }
 
 // Desk is safe for use from several goroutines.

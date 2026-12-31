@@ -1,25 +1,24 @@
 package news
 
 import (
+	"cmp"
 	"context"
 	"database/sql"
 	"errors"
+	"time"
 
 	"localai/internal/netgate"
 	"localai/internal/web"
 )
 
-const picturesAtOnce = 3 // a large one needs a lot of memory while it is made small
+const (
+	picturesAtOnce = 3 // a large one needs a lot of memory while it is made small
+	pictureTime    = 15 * time.Second
+)
 
 // Picture returns the picture of an article as a small JPEG. It is fetched the first time somebody looks at it, and kept as long as the article.
 // Newspapers keep their pictures at an address of their own, so only what the person blocked is left out.
 func (d *Desk) Picture(ctx context.Context, item int64) ([]byte, error) {
-	select {
-	case d.pictures <- struct{}{}:
-		defer func() { <-d.pictures }()
-	case <-ctx.Done():
-		return nil, ctx.Err()
-	}
 	var address string
 	var small []byte
 	err := d.db.QueryRowContext(ctx, `SELECT i.picture, p.jpeg FROM news_item i LEFT JOIN news_picture p ON p.item = i.id WHERE i.id = ? AND i.picture <> ''`, item).Scan(&address, &small)
@@ -38,7 +37,15 @@ func (d *Desk) Picture(ctx context.Context, item int64) ([]byte, error) {
 	} else if verdict == web.Blocked {
 		return nil, ErrBlocked
 	}
-	file, err := d.o.Picture(ctx, a)
+	select {
+	case d.pictures <- struct{}{}:
+		defer func() { <-d.pictures }()
+	case <-ctx.Done():
+		return nil, ctx.Err()
+	}
+	soon, cancel := context.WithTimeout(ctx, cmp.Or(d.o.PictureTime, pictureTime)) // a server that never ends would keep others waiting
+	file, err := d.o.Picture(soon, a)
+	cancel()
 	if err == nil {
 		small, err = d.worker.Thumb(ctx, file)
 	}

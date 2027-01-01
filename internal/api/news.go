@@ -13,9 +13,10 @@ import (
 )
 
 const (
-	firstNews = 40 * time.Second // after the start, when the app has done its own work
-	nextNews  = 5 * time.Minute  // how often it is checked whether an update is due; most of the time none is
-	mostShown = 1000
+	firstNews  = 40 * time.Second // after the start, when the app has done its own work
+	nextNews   = 5 * time.Minute  // how often it is checked whether an update is due; most of the time none is
+	mostShown  = 1000
+	reviewStep = 5 // articles the model looks at before the list is shown in its new order
 )
 
 // NewsService follows websites and topics for the person. An article is only ever named by its number.
@@ -226,12 +227,12 @@ func (s *NewsService) Summarize(ctx context.Context, item int64) Result[news.Sum
 // Review lets the model look at articles of a list that it has not seen yet, which changes their labels and their order. Cancelling the call stops it;
 // what is done stays.
 func (s *NewsService) Review(ctx context.Context, f news.Filter, p news.Period) Result[news.Reviewed] {
-	return with(s.core, "Review", func() (news.Reviewed, error) {
+	r := with(s.core, "Review", func() (news.Reviewed, error) {
 		ctx, stop := s.core.whileNews(ctx)
 		defer stop()
 		out, err := s.core.news.Review(ctx, f, p, func(done, of int) {
 			s.core.emit("news.review", NewsReview{done, of})
-			if done > 0 {
+			if done > 0 && done < of && done%reviewStep == 0 {
 				s.core.emit("news.changed", nil)
 			}
 		})
@@ -240,6 +241,8 @@ func (s *NewsService) Review(ctx context.Context, f news.Filter, p news.Period) 
 		}
 		return out, err
 	})
+	s.core.emit("news.changed", nil) // also after a stop: what was done by then counts
+	return r
 }
 
 // Picture returns the picture of an article as an address that the page can show. The page asks when the person looks at the article.

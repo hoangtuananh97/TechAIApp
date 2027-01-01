@@ -160,7 +160,7 @@ func TestTheModelLooksAtTheNews(t *testing.T) {
 		t.Fatalf("%+v", r)
 	}
 	c.Models.(*llmtest.Model).Reply = func(llm.Request) (string, error) {
-		return `{"tin1":{"kind":"guide","words":"tin","level":"unclear"}}`, nil
+		return `{"kind":"guide","words":"tin 1","level":"unclear"}`, nil
 	}
 	d.events = nil
 	if r := s.Review(t.Context(), news.Filter{}, news.Day); !r.OK || r.Data != (news.Reviewed{Read: 1, Changed: 1}) {
@@ -171,7 +171,8 @@ func TestTheModelLooksAtTheNews(t *testing.T) {
 	}
 	ctx, stop := context.WithCancel(t.Context())
 	stop()
-	if r := s.Review(ctx, news.Filter{}, news.Day); r.OK || r.Error.Code != "stopped" {
+	d.events = nil
+	if r := s.Review(ctx, news.Filter{}, news.Day); r.OK || r.Error.Code != "stopped" || !slices.Contains(d.events, "news.changed") {
 		t.Errorf("%+v", r)
 	}
 }

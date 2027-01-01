@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"unicode/utf8"
 
 	"localai/internal/lang"
 	"localai/internal/llm"
@@ -17,10 +18,10 @@ import (
 
 const (
 	mostReviewed = 20  // articles each time the person asks
-	inOneAsk     = 5   // articles in one question
 	mostIntro    = 500 // letters of an introduction
 	mostWords    = 80  // letters the model may copy
-	reviewTokens = 90  // for each article
+	leastWords   = 5   // letters; less stands in any article
+	reviewTokens = 90
 )
 
 // ErrNoReview means that no answer of the model could be used.
@@ -78,30 +79,23 @@ func (d *Desk) Review(ctx context.Context, f Filter, p Period, after func(done, 
 	}
 	defer release()
 	after(0, len(items))
-	done := 0
-	for some := range slices.Chunk(items, inOneAsk) {
-		said, err := ask(ctx, m, some)
+	for n, was := range items {
+		said, err := ask(ctx, m, was)
 		if err != nil {
 			return out, err
 		}
-		for n, r := range said {
-			b, err := json.Marshal(r)
-			if err != nil {
+		if said != "" {
+			if _, err := d.db.ExecContext(ctx, `UPDATE news_item SET review_json = ? WHERE id = ?`, said, was.ID); err != nil {
 				return out, err
 			}
-			if _, err := d.db.ExecContext(ctx, `UPDATE news_item SET review_json = ? WHERE id = ?`, string(b), some[n].ID); err != nil {
-				return out, err
-			}
-			was := some[n]
 			now := was
-			now.review(string(b))
+			now.review(said)
 			out.Read++
 			if now.Grade.Level != was.Grade.Level || now.slight != was.slight {
 				out.Changed++
 			}
 		}
-		done += len(some)
-		after(done, len(items))
+		after(n+1, len(items))
 	}
 	if out.Read == 0 {
 		return out, ErrNoReview
@@ -124,50 +118,26 @@ func toReview(items []Item) []Item {
 	return first(slices.Concat(open, rest), mostReviewed)
 }
 
-// ask returns the answers by the place of the article. One that could not be read is left out.
-func ask(ctx context.Context, m llm.Model, items []Item) (map[int]review, error) {
-	var list, props, names []string
-	for n, i := range items {
-		name := fmt.Sprintf("tin%d", n+1)
-		safe := strings.NewReplacer("<tin", "< tin", "</tin", "< /tin")
-		list = append(list, fmt.Sprintf("<%s>\n%s\n%s\n</%s>", name, safe.Replace(i.Title), safe.Replace(upTo(i.About, mostIntro)), name))
-		names = append(names, fmt.Sprintf("%q", name))
-		// Written by hand, because the model answers in the order of the properties: first what it read, then how serious that is.
-		props = append(props, fmt.Sprintf(`%q:{"type":"object","properties":{"kind":{"enum":["incident","flaw","news","guide","roundup","ad"]},"words":{"type":"string","maxLength":%d},"level":{"enum":["critical","high","medium","unclear"]}},"required":["kind","words","level"],"additionalProperties":false}`, name, mostWords))
-	}
-	r := llm.Request{
-		MaxTokens: reviewTokens * len(items),
-		Schema:    json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{%s},"required":[%s],"additionalProperties":false}`, strings.Join(props, ","), strings.Join(names, ","))),
-		Messages:  []llm.Message{{Role: "system", Content: lang.T(reviewRules)}, {Role: "user", Content: strings.Join(list, "\n")}},
-	}
-	out := map[int]review{}
-	a, err := m.Generate(ctx, r, nil)
-	if errors.Is(err, llm.ErrTooLong) && len(items) > 1 {
-		half := len(items) / 2
-		for from, part := range map[int][]Item{0: items[:half], half: items[half:]} {
-			said, err := ask(ctx, m, part)
-			if err != nil {
-				return nil, err
-			}
-			for n, one := range said {
-				out[from+n] = one
-			}
-		}
-		return out, nil
-	}
+// The model answers in the order of the properties: first what it read, then how serious that is.
+var reviewSchema = json.RawMessage(fmt.Sprintf(`{"type":"object","properties":{"kind":{"enum":["incident","flaw","news","guide","roundup","ad"]},"words":{"type":"string","maxLength":%d},"level":{"enum":["critical","high","medium","unclear"]}},"required":["kind","words","level"],"additionalProperties":false}`, mostWords))
+
+// ask returns the answer about an article, or nothing when it cannot be read. Each article is a question of its own, so what a website writes
+// cannot change what is said about the article of another one.
+func ask(ctx context.Context, m llm.Model, i Item) (string, error) {
+	safe := strings.NewReplacer("<", "‹", ">", "›") // nothing in it ends the frame
+	a, err := m.Generate(ctx, llm.Request{
+		MaxTokens: reviewTokens, Schema: reviewSchema,
+		Messages: []llm.Message{{Role: "system", Content: lang.T(reviewRules)}, {Role: "user", Content: "<tin>\n" + safe.Replace(i.Title+"\n"+upTo(i.About, mostIntro)) + "\n</tin>"}},
+	}, nil)
 	if err != nil {
-		return nil, err
+		return "", err
 	}
-	said := map[string]review{}
+	var said review
 	if json.Unmarshal([]byte(a.Text), &said) != nil {
-		return out, nil
+		return "", nil
 	}
-	for n := range items {
-		if one, ok := said[fmt.Sprintf("tin%d", n+1)]; ok {
-			out[n] = one
-		}
-	}
-	return out, nil
+	b, err := json.Marshal(said)
+	return string(b), err
 }
 
 // review puts what the model said about an article into it, as far as that can be trusted: the words have to stand in the article, a score in the
@@ -178,8 +148,8 @@ func (i *Item) review(kept string) {
 		return
 	}
 	i.reviewed = true
-	words := strings.TrimSpace(textOf(r.Words).small)
-	if words == "" || !strings.Contains(textOf(i.Title+"\n"+i.About).small, words) || i.Grade.Score > 0 {
+	words := textOf(r.Words).small // whole words: there is a space around each
+	if utf8.RuneCountInString(strings.TrimSpace(words)) < leastWords || !strings.Contains(textOf(i.Title+"\n"+i.About).small, words) || i.Grade.Score > 0 {
 		return
 	}
 	was := i.Grade.Level.step()

@@ -13,13 +13,14 @@ import (
 )
 
 const (
-	firstNews = 40 * time.Second // after the start, when the app has done its own work
-	nextNews  = 5 * time.Minute  // how often it is checked whether an update is due; most of the time none is
-	mostShown = 1000
+	firstNews  = 40 * time.Second // after the start, when the app has done its own work
+	nextNews   = 5 * time.Minute  // how often it is checked whether an update is due; most of the time none is
+	mostShown  = 1000
+	reviewStep = 5 // articles the model looks at before the list is shown in its new order
 )
 
 // NewsService follows websites and topics for the person. An article is only ever named by its number.
-// Events: news.changed when there is something else to show, news.state when an update begins or ends.
+// Events: news.changed when there is something else to show, news.state when an update begins or ends, news.review while the model looks at articles.
 type NewsService struct{ core *Core }
 
 func NewNewsService(c *Core) *NewsService { return &NewsService{c} }
@@ -27,6 +28,12 @@ func NewNewsService(c *Core) *NewsService { return &NewsService{c} }
 // NewsState says whether an update runs.
 type NewsState struct {
 	Working bool `json:"working"`
+}
+
+// NewsReview says how many articles the model has looked at.
+type NewsReview struct {
+	Done int `json:"done"`
+	Of   int `json:"of"`
 }
 
 // NewsView is all that the page shows.
@@ -129,10 +136,10 @@ func (c *Core) updateNews(ctx context.Context) error {
 	return err
 }
 
-// View returns the newest articles of a website or a topic, or of all when both are 0.
-func (s *NewsService) View(ctx context.Context, f news.Filter, most int) Result[NewsView] {
+// View returns the most important articles of a time, of a website or a topic, or of all when both are 0.
+func (s *NewsService) View(ctx context.Context, f news.Filter, p news.Period, most int) Result[NewsView] {
 	return with(s.core, "View", func() (NewsView, error) {
-		v, err := s.core.news.View(ctx, f, min(max(most, 1), mostShown))
+		v, err := s.core.news.Top(ctx, f, p, min(max(most, 1), mostShown))
 		for i, one := range v.Sites {
 			if one.Moved != "" {
 				v.Sites[i].Reason = lang.T("Trang này đã chuyển sang %s. App dừng lại để hỏi bạn.", one.Moved)
@@ -214,6 +221,27 @@ func (s *NewsService) Summarize(ctx context.Context, item int64) Result[news.Sum
 		return out, err
 	})
 	s.core.emit("news.changed", nil) // it counts as seen, whatever came out
+	return r
+}
+
+// Review lets the model look at articles of a list that it has not seen yet, which changes their labels and their order. Cancelling the call stops it;
+// what is done stays.
+func (s *NewsService) Review(ctx context.Context, f news.Filter, p news.Period) Result[news.Reviewed] {
+	r := with(s.core, "Review", func() (news.Reviewed, error) {
+		ctx, stop := s.core.whileNews(ctx)
+		defer stop()
+		out, err := s.core.news.Review(ctx, f, p, func(done, of int) {
+			s.core.emit("news.review", NewsReview{done, of})
+			if done > 0 && done < of && done%reviewStep == 0 {
+				s.core.emit("news.changed", nil)
+			}
+		})
+		if ctx.Err() != nil {
+			err = context.Canceled
+		}
+		return out, err
+	})
+	s.core.emit("news.changed", nil) // also after a stop: what was done by then counts
 	return r
 }
 

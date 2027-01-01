@@ -15,6 +15,7 @@ import (
 	"time"
 
 	"localai/internal/clock"
+	"localai/internal/llm"
 	"localai/internal/llm/llmtest"
 	"localai/internal/netgate"
 	"localai/internal/news"
@@ -95,7 +96,7 @@ func TestNewsOnlyGoOnlineWhenThePersonWantsIt(t *testing.T) {
 	if n := net.times(); n != 2 {
 		t.Errorf("%d requests", n)
 	}
-	v := s.View(t.Context(), news.Filter{}, 50)
+	v := s.View(t.Context(), news.Filter{}, news.Day, 50)
 	if !v.OK || v.Data.Unseen != 0 && v.Data.Unseen != 1 || v.Data.Working || v.Data.UpdatedAt == nil {
 		t.Errorf("%+v", v)
 	}
@@ -129,7 +130,7 @@ func TestArticlesOpenByTheirNumber(t *testing.T) {
 	if r := s.SaveTopic(t.Context(), 0, "Tin", ""); !r.OK {
 		t.Fatalf("%+v", r)
 	}
-	item := s.View(t.Context(), news.Filter{}, 50).Data.Items[0]
+	item := s.View(t.Context(), news.Filter{}, news.Day, 50).Data.Items[0]
 	if r := s.Open(t.Context(), item.ID); !r.OK || !strings.HasPrefix(d.opened, "https://b.vn/") {
 		t.Errorf("%+v %s", r, d.opened)
 	}
@@ -141,7 +142,7 @@ func TestArticlesOpenByTheirNumber(t *testing.T) {
 	if r := s.Update(t.Context()); !r.OK {
 		t.Fatalf("%+v", r)
 	}
-	site := s.View(t.Context(), news.Filter{}, 50).Data.Sites[0]
+	site := s.View(t.Context(), news.Filter{}, news.Day, 50).Data.Sites[0]
 	if site.Moved != "c.vn" || !strings.Contains(site.Reason, "c.vn") {
 		t.Errorf("%+v", site)
 	}
@@ -150,6 +151,29 @@ func TestArticlesOpenByTheirNumber(t *testing.T) {
 	}
 	if !slices.Contains(d.events, "news.changed") || !slices.Contains(d.events, "news.state") {
 		t.Error(d.events)
+	}
+}
+
+func TestTheModelLooksAtTheNews(t *testing.T) {
+	c, s, d, _, _ := withNews(t)
+	if r := s.Follow(t.Context(), "https://a.vn/rss", false, nil); !r.OK {
+		t.Fatalf("%+v", r)
+	}
+	c.Models.(*llmtest.Model).Reply = func(llm.Request) (string, error) {
+		return `{"kind":"guide","words":"tin 1","level":"unclear"}`, nil
+	}
+	d.events = nil
+	if r := s.Review(t.Context(), news.Filter{}, news.Day); !r.OK || r.Data != (news.Reviewed{Read: 1, Changed: 1}) {
+		t.Errorf("%+v", r)
+	}
+	if got := strings.Join(d.events, " "); got != "news.review news.review news.changed" {
+		t.Error(got)
+	}
+	ctx, stop := context.WithCancel(t.Context())
+	stop()
+	d.events = nil
+	if r := s.Review(ctx, news.Filter{}, news.Day); r.OK || r.Error.Code != "stopped" || !slices.Contains(d.events, "news.changed") {
+		t.Errorf("%+v", r)
 	}
 }
 
@@ -200,7 +224,7 @@ func TestPicturesCanBeSwitchedOff(t *testing.T) {
 	if _, err := c.store.DB.Exec(`UPDATE news_item SET picture = 'https://anh.vn/1.png'`); err != nil {
 		t.Fatal(err)
 	}
-	item := s.View(t.Context(), news.Filter{}, 50).Data.Items[0]
+	item := s.View(t.Context(), news.Filter{}, news.Day, 50).Data.Items[0]
 	set := func(on string) {
 		if err := c.settings.Set(t.Context(), "news.pictures", []byte(on)); err != nil {
 			t.Fatal(err)

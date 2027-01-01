@@ -34,6 +34,17 @@ func textOf(s string) text {
 	return text{typed, marks.Replace(strings.ToLower(typed)), parsers.Fold(typed)}
 }
 
+// wordsOf gives the different words of a text, without numbers and single letters.
+func wordsOf(s string) map[string]bool {
+	out := map[string]bool{}
+	for _, w := range strings.Fields(textOf(s).small) {
+		if utf8.RuneCountInString(w) > 1 && strings.IndexFunc(w, unicode.IsLetter) >= 0 {
+			out[w] = true
+		}
+	}
+	return out
+}
+
 // phrases reads the words of a topic. Without any its name counts.
 func phrases(name, words string) []text {
 	var out []text

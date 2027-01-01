@@ -99,6 +99,7 @@ type AppEvents = {
   'news.changed': null;
   /** An update of all followed websites began or ended. */
   'news.state': { working: boolean };
+  'news.review': { done: number; of: number };
 };
 
 /** useAppEvent runs `handle` when Go sends the event. `handle` must keep its identity between renders. */

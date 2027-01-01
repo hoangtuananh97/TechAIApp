@@ -107,6 +107,11 @@ type Item struct {
 	Sites    []string  `json:"sites"`
 	Topics   []string  `json:"topics"`
 	Summary  *Summary  `json:"summary"`
+	Grade    Grade     `json:"grade"`
+	Also     []Also    `json:"also"` // the same thing on other websites; only when the most important ones come first
+
+	slight   bool // the model called it a guide, a look back or an advertisement
+	reviewed bool // the model was asked about it
 }
 
 // Summary holds the points of an article. Cut: the article was longer than what the model could read.
@@ -157,22 +162,24 @@ type Paper struct {
 	Host string `json:"host"`
 	Tech bool   `json:"tech"` // about technology and science, in English
 	feed string
+
+	security bool // it writes about nothing else
 }
 
 var papers = []Paper{
-	{"VnExpress", "vnexpress.net", false, "https://vnexpress.net/rss/tin-moi-nhat.rss"},
-	{"Tuổi Trẻ", "tuoitre.vn", false, "https://tuoitre.vn/home.rss"},
-	{"Thanh Niên", "thanhnien.vn", false, "https://thanhnien.vn/rss/home.rss"},
-	{"VietNamNet", "vietnamnet.vn", false, "https://vietnamnet.vn/home.rss"},
-	{"The Hacker News", "thehackernews.com", true, "https://feeds.feedburner.com/TheHackersNews"},
-	{"TechCrunch", "techcrunch.com", true, "https://techcrunch.com/feed/"},
-	{"The Verge", "theverge.com", true, "https://www.theverge.com/rss/index.xml"},
-	{"Tom's Hardware", "tomshardware.com", true, "https://www.tomshardware.com/feeds.xml"},
-	{"9to5Mac", "9to5mac.com", true, "https://9to5mac.com/feed/"},
-	{"Electrek", "electrek.co", true, "https://electrek.co/feed/"},
-	{"Space.com", "space.com", true, "https://www.space.com/feeds.xml"},
-	{"ScienceDaily", "sciencedaily.com", true, "https://www.sciencedaily.com/rss/all.xml"},
-	{"Eurogamer", "eurogamer.net", true, "https://www.eurogamer.net/feed"},
+	{Name: "VnExpress", Host: "vnexpress.net", feed: "https://vnexpress.net/rss/tin-moi-nhat.rss"},
+	{Name: "Tuổi Trẻ", Host: "tuoitre.vn", feed: "https://tuoitre.vn/home.rss"},
+	{Name: "Thanh Niên", Host: "thanhnien.vn", feed: "https://thanhnien.vn/rss/home.rss"},
+	{Name: "VietNamNet", Host: "vietnamnet.vn", feed: "https://vietnamnet.vn/home.rss"},
+	{Name: "The Hacker News", Host: "thehackernews.com", Tech: true, feed: "https://feeds.feedburner.com/TheHackersNews", security: true},
+	{Name: "TechCrunch", Host: "techcrunch.com", Tech: true, feed: "https://techcrunch.com/feed/"},
+	{Name: "The Verge", Host: "theverge.com", Tech: true, feed: "https://www.theverge.com/rss/index.xml"},
+	{Name: "Tom's Hardware", Host: "tomshardware.com", Tech: true, feed: "https://www.tomshardware.com/feeds.xml"},
+	{Name: "9to5Mac", Host: "9to5mac.com", Tech: true, feed: "https://9to5mac.com/feed/"},
+	{Name: "Electrek", Host: "electrek.co", Tech: true, feed: "https://electrek.co/feed/"},
+	{Name: "Space.com", Host: "space.com", Tech: true, feed: "https://www.space.com/feeds.xml"},
+	{Name: "ScienceDaily", Host: "sciencedaily.com", Tech: true, feed: "https://www.sciencedaily.com/rss/all.xml"},
+	{Name: "Eurogamer", Host: "eurogamer.net", Tech: true, feed: "https://www.eurogamer.net/feed"},
 }
 
 // Papers returns the newspapers the app knows.

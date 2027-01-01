@@ -2,7 +2,7 @@ import { act, fireEvent, render, screen, waitFor, within } from '@testing-librar
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import { NewsView, SettingsService } from '../../api/localai/internal/api';
 import * as Service from '../../api/localai/internal/api/newsservice';
-import { Filter, Item, Paper, Site, Summary, Topic } from '../../api/localai/internal/news';
+import { Also, Filter, Grade, Item, Level, Paper, Period, Reviewed, Site, Summary, Topic } from '../../api/localai/internal/news';
 import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
 import { OpenModels } from '../../lib/open-models';
@@ -44,7 +44,7 @@ beforeEach(() => {
     disconnect = () => void watched.delete(this.tell);
   });
   view = new NewsView({ sites: [site], topics: [topic], items: [article], unseen: 1, updated_at: new Date().toISOString() });
-  vi.mocked(SettingsService.GetAll).mockImplementation(() => answer({ 'news.every_hours': 3, 'news.keep_days': 14, 'news.pictures': pictures }));
+  vi.mocked(SettingsService.GetAll).mockImplementation(() => answer({ 'news.every_hours': 3, 'news.keep_days': 31, 'news.pictures': pictures }));
   vi.mocked(SettingsService.Set).mockImplementation(() => answer(true));
   vi.mocked(Service.View).mockImplementation(() => answer(view));
   vi.mocked(Service.Papers).mockImplementation(() => Promise.resolve([new Paper({ name: 'VnExpress', host: 'vnexpress.net' }), new Paper({ name: 'Tuổi Trẻ', host: 'tuoitre.vn' })]) as never);
@@ -78,6 +78,85 @@ describe('the list', () => {
     await press('Đánh dấu đã xem hết');
     await waitFor(() => expect(vi.mocked(Service.View).mock.lastCall?.[0]).toEqual(new Filter()));
     expect(screen.queryByRole('button', { name: /^Công nghệ/ })).toBeNull();
+  });
+});
+
+describe('the most important news', () => {
+  it('are those of the day at first, and of the week or month when the person wants them', async () => {
+    await show();
+    await screen.findByRole('list', { name: 'Tin mới' });
+    expect(vi.mocked(Service.View).mock.lastCall?.[1]).toBe(Period.Day);
+    fireEvent.click(screen.getByRole('radio', { name: 'Tuần' }));
+    expect(await screen.findByText('Chọn từ tin hàng đầu của từng ngày trong 7 ngày qua')).toBeTruthy();
+    expect(vi.mocked(Service.View).mock.lastCall?.[1]).toBe(Period.Week);
+    view = new NewsView({ ...view, items: [] });
+    fireEvent.click(screen.getByRole('radio', { name: 'Ngày' }));
+    await press('Xem tháng');
+    expect(vi.mocked(Service.View).mock.lastCall?.[1]).toBe(Period.Month);
+    expect(await screen.findByText('Chưa có tin nào')).toBeTruthy();
+  });
+
+  it.each([
+    [new Grade({ level: Level.Critical, score: 9.8 }), 'Nghiêm trọng', 'Theo điểm nguy hiểm 9,8/10 (CVSS) ghi trong bài'],
+    [new Grade({ level: Level.High, words: 'stole' }), 'Cao', 'App ước tính mức nguy hiểm vì bài có chữ “stole”'],
+    [new Grade({ level: Level.Medium, words: 'malware', by_ai: true }), 'Trung bình', 'AI trên máy ước tính mức nguy hiểm vì bài có chữ “malware”'],
+  ])('say how serious they are, and why: %#', async (grade, label, why) => {
+    view = new NewsView({ ...view, items: [new Item({ ...article, grade })] });
+    await show();
+    expect((await screen.findByText(label)).closest('[data-tip]')?.getAttribute('data-tip')).toBe(why);
+  });
+
+  it('name the other websites that tell the same, and open their articles', async () => {
+    view = new NewsView({ ...view, items: [new Item({ ...article, also: [new Also({ id: 8, site: 'Tuổi Trẻ' }), new Also({ id: 9, site: 'Thanh Niên' })] })] });
+    await show();
+    expect(await screen.findByText('Hot · 3 trang cùng đưa')).toBeTruthy();
+    await press('Mở bài trên Thanh Niên');
+    expect(Service.Open).toHaveBeenCalledWith(9);
+  });
+});
+
+describe('a label', () => {
+  it('says hot only for news that several websites tell and that has no level', async () => {
+    const also = [new Also({ id: 8, site: 'Tuổi Trẻ' })];
+    view = new NewsView({ ...view, items: [new Item({ ...article, also, grade: new Grade({ level: Level.High, words: 'stole' }) }), new Item({ ...article, id: 6, title: 'Một trang' })] });
+    await show();
+    expect(await screen.findByText('2 trang cùng đưa')).toBeTruthy();
+    expect(screen.queryByText(/^Hot/)).toBeNull();
+  });
+});
+
+describe('the model looks at the news', () => {
+  it('of the list that is shown, and says what came out', async () => {
+    vi.mocked(Service.Review).mockImplementation(() => answer(new Reviewed({ read: 20, changed: 4 })));
+    await show();
+    await press(/^Lãi suất$/);
+    await press('Nhờ AI xem lại');
+    expect(Service.Review).toHaveBeenCalledWith(new Filter({ topic: 7 }), Period.Day);
+    expect(await screen.findByText('AI đã xem 20 tin, 4 tin đổi nhãn hoặc thứ tự')).toBeTruthy();
+    vi.mocked(Service.Review).mockImplementation(() => answer(new Reviewed()));
+    await press('Nhờ AI xem lại');
+    expect(await screen.findByText('AI đã xem hết các tin này rồi')).toBeTruthy();
+  });
+
+  it('can be stopped, and no summary is asked for meanwhile', async () => {
+    const cancel = vi.fn();
+    vi.mocked(Service.Review).mockImplementation(() => Object.assign(new Promise(() => {}), { cancel }) as never);
+    await show();
+    await press('Nhờ AI xem lại');
+    expect(((await screen.findByRole('button', { name: 'Tóm tắt' })) as HTMLButtonElement).disabled).toBe(true);
+    await press('Dừng');
+    expect(cancel).toHaveBeenCalled();
+    expect(await screen.findByRole('button', { name: 'Nhờ AI xem lại' })).toBeTruthy();
+    expect(screen.queryByRole('alert')).toBeNull();
+  });
+
+  it('leads to the models when there is none', async () => {
+    vi.mocked(Service.Review).mockImplementation(() => refusal('no_model', 'Bạn chưa có mô hình.'));
+    await show();
+    await press('Nhờ AI xem lại');
+    expect(await screen.findByText('Bạn chưa có mô hình.')).toBeTruthy();
+    await press('Mở trang Mô hình');
+    expect(openModels).toHaveBeenCalled();
   });
 });
 

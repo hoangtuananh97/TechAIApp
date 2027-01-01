@@ -1,6 +1,7 @@
-import { CheckCheck, Newspaper, RefreshCw, SlidersHorizontal, TriangleAlert } from 'lucide-react';
+import { Newspaper, RefreshCw, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { NewsView } from '../../api/localai/internal/api';
+import { Period } from '../../api/localai/internal/news';
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';
 import { Empty } from '../../components/empty';
@@ -10,6 +11,7 @@ import { formatTime } from '../../lib/format';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { FirstSteps } from './first-steps';
+import { NewsBar } from './news-bar';
 import { NewsFilter } from './news-filter';
 import { NewsItem } from './news-item';
 import { useNews, useNewsStore } from './news-context';
@@ -46,6 +48,7 @@ export function NewsPage({ onFollow }: { onFollow: () => void }) {
 function List({ view: { sites, topics, items, more }, onFollow }: { view: NewsView; onFollow: () => void }) {
   const store = useNewsStore();
   const filter = useNews((state) => state.filter);
+  const period = useNews((state) => state.period);
   const { busy, run } = useAction();
   const troubled = sites.filter(({ error }) => error !== '');
   const topic = topics.find(({ id }) => id === filter.topic);
@@ -57,13 +60,13 @@ function List({ view: { sites, topics, items, more }, onFollow }: { view: NewsVi
           {t('news.trouble', { n: String(troubled.length), names: troubled.slice(0, 3).map(({ name }) => name).join(', ') + (troubled.length > 3 ? '…' : '') })}
         </Note>
       )}
-      {items.length === 0 ? (
+      <NewsBar empty={items.length === 0} unseen={items.some(({ seen }) => !seen)} />
+      {items.length === 0 && period !== Period.Month ? (
+        <Empty icon={Newspaper} title={t(period === Period.Week ? 'news.none_week' : 'news.none_day')} text={t('news.none_short_text')} action={<Button onClick={() => void store.choosePeriod(Period.Month)}>{t('news.see_month')}</Button>} />
+      ) : items.length === 0 ? (
         <Empty icon={Newspaper} title={topic ? t('news.none_topic', { name: topic.name }) : t('news.none')} text={t(topic ? 'news.none_topic_text' : 'news.none_text')} action={topic && <Button onClick={onFollow}>{t('news.change_topic')}</Button>} />
       ) : (
         <div>
-          {items.some(({ seen }) => !seen) && (
-            <div className="mb-1 flex justify-end"><Button size="sm" variant="ghost" icon={CheckCheck} onClick={() => void run(store.seenAll)}>{t('news.seen_all')}</Button></div>
-          )}
           <ul aria-label={t('nav.news')} className="rounded-[var(--radius-panel)] border border-border bg-surface-primary px-4 dark:bg-surface-secondary">
             {items.map((item) => <NewsItem key={item.id} item={item} />)}
           </ul>

@@ -73,7 +73,7 @@ func (d *Desk) View(ctx context.Context, f Filter, most int) (View, error) {
 	if err != nil {
 		return v, err
 	}
-	rows, err := d.db.QueryContext(ctx, `SELECT i.id, i.title, i.about, i.host, i.at, i.guessed, i.seen, i.picture <> '', EXISTS (SELECT 1 FROM news_picture p WHERE p.item = i.id), i.summary_json,
+	rows, err := d.db.QueryContext(ctx, `SELECT i.id, i.title, i.about, i.host, i.at, i.guessed, i.seen, i.picture <> '', EXISTS (SELECT 1 FROM news_picture p WHERE p.item = i.id), i.summary_json, i.review_json,
 		(SELECT json_group_array(l.site) FROM news_item_site l WHERE l.item = i.id), (SELECT json_group_array(l.topic) FROM news_item_topic l WHERE l.item = i.id)
 		FROM news_item i WHERE `+chosen+` ORDER BY i.at DESC, i.id LIMIT ?4`, append(d.places(f, v.Sites), most+1)...)
 	if err != nil {
@@ -83,11 +83,12 @@ func (d *Desk) View(ctx context.Context, f Filter, most int) (View, error) {
 	for rows.Next() {
 		var i Item
 		var at int64
-		var summary, sites, topics string
-		if err := rows.Scan(&i.ID, &i.Title, &i.About, &i.Host, &at, &i.Guessed, &i.Seen, &i.Picture, &i.Kept, &summary, &sites, &topics); err != nil {
+		var summary, review, sites, topics string
+		if err := rows.Scan(&i.ID, &i.Title, &i.About, &i.Host, &at, &i.Guessed, &i.Seen, &i.Picture, &i.Kept, &summary, &review, &sites, &topics); err != nil {
 			return v, err
 		}
-		i.At = time.UnixMilli(at)
+		i.At, i.Grade, i.Also = time.UnixMilli(at), gradeOf(i.Host, i.Title, i.About), []Also{}
+		i.review(review)
 		if summary != "" && json.Unmarshal([]byte(summary), &i.Summary) != nil {
 			i.Summary = nil
 		}

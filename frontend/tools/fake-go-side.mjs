@@ -19,7 +19,7 @@ import { chatCalls, fakeChats, LONG_NAME, sendEvent } from './fake-chats.mjs';
 const BRAND = JSON.parse(readFileSync(join(import.meta.dirname, '../../internal/brand/brand.json'), 'utf8'));
 
 // A refusal carries Go's empty value: an empty object for these, null or false for the rest.
-const STRUCTS = new Set(['SystemService.GetAppInfo', 'UpdateService.Check', 'PrivacyService.GetDataSizes', 'PrivacyService.CreateSupportFile', 'PrivacyService.DeleteAllData', 'ChatService.SendMessage', 'ModelsService.GetModels', 'ChatService.RetryAnswer', 'ChatService.ContinueAnswer', 'TranslateService.GetText', 'TranslateService.GetDocument', 'TranslateService.SaveTerm', 'TranscriptService.Get', 'BotsService.SaveBot', 'BotsService.CopyBot', 'BotsService.ResetBuiltIn', 'BotsService.TryBot', 'BotsService.SaveTemplate', 'KnowledgeService.Create', 'KnowledgeService.Ask', 'NewsService.View', 'NewsService.Follow', 'NewsService.Summarize', 'ChatService.GetWeb', 'WebService.GetWebAccess']);
+const STRUCTS = new Set(['SystemService.GetAppInfo', 'UpdateService.Check', 'PrivacyService.GetDataSizes', 'PrivacyService.CreateSupportFile', 'PrivacyService.DeleteAllData', 'ChatService.SendMessage', 'ModelsService.GetModels', 'ChatService.RetryAnswer', 'ChatService.ContinueAnswer', 'TranslateService.GetText', 'TranslateService.GetDocument', 'TranslateService.SaveTerm', 'TranscriptService.Get', 'BotsService.SaveBot', 'BotsService.CopyBot', 'BotsService.ResetBuiltIn', 'BotsService.TryBot', 'BotsService.SaveTemplate', 'KnowledgeService.Create', 'KnowledgeService.Ask', 'NewsService.View', 'NewsService.Follow', 'NewsService.Summarize', 'NewsService.Review', 'ChatService.GetWeb', 'WebService.GetWebAccess']);
 
 /** A person who has been here before: past the first steps, with one model to chat with. */
 export function fakeGoSide({ settings, reports, ...changes } = {}) {
@@ -27,7 +27,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     os: 'darwin',
     problem: null,
     refuse: {}, // call name -> message, or { code, message_vi }
-    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 14, 'news.pictures': true, ...settings },
+    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 31, 'news.pictures': true, ...settings },
     startAtLogin: false,
     picks: true,
     folders: [

@@ -6,6 +6,8 @@ const TONE = {
   plain: 'bg-surface-tertiary text-text-secondary',
   info: 'border border-info/35 bg-surface-primary text-info',
   slow: 'border border-warning/45 bg-surface-primary text-warning-text',
+  hot: 'border border-accent/40 bg-surface-primary text-accent',
+  bad: 'border border-error/45 bg-surface-primary text-error',
   locked: 'border border-locked/35 bg-surface-primary text-locked',
   ready: 'border border-success/35 bg-surface-primary text-success-text',
 };

@@ -8,6 +8,7 @@ export function NewsProvider({ children }: { children: ReactNode }) {
   const [store] = useState(() => new NewsStore());
   useAppEvent('news.changed', store.onChanged);
   useAppEvent('news.state', store.onState);
+  useAppEvent('news.review', store.onReview);
   useEffect(() => void store.load(), [store]);
   return <Context value={store}>{children}</Context>;
 }

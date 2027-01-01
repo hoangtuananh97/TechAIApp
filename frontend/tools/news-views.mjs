@@ -15,6 +15,7 @@ const follow = then(open, async (page) => {
 });
 const none = news({ sites: [], topics: [], items: [], more: false });
 const refused = (code, message_vi) => ({ ...news(), refuse: { 'NewsService.Summarize': { code, message_vi } } });
+const review = then(open, (page) => button(page, 'Nhờ AI xem lại').click());
 const summarize = then(open, (page) => button(page, 'Tóm tắt').first().click());
 
 export const NEWS_VIEWS = [
@@ -33,7 +34,12 @@ export const NEWS_VIEWS = [
   ['news-topic', news(), then(open, (page) => button(page, /^Lãi suất/).click())],
   ['news-topic-none', news({ topics: [{ id: 3, name: 'Bóng đá nữ', words: '', unseen: 0 }] }), then(open, (page) => button(page, /^Bóng đá nữ/).click())],
   ['news-technology', { news: TECHNOLOGY }, then(open, (page) => button(page, /^Công nghệ/).click())],
+  ['news-week', news(), then(open, (page) => page.getByRole('radio', { name: 'Tuần' }).click())],
   ['news-none', news({ items: [], more: false }), open],
+  ['news-none-month', news({ items: [], more: false }), then(open, (page) => button(page, 'Xem tháng').click())],
+  ['news-review-working', { ...news(), never: ['NewsService.Review'] }, then(review, (page) => sendEvent(page, 'news.review', { done: 5, of: 20 }))],
+  ['news-review-done', news(), then(review, (page) => page.getByText('AI đã xem 20 tin, 4 tin đổi nhãn hoặc thứ tự').waitFor())],
+  ['news-review-no-model', { ...news(), refuse: { 'NewsService.Review': { code: 'no_model', message_vi: 'Bạn chưa có mô hình để trò chuyện. Mở trang Mô hình để tải một mô hình.' } } }, review],
   ['news-working', news(), then(open, (page) => sendEvent(page, 'news.state', { working: true }))],
   ['news-trouble', { news: TROUBLE }, open],
   ['news-summary', news(), then(summarize, (page) => page.getByText('Lãi suất cho vay mua nhà chưa thay đổi.').waitFor())],

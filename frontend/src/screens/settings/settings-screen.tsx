@@ -1,9 +1,11 @@
-import { FolderLock, Globe, HardDrive, Info, ShieldCheck, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+// Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
+import { FolderLock, Globe, HardDrive, Info, Newspaper, ShieldCheck, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type ComponentType } from 'react';
 import type { AppInfo } from '../../api/localai/internal/api';
 import { PANEL } from '../../layout/page-panel';
 import { cn, FOCUS } from '../../lib/class-names';
 import { t, type TextKey } from '../../lib/translate';
+import { NewsSettings } from '../news/follow-page';
 import { AboutSection } from './about-section';
 import { DataSection } from './data-section';
 import { FoldersSection } from './folders-section';
@@ -18,6 +20,7 @@ const SECTIONS = [
   { id: 'general', title: 'general.title', icon: SlidersHorizontal, Body: GeneralSection },
   { id: 'folders', title: 'folders.title', icon: FolderLock, Body: FoldersSection },
   { id: 'web', title: 'sites.title', icon: Globe, Body: WebSection },
+  { id: 'news', title: 'nav.news', icon: Newspaper, Body: NewsSettings },
   { id: 'data', title: 'data.title', icon: HardDrive, Body: DataSection },
   { id: 'network', title: 'network.title', icon: ShieldCheck, Body: NetworkSection },
   { id: 'about', title: 'about.title', icon: Info, Body: AboutSection },

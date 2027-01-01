@@ -206,6 +206,8 @@ func (d *Desk) sites(ctx context.Context) ([]Site, error) {
 			return nil, err
 		}
 		s.Name = nameOf(s)
+		paper, _ := paperOf(s.Host)
+		s.Tech = paper.Tech
 		out = append(out, s)
 	}
 	return out, rows.Err()

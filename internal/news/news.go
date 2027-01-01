@@ -70,6 +70,7 @@ type Site struct {
 	Address    string `json:"address"`
 	Host       string `json:"host"`
 	Subdomains bool   `json:"subdomains"`
+	Tech       bool   `json:"tech"`     // one of the known websites about technology
 	ByLinks    bool   `json:"by_links"` // it has no feed: what is new is seen from its links
 	Unseen     int    `json:"unseen"`
 	// Error says why the last look did not work: a code of Reason, or empty.
@@ -114,10 +115,11 @@ type Summary struct {
 	Cut    bool     `json:"cut"`
 }
 
-// Filter chooses articles: of one website, about one topic, or all.
+// Filter chooses articles: of one website, of those about technology, about one topic, or all.
 type Filter struct {
 	Site  int64 `json:"site"`
 	Topic int64 `json:"topic"`
+	Tech  bool  `json:"tech"`
 }
 
 // View is all that the page shows.
@@ -153,14 +155,24 @@ func codeOf(err error) string {
 type Paper struct {
 	Name string `json:"name"`
 	Host string `json:"host"`
+	Tech bool   `json:"tech"` // about technology and science, in English
 	feed string
 }
 
 var papers = []Paper{
-	{"VnExpress", "vnexpress.net", "https://vnexpress.net/rss/tin-moi-nhat.rss"},
-	{"Tuổi Trẻ", "tuoitre.vn", "https://tuoitre.vn/home.rss"},
-	{"Thanh Niên", "thanhnien.vn", "https://thanhnien.vn/rss/home.rss"},
-	{"VietNamNet", "vietnamnet.vn", "https://vietnamnet.vn/home.rss"},
+	{"VnExpress", "vnexpress.net", false, "https://vnexpress.net/rss/tin-moi-nhat.rss"},
+	{"Tuổi Trẻ", "tuoitre.vn", false, "https://tuoitre.vn/home.rss"},
+	{"Thanh Niên", "thanhnien.vn", false, "https://thanhnien.vn/rss/home.rss"},
+	{"VietNamNet", "vietnamnet.vn", false, "https://vietnamnet.vn/home.rss"},
+	{"The Hacker News", "thehackernews.com", true, "https://feeds.feedburner.com/TheHackersNews"},
+	{"TechCrunch", "techcrunch.com", true, "https://techcrunch.com/feed/"},
+	{"The Verge", "theverge.com", true, "https://www.theverge.com/rss/index.xml"},
+	{"Tom's Hardware", "tomshardware.com", true, "https://www.tomshardware.com/feeds.xml"},
+	{"9to5Mac", "9to5mac.com", true, "https://9to5mac.com/feed/"},
+	{"Electrek", "electrek.co", true, "https://electrek.co/feed/"},
+	{"Space.com", "space.com", true, "https://www.space.com/feeds.xml"},
+	{"ScienceDaily", "sciencedaily.com", true, "https://www.sciencedaily.com/rss/all.xml"},
+	{"Eurogamer", "eurogamer.net", true, "https://www.eurogamer.net/feed"},
 }
 
 // Papers returns the newspapers the app knows.
@@ -175,11 +187,11 @@ func paperOf(host string) (Paper, bool) {
 	return Paper{}, false
 }
 
-// vietnam is the zone of the papers, which leave it out sometimes.
+// vietnam is the zone of the Vietnamese papers, which leave it out sometimes.
 var vietnam = time.FixedZone("", 7*3600)
 
 func (d *Desk) zoneOf(host string) *time.Location {
-	if _, ok := paperOf(host); ok {
+	if p, ok := paperOf(host); ok && !p.Tech {
 		return vietnam
 	}
 	return d.o.Zone()

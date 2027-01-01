@@ -1,9 +1,10 @@
 // The news of a person who follows some websites, and how the Go side answers about them.
 const ago = (minutes) => new Date(Date.now() - minutes * 60_000).toISOString();
-const site = (id, name, more) => ({ id, name, address: `https://${name}/`, host: name, subdomains: false, by_links: false, unseen: 0, error: '', moved: '', reason_vi: '', ...more });
+const site = (id, name, more) => ({ id, name, address: `https://${name}/`, host: name, subdomains: false, tech: false, by_links: false, unseen: 0, error: '', moved: '', reason_vi: '', ...more });
 const item = (id, title, more) => ({ id, title, about: '', host: 'vnexpress.net', at: ago(id * 37), guessed: false, seen: false, readable: true, picture: false, kept: false, sites: ['VnExpress'], topics: [], summary: null, ...more });
 
-export const PAPERS = [['VnExpress', 'vnexpress.net'], ['Tuổi Trẻ', 'tuoitre.vn'], ['Thanh Niên', 'thanhnien.vn'], ['VietNamNet', 'vietnamnet.vn']].map(([name, host]) => ({ name, host }));
+export const PAPERS = [['VnExpress', 'vnexpress.net'], ['Tuổi Trẻ', 'tuoitre.vn'], ['Thanh Niên', 'thanhnien.vn'], ['VietNamNet', 'vietnamnet.vn'],
+  ['The Hacker News', 'thehackernews.com', true], ['TechCrunch', 'techcrunch.com', true], ['The Verge', 'theverge.com', true], ["Tom's Hardware", 'tomshardware.com', true], ['9to5Mac', '9to5mac.com', true], ['Electrek', 'electrek.co', true], ['Space.com', 'space.com', true], ['ScienceDaily', 'sciencedaily.com', true], ['Eurogamer', 'eurogamer.net', true]].map(([name, host, tech = false]) => ({ name, host, tech }));
 
 /** A wide and a tall one: the page cuts both to the same size. */
 const picture = (id) => `data:image/svg+xml,${encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" width="${id === 1 ? 400 : 240}" height="${id === 1 ? 210 : 400}"><rect width="400" height="400" fill="#8fb3c9"/><circle cx="150" cy="150" r="70" fill="#f3d27a"/><path d="M0 210L120 120L260 230L400 140V400H0z" fill="#4f7a5b"/></svg>`)}`;
@@ -32,6 +33,17 @@ export function fakeNews(changes = {}) {
   };
 }
 
+/** Websites about technology, in English. */
+export const TECHNOLOGY = fakeNews({
+  sites: [site(1, 'VnExpress', { host: 'vnexpress.net' }), ...PAPERS.filter(({ tech }) => tech).slice(0, 4).map((one, i) => site(10 + i, one.name, { ...one, unseen: i }))],
+  topics: [{ id: 1, name: 'Bảo mật', words: 'bảo mật, malware', unseen: 2 }, { id: 2, name: 'AI', words: 'AI', unseen: 1 }],
+  items: [
+    item(1, 'Build service fixes a flaw that let strangers run code', { picture: true, host: 'thehackernews.com', sites: ['The Hacker News'], topics: ['Bảo mật'], about: 'An example of an article about security, which the app shows in the language it was written in.' }),
+    item(2, 'AI finds its way into small offices', { host: 'techcrunch.com', sites: ['TechCrunch'], topics: ['AI'], about: 'An example of an article without a picture.' }),
+    item(4, 'Giá xăng giảm lần thứ ba liên tiếp', { seen: true }),
+  ],
+});
+
 export const TROUBLE = fakeNews({
   sites: [
     site(1, 'VnExpress', { host: 'vnexpress.net', unseen: 1 }),
@@ -45,16 +57,17 @@ export const CHANGES_NEWS = new Set(['Follow', 'AllowMoved', 'Unfollow', 'SaveTo
 export function newsCalls(state) {
   const news = { ...state.news }; // a view is opened several times, each time as it was
   const change = (id, to) => (news.items = news.items.map((one) => (one.id === id ? { ...one, ...to } : one)));
-  const shown = ({ site: from, topic }) => {
+  const shown = ({ site: from, topic, tech }) => {
+    if (tech) return news.items.filter((one) => news.sites.some(({ name, tech }) => tech && one.sites.includes(name)));
     const wanted = from ? news.sites.find((one) => one.id === from)?.name : news.topics.find((one) => one.id === topic)?.name;
     return wanted ? news.items.filter((one) => (from ? one.sites : one.topics).includes(wanted)) : news.items;
   };
   return {
-    'NewsService.View': (filter) => ({ sites: news.sites, topics: news.topics, items: shown(filter), more: news.more && !filter.site && !filter.topic, unseen: 2, updated_at: news.sites.length ? news.updated_at : null, working: news.working }),
+    'NewsService.View': (filter) => ({ sites: news.sites, topics: news.topics, items: shown(filter), more: news.more && !filter.site && !filter.topic && !filter.tech, unseen: 2, updated_at: news.sites.length ? news.updated_at : null, working: news.working }),
     'NewsService.Follow': (address, subdomains, also) => {
       if (news.ask && !also.includes(news.ask)) return { site: 0, ask: news.ask };
       const id = 20 + news.sites.length;
-      news.sites = [...news.sites, site(id, PAPERS.find(({ host }) => host === address)?.name ?? address, { host: address, subdomains })];
+      news.sites = [...news.sites, site(id, address, { ...PAPERS.find(({ host }) => host === address), host: address, subdomains })];
       return { site: id, ask: '' };
     },
     'NewsService.AllowMoved': (id) => ((news.sites = news.sites.map((one) => (one.id === id ? { ...one, moved: '', error: '', reason_vi: '' } : one))), true),

@@ -68,6 +68,17 @@ describe('the list', () => {
     expect(Service.SeenAll).toHaveBeenCalledWith(new Filter({ topic: 7 }));
     await waitFor(() => expect(vi.mocked(Service.View).mock.lastCall?.[0]).toEqual(new Filter()));
   });
+
+  it('has a group for technology as long as a website of it is followed', async () => {
+    view = new NewsView({ ...view, sites: [site, new Site({ id: 2, name: 'TechCrunch', tech: true, unseen: 2 }), new Site({ id: 3, name: 'The Verge', tech: true, unseen: 1 })] });
+    await show();
+    await press(/^Công nghệ\s*3/);
+    expect(vi.mocked(Service.View).mock.lastCall?.[0]).toEqual(new Filter({ tech: true }));
+    view = new NewsView({ ...view, sites: [site] });
+    await press('Đánh dấu đã xem hết');
+    await waitFor(() => expect(vi.mocked(Service.View).mock.lastCall?.[0]).toEqual(new Filter()));
+    expect(screen.queryByRole('button', { name: /^Công nghệ/ })).toBeNull();
+  });
 });
 
 describe('a picture', () => {
@@ -159,18 +170,32 @@ describe('the first time', () => {
   it('has nothing chosen, and follows only what the person chose', async () => {
     vi.mocked(Service.Follow).mockImplementation(() => answer({ site: 1, ask: '' }));
     await show();
-    const boxes = await screen.findAllByRole('checkbox');
-    expect(boxes.map((box) => box.getAttribute('aria-checked') ?? String((box as HTMLInputElement).checked))).toEqual(['false', 'false']);
+    await screen.findByRole('checkbox', { name: /VnExpress/ });
+    const boxes = screen.getAllByRole('checkbox');
+    expect(boxes.map((box) => box.getAttribute('aria-checked') ?? String((box as HTMLInputElement).checked))).toEqual(['false', 'false', 'false', 'false']);
     expect((screen.getByRole('button', { name: 'Bắt đầu theo dõi' }) as HTMLButtonElement).disabled).toBe(true);
     fireEvent.click(boxes[1]!);
     await press('Bắt đầu theo dõi');
     await waitFor(() => expect(vi.mocked(Service.Follow).mock.calls).toEqual([['tuoitre.vn', false, []]]));
+    expect(Service.SaveTopic).not.toHaveBeenCalled();
+  });
+
+  it('adds a suggested topic once, with words in both languages, also when a website cannot be followed', async () => {
+    vi.mocked(Service.Follow).mockImplementation(() => refusal('page_no_answer', 'Trang này chưa trả lời.'));
+    await show();
+    fireEvent.click(await screen.findByRole('checkbox', { name: /VnExpress/ }));
+    fireEvent.click(screen.getByRole('checkbox', { name: 'Bảo mật' }));
+    await press('Bắt đầu theo dõi');
+    await screen.findByText('Trang này chưa trả lời.');
+    await press('Bắt đầu theo dõi');
+    await waitFor(() => expect(Service.Follow).toHaveBeenCalledTimes(2));
+    expect(vi.mocked(Service.SaveTopic).mock.calls).toEqual([[0, 'Bảo mật', expect.stringMatching(/an ninh mạng.*ransomware/)]]);
   });
 
   it.each([['Cho phép', 2], ['Huỷ', 1]])('asks before it opens another website: %s', async (choice, calls) => {
     vi.mocked(Service.Follow).mockImplementation((_address, _subdomains, also) => answer(also.length ? { site: 1, ask: '' } : { site: 0, ask: 'tin.example.vn' }));
     await show();
-    fireEvent.click((await screen.findAllByRole('checkbox'))[0]!);
+    fireEvent.click(await screen.findByRole('checkbox', { name: /VnExpress/ }));
     await press('Bắt đầu theo dõi');
     const dialog = await screen.findByRole('dialog');
     expect(dialog.textContent).toContain('tin.example.vn');
@@ -181,10 +206,19 @@ describe('the first time', () => {
 });
 
 describe('what is followed', () => {
+  it('offers the suggested topics that are not there yet', async () => {
+    view = new NewsView({ ...view, topics: [new Topic({ id: 8, name: 'Bảo mật' })] });
+    await show();
+    await press('Cài đặt tin');
+    expect(screen.queryByRole('button', { name: 'Bảo mật' })).toBeNull();
+    await press('AI');
+    await waitFor(() => expect(Service.SaveTopic).toHaveBeenCalledWith(0, 'AI', expect.stringContaining('trí tuệ nhân tạo')));
+  });
+
   it('asks before it goes on at the new place of a website', async () => {
     view = new NewsView({ ...view, sites: [new Site({ ...site, error: 'news_outside', moved: 'moi.example.vn', reason_vi: 'Trang này đã chuyển.' })] });
     await show();
-    await press('Theo dõi');
+    await press('Cài đặt tin');
     expect(screen.getByText('Trang này đã chuyển.')).toBeTruthy();
     await press('Xem và cho phép');
     expect(Service.AllowMoved).not.toHaveBeenCalled();
@@ -195,7 +229,7 @@ describe('what is followed', () => {
   it('keeps an address that cannot be followed in its field, and says why', async () => {
     vi.mocked(Service.Follow).mockImplementation(() => refusal('news_no_source', 'Trang này không có tin.'));
     await show();
-    await press('Theo dõi');
+    await press('Cài đặt tin');
     await press('Thêm trang');
     fireEvent.change(screen.getByRole('textbox', { name: 'Địa chỉ trang' }), { target: { value: 'example.vn' } });
     fireEvent.click(within(screen.getByRole('dialog')).getByRole('button', { name: 'Theo dõi' }));
@@ -205,7 +239,7 @@ describe('what is followed', () => {
 
   it('saves only a number of hours that fits', async () => {
     await show();
-    await press('Theo dõi');
+    await press('Cài đặt tin');
     fireEvent.click(screen.getByText('Nâng cao'));
     const field = screen.getByRole('textbox', { name: /Tự cập nhật sau mỗi/ });
     fireEvent.change(field, { target: { value: '90' } });

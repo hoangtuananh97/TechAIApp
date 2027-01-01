@@ -1,19 +1,21 @@
-import { Hash, type LucideIcon } from 'lucide-react';
+import { Cpu, Hash, type LucideIcon } from 'lucide-react';
 import { Filter, type Site, type Topic } from '../../api/localai/internal/news';
 import { cn, FOCUS } from '../../lib/class-names';
 import { t } from '../../lib/translate';
 import { useNews, useNewsStore } from './news-context';
 import { ALL } from './news-store';
 
-/** Chooses all articles, those about a topic or those of a website. A number says how many were not seen. */
+/** Chooses all articles, those about a topic, those of the websites about technology or those of one website. A number says how many were not seen. */
 export function NewsFilter({ sites, topics }: { sites: Site[]; topics: Topic[] }) {
   const store = useNewsStore();
-  const { site, topic } = useNews((state) => state.filter);
+  const { site, topic, tech } = useNews((state) => state.filter);
+  const technology = sites.filter((one) => one.tech);
   return (
     <div role="group" aria-label={t('news.show')} className="flex flex-wrap items-center gap-1.5">
-      <Chip label={t('news.all')} on={!site && !topic} onClick={() => void store.choose(ALL)} />
+      <Chip label={t('news.all')} on={!site && !topic && !tech} onClick={() => void store.choose(ALL)} />
       {topics.map(({ id, name, unseen }) => <Chip key={id} icon={Hash} label={name} unseen={unseen} on={topic === id} onClick={() => void store.choose(new Filter({ topic: id }))} />)}
       {topics.length > 0 && <span className="mx-1 h-5 w-px bg-border" aria-hidden />}
+      {technology.length > 0 && <Chip icon={Cpu} label={t('news.technology')} unseen={technology.reduce((all, { unseen }) => all + unseen, 0)} on={tech} onClick={() => void store.choose(new Filter({ tech: true }))} />}
       {sites.map(({ id, name, unseen }) => <Chip key={id} label={name} unseen={unseen} on={site === id} onClick={() => void store.choose(new Filter({ site: id }))} />)}
     </div>
   );

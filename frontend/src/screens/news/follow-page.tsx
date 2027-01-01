@@ -1,5 +1,5 @@
 import { Globe, Hash, Pencil, Plus, Trash2, TriangleAlert } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type ReactNode } from 'react';
 import type { Paper, Site, Topic } from '../../api/localai/internal/news';
 import { Button } from '../../components/button';
 import { LoadFailed, Loading } from '../../components/call-state';
@@ -20,14 +20,20 @@ import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useNews, useNewsStore } from './news-context';
 import { TopicDialog } from './topic-dialog';
+import { topicIdeas } from './topic-ideas';
 import { useFollow } from './use-follow';
 
-/** What the person follows, and whether the app looks at it by itself. */
 export function FollowPage({ onBack }: { onBack: () => void }) {
+  return <PagePanel title={t('news.follow')} subtitle={t('news.follow_text')} onBack={onBack} focusTitle><NewsSettings /></PagePanel>;
+}
+
+/** What the person follows, and whether the app looks at it by itself. It is in the settings of the app too. */
+export function NewsSettings() {
   const store = useNewsStore();
   const view = useNews((state) => state.view);
+  useEffect(() => void store.load(), [store]);
   return (
-    <PagePanel title={t('news.follow')} subtitle={t('news.follow_text')} onBack={onBack} focusTitle>
+    <>
       {view.status === 'loading' && <Loading />}
       {view.status === 'failed' && <LoadFailed message={view.message} onRetry={() => void store.load()} />}
       {view.status === 'ready' && (
@@ -37,7 +43,7 @@ export function FollowPage({ onBack }: { onBack: () => void }) {
           <ByItself />
         </>
       )}
-    </PagePanel>
+    </>
   );
 }
 
@@ -45,22 +51,39 @@ function Topics({ topics }: { topics: Topic[] }) {
   const store = useNewsStore();
   const confirm = useConfirm();
   const { run } = useAction();
+  const { busy, run: add } = useAction();
   const [edited, setEdited] = useState<Topic | 'new' | null>(null);
+  const left = topicIdeas().filter(({ name }) => !topics.some((topic) => topic.name === name));
   const drop = async ({ id, name }: Topic) => {
     const yes = await confirm({ title: t('news.topic_drop_title'), text: t('news.topic_drop_text'), thing: { icon: Hash, title: name, detail: '' }, confirmLabel: t('news.topic_drop') });
     if (yes) await run(() => store.dropTopic(id));
   };
   return (
     <Card title={t('news.topics')} actions={<Button size="sm" icon={Plus} onClick={() => setEdited('new')}>{t('news.topic_add')}</Button>}>
-      {topics.length === 0 && <p className="text-[13px] text-text-secondary">{t('news.topics_none')}</p>}
+      {topics.length === 0 && <p className="mb-3 text-[13px] text-text-secondary">{t('news.topics_none')}</p>}
       {topics.map((topic) => (
         <ListRow key={topic.id} icon={Hash} tone="accent" title={topic.name} detail={topic.words || t('news.topic_by_name')}>
           <IconButton size="sm" icon={Pencil} label={t('news.topic_edit_one', { name: topic.name })} onClick={() => setEdited(topic)} />
           <IconButton size="sm" icon={Trash2} label={t('news.topic_drop_one', { name: topic.name })} onClick={() => void drop(topic)} />
         </ListRow>
       ))}
+      {left.length > 0 && (
+        <Quick label={t('news.papers_left')}>
+          {left.map(({ name, words }) => <Button key={name} size="sm" icon={Plus} disabled={busy} onClick={() => void add(() => store.saveTopic(0, name, words))}>{name}</Button>)}
+        </Quick>
+      )}
       {edited && <TopicDialog topic={edited === 'new' ? undefined : edited} onClose={() => setEdited(null)} />}
     </Card>
+  );
+}
+
+/** What can be added with one click. */
+function Quick({ label, children }: { label: string; children: ReactNode }) {
+  return (
+    <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
+      <span className="text-[13px] text-text-secondary">{label}</span>
+      {children}
+    </div>
   );
 }
 
@@ -122,12 +145,11 @@ function Sites({ sites }: { sites: Site[] }) {
             <IconButton size="sm" icon={Trash2} label={t('news.site_drop_one', { name: site.name })} onClick={() => void drop(site)} />
           </SiteLine>
         ))}
-        {left.length > 0 && (
-          <div className="flex flex-wrap items-center gap-2 border-t border-border pt-3">
-            <span className="text-[13px] text-text-secondary">{t('news.papers_left')}</span>
-            {left.map(({ host, name }) => <Button key={host} size="sm" icon={Plus} loading={adding === host} disabled={adding !== ''} onClick={() => void addPaper(host)}>{name}</Button>)}
-          </div>
-        )}
+        {[left.filter(({ tech }) => !tech), left.filter(({ tech }) => tech)].map((some, tech) => some.length > 0 && (
+          <Quick key={tech} label={t(tech ? 'news.technology_left' : 'news.papers_left')}>
+            {some.map(({ host, name }) => <Button key={host} size="sm" icon={Plus} loading={adding === host} disabled={adding !== ''} onClick={() => void addPaper(host)}>{name}</Button>)}
+          </Quick>
+        ))}
       </div>
     </Card>
   );

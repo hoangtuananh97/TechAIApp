@@ -1,6 +1,6 @@
 // The states of the news for check-screens.mjs: name, what differs on the Go side, how to get there.
 import { sendEvent } from './fake-chats.mjs';
-import { fakeNews, TROUBLE } from './fake-news.mjs';
+import { fakeNews, TECHNOLOGY, TROUBLE } from './fake-news.mjs';
 
 const news = (more) => ({ news: fakeNews(more) });
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -10,8 +10,8 @@ const then = (first, next) => async (page, state) => {
   await next(page, state);
 };
 const follow = then(open, async (page) => {
-  await button(page, 'Theo dõi').click();
-  await page.getByRole('heading', { level: 1, name: 'Theo dõi' }).waitFor();
+  await button(page, 'Cài đặt tin').click();
+  await page.getByRole('heading', { level: 1, name: 'Cài đặt tin' }).waitFor();
 });
 const none = news({ sites: [], topics: [], items: [], more: false });
 const refused = (code, message_vi) => ({ ...news(), refuse: { 'NewsService.Summarize': { code, message_vi } } });
@@ -32,6 +32,7 @@ export const NEWS_VIEWS = [
   ['news-list-failed', { refuse: { 'NewsService.View': 'Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.' } }, open],
   ['news-topic', news(), then(open, (page) => button(page, /^Lãi suất/).click())],
   ['news-topic-none', news({ topics: [{ id: 3, name: 'Bóng đá nữ', words: '', unseen: 0 }] }), then(open, (page) => button(page, /^Bóng đá nữ/).click())],
+  ['news-technology', { news: TECHNOLOGY }, then(open, (page) => button(page, /^Công nghệ/).click())],
   ['news-none', news({ items: [], more: false }), open],
   ['news-working', news(), then(open, (page) => sendEvent(page, 'news.state', { working: true }))],
   ['news-trouble', { news: TROUBLE }, open],
@@ -57,6 +58,11 @@ export const NEWS_VIEWS = [
   })],
   ['news-site-drop', news(), then(follow, (page) => button(page, 'Bỏ theo dõi VnExpress').click())],
   ['news-moved', { news: TROUBLE }, then(follow, (page) => button(page, 'Xem và cho phép').click())],
+  ['news-in-settings', news(), async (page) => {
+    await page.getByRole('button', { name: 'Cài đặt', exact: true }).click();
+    await page.getByRole('navigation', { name: 'Mục cài đặt' }).getByRole('button', { name: 'Tin mới' }).click();
+    await button(page, 'Thêm trang').waitFor();
+  }],
   ['news-network-log', news(), async (page) => {
     await page.getByRole('contentinfo').getByRole('button').first().click();
     await page.getByText('vnexpress.net (6 lần)').waitFor();

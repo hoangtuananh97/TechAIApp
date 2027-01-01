@@ -1,4 +1,4 @@
-import { CheckCheck, Newspaper, RefreshCw, Rss, TriangleAlert } from 'lucide-react';
+import { CheckCheck, Newspaper, RefreshCw, SlidersHorizontal, TriangleAlert } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import type { NewsView } from '../../api/localai/internal/api';
 import { Button } from '../../components/button';
@@ -30,7 +30,7 @@ export function NewsPage({ onFollow }: { onFollow: () => void }) {
       subtitle={looked && !first ? t('news.updated_at', { time: formatTime(looked) }) : t('news.subtitle')}
       actions={view.status === 'ready' && !first && (
         <>
-          <Button size="sm" icon={Rss} onClick={onFollow}>{t('news.follow')}</Button>
+          <Button size="sm" icon={SlidersHorizontal} onClick={onFollow}>{t('news.follow')}</Button>
           <Button size="sm" variant="primary" icon={RefreshCw} loading={working} onClick={() => void run(store.update)}>{t('news.update')}</Button>
         </>
       )}

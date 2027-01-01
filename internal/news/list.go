@@ -30,9 +30,25 @@ func nameOf(s Site) string {
 	return name
 }
 
-// chosen is the condition for the articles of a filter that are not too old. It has three places for arguments.
-const chosen = `i.at >= ?1 AND (?2 = 0 OR EXISTS (SELECT 1 FROM news_item_site l WHERE l.item = i.id AND l.site = ?2))
+// chosen is the condition for the articles of a filter that are not too old. It has three places for arguments, see places.
+const chosen = `i.at >= ?1 AND (?2 = '' OR EXISTS (SELECT 1 FROM news_item_site l WHERE l.item = i.id AND l.site IN (SELECT value FROM json_each(?2))))
 	AND (?3 = 0 OR EXISTS (SELECT 1 FROM news_item_topic l WHERE l.item = i.id AND l.topic = ?3))`
+
+// places fills the places of chosen. The websites are a list, and an empty text when any will do.
+func (d *Desk) places(f Filter, sites []Site) []any {
+	from := ""
+	if f.Site != 0 || f.Tech {
+		ids := []int64{}
+		for _, s := range sites {
+			if s.ID == f.Site || f.Tech && s.Tech {
+				ids = append(ids, s.ID)
+			}
+		}
+		b, _ := json.Marshal(ids) // numbers always can
+		from = string(b)
+	}
+	return []any{d.oldest().UnixMilli(), from, f.Topic}
+}
 
 // View returns the newest articles of a filter, at most this many, with all websites and topics.
 func (d *Desk) View(ctx context.Context, f Filter, most int) (View, error) {
@@ -59,7 +75,7 @@ func (d *Desk) View(ctx context.Context, f Filter, most int) (View, error) {
 	}
 	rows, err := d.db.QueryContext(ctx, `SELECT i.id, i.title, i.about, i.host, i.at, i.guessed, i.seen, i.picture <> '', EXISTS (SELECT 1 FROM news_picture p WHERE p.item = i.id), i.summary_json,
 		(SELECT json_group_array(l.site) FROM news_item_site l WHERE l.item = i.id), (SELECT json_group_array(l.topic) FROM news_item_topic l WHERE l.item = i.id)
-		FROM news_item i WHERE `+chosen+` ORDER BY i.at DESC, i.id LIMIT ?4`, old, f.Site, f.Topic, most+1)
+		FROM news_item i WHERE `+chosen+` ORDER BY i.at DESC, i.id LIMIT ?4`, append(d.places(f, v.Sites), most+1)...)
 	if err != nil {
 		return v, err
 	}
@@ -121,6 +137,10 @@ func (d *Desk) Seen(ctx context.Context, item int64) error {
 
 // SeenAll marks all articles of a filter as seen.
 func (d *Desk) SeenAll(ctx context.Context, f Filter) error {
-	_, err := d.db.ExecContext(ctx, `UPDATE news_item AS i SET seen = 1 WHERE `+chosen, d.oldest().UnixMilli(), f.Site, f.Topic)
+	sites, err := d.sites(ctx)
+	if err != nil {
+		return err
+	}
+	_, err = d.db.ExecContext(ctx, `UPDATE news_item AS i SET seen = 1 WHERE `+chosen, d.places(f, sites)...)
 	return err
 }

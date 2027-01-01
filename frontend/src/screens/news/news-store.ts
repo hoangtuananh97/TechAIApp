@@ -54,8 +54,9 @@ export class NewsStore extends Store<NewsState> {
     const { filter } = this.state;
     if (view.status === 'ready') {
       const { sites, topics } = view.data;
+      const gone = (filter.site && !sites.some(({ id }) => id === filter.site)) || (filter.topic && !topics.some(({ id }) => id === filter.topic)) || (filter.tech && !sites.some(({ tech }) => tech));
       // What was chosen may be followed no longer.
-      if ((filter.site && !sites.some(({ id }) => id === filter.site)) || (filter.topic && !topics.some(({ id }) => id === filter.topic))) return this.choose(ALL);
+      if (gone) return this.choose(ALL);
       this.set({ view, working: view.data.working });
     } else this.set({ view });
   };

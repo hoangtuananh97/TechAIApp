@@ -185,7 +185,7 @@ func TestTheFourPapers(t *testing.T) {
 		"https://tuoitre.vn/home.rss":                "12/31/2026 8:20:00\u202fAM",
 		"https://vietnamnet.vn/home.rss":             "Thu, 31 Dec 2026 08:20:00",
 	}
-	papers := news.Papers()
+	papers := slices.DeleteFunc(news.Papers(), func(p news.Paper) bool { return p.Tech })
 	if len(papers) != 4 {
 		t.Fatal(papers)
 	}

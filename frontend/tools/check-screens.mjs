@@ -48,6 +48,7 @@ const settings = (section) => async (page) => {
 };
 const folders = settings('Thư mục được phép');
 const network = settings('Nhật ký mạng');
+const log = settings('Nhật ký lỗi');
 const data = settings('Dữ liệu và dung lượng');
 const about = settings('Giới thiệu');
 const askDelete = async (page) => {
@@ -157,6 +158,12 @@ const VIEWS = [
   ['data-deleted', {}, deleteAll],
   ['data-remains', { report: { ...remains, start_at_login: true, quitting: false } }, deleteAll],
   ['network', {}, network],
+  ['log', {}, log],
+  ['log-advanced', {}, async (page) => {
+    await log(page);
+    await page.getByRole('button', { name: 'Nâng cao' }).click();
+  }],
+  ['log-empty', { log: [] }, log],
   ['network-empty-offline', { ledger: [], settings: { 'network.offline_mode': true } }, network],
   ['problem-missing', problem('data_missing', 'Không tìm thấy nơi lưu dữ liệu. Nếu dữ liệu nằm ở ổ cắm ngoài, hãy cắm lại ổ rồi mở lại app.'), async () => {}],
   ['problem-newer', problem('data_newer', 'Dữ liệu này được tạo bởi phiên bản mới hơn. Hãy cập nhật ứng dụng.'), async () => {}],

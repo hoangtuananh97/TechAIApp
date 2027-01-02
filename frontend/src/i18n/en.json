@@ -2791,5 +2791,12 @@
   "daily.notice_refused": "This computer blocks notifications of the app. Allow them in the notification settings of the computer, then switch them on here again.",
   "daily.notice_unavailable": "This computer cannot show notifications of the app.",
   "daily.morning_at": "In the morning at",
-  "daily.notify_before": "Minutes before the time"
+  "daily.notify_before": "Minutes before the time",
+  "log.title": "Error log",
+  "log.text": "When the app reports a problem, look at it again here, or copy the log and send it to whoever helps you. It holds nothing you wrote and no file names.",
+  "log.copy": "Copy log",
+  "log.again": "Refresh",
+  "log.none": "No problems yet",
+  "log.none_text": "Problems the app runs into will show up here.",
+  "log.advanced": "Advanced"
 }

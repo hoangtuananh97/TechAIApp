@@ -3,8 +3,9 @@ import type { TextKey } from '../lib/translate';
 const RATE = 16_000;
 
 export class MicrophoneError extends Error {
-  constructor(readonly text: TextKey) {
-    super(text);
+  /** cause is what the web view said. */
+  constructor(readonly text: TextKey, cause?: unknown) {
+    super(text, { cause });
   }
 }
 
@@ -35,7 +36,7 @@ export async function openMicrophone(onFrame: (frame: Float32Array) => void, onL
   } catch (error) {
     close();
     const name = error instanceof DOMException ? error.name : '';
-    throw new MicrophoneError(name === 'NotAllowedError' ? 'voice.denied' : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'voice.no_microphone' : 'voice.busy');
+    throw new MicrophoneError(name === 'NotAllowedError' ? 'voice.denied' : name === 'NotFoundError' || name === 'OverconstrainedError' ? 'voice.no_microphone' : 'voice.busy', error);
   }
   try {
     await loaded;
@@ -50,9 +51,9 @@ export async function openMicrophone(onFrame: (frame: Float32Array) => void, onL
     context.createMediaStreamSource(stream).connect(tap);
     run(); // the first try may have been refused while the system was asking
     await awake;
-  } catch {
+  } catch (error) {
     close();
-    throw new MicrophoneError('voice.busy');
+    throw new MicrophoneError('voice.busy', error);
   }
   stream.getAudioTracks()[0]?.addEventListener('ended', onLost); // unplugged; not sent when we stop it ourselves
   return { close };

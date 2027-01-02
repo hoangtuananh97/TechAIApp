@@ -9,6 +9,7 @@ import (
 	"time"
 
 	"localai/internal/lang"
+	"localai/internal/logging"
 	"localai/internal/netgate"
 	"localai/internal/privacy"
 	"localai/internal/storage"
@@ -56,6 +57,56 @@ func (s *PrivacyService) GetDataSizes() Result[DataSizes] {
 func (s *PrivacyService) CreateSupportFile(ctx context.Context) Result[privacy.SupportFile] {
 	return with(s.core, "CreateSupportFile", func() (privacy.SupportFile, error) {
 		return privacy.CreateSupportFile(ctx, s.core.store, time.Now())
+	})
+}
+
+const mostProblems = 100 // that the page shows
+
+// Problem is something that went wrong, in the words the person saw. Line is for somebody who looks for the cause: codes and numbers, nothing the person wrote.
+type Problem struct {
+	At   time.Time `json:"at"`
+	Text string    `json:"text"`
+	Line string    `json:"line"`
+}
+
+// GetLog returns what went wrong lately, the newest first.
+func (s *PrivacyService) GetLog(context.Context) Result[[]Problem] {
+	return with(s.core, "GetLog", func() ([]Problem, error) {
+		out := []Problem{}
+		for _, e := range s.core.log.Failures(mostProblems) {
+			if e.Fields["code"] != "stopped" { // by the person
+				out = append(out, Problem{e.At, problemText(e), e.Line()})
+			}
+		}
+		return out, nil
+	})
+}
+
+func problemText(e logging.Entry) string {
+	switch e.Event {
+	case "call.failed":
+		for _, k := range known {
+			if k.code == e.Fields["code"] {
+				return lang.T(k.message)
+			}
+		}
+		if e.Fields["code"] != unexpected {
+			return lang.T("App chưa làm được việc này.")
+		}
+		return lang.T("Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.")
+	case pageFailed:
+		return lang.T("Có lỗi ở phần giao diện của app.")
+	}
+	return lang.T("Một việc app tự làm bị lỗi.")
+}
+
+const pageFailed = "page.failed"
+
+// PageFault notes what went wrong in the page itself, which no call would tell.
+func (s *PrivacyService) PageFault(_ context.Context, where, what string) Result[bool] {
+	return with(s.core, "PageFault", func() (bool, error) {
+		s.core.log.Fail(pageFailed, logging.ID("where", where), logging.Words("why", what))
+		return true, nil
 	})
 }
 

@@ -247,6 +247,8 @@ var known = []struct {
 	{files.ErrReadOnly, "folder_read_only", "Thư mục này chỉ được đọc."},
 }
 
+const unexpected = "unexpected"
+
 func failure(err error) *Failure {
 	if space := (*downloads.SpaceError)(nil); errors.As(err, &space) {
 		return &Failure{"disk_full", lang.T("Ổ đĩa không đủ chỗ: cần %s, hiện còn trống %s.", gigabytes(space.Need), gigabytes(space.Free))}
@@ -268,19 +270,24 @@ func failure(err error) *Failure {
 	if e := (*parsers.Error)(nil); errors.As(err, &e) {
 		return &Failure{e.Code, lang.T("App không đọc được tệp này.")}
 	}
-	return &Failure{"unexpected", lang.T("Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.")}
+	return &Failure{unexpected, lang.T("Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.")}
 }
 
 func gigabytes(n int64) string { return lang.Fixed(float64(n)/1e9, 1) + " GB" }
 
-// answer turns a Go result into the shape the page expects. Only the code is logged, since an error's text may hold a path.
+// answer turns a Go result into the shape the page expects. An error's text may hold a path, so the code is logged, and the cause without what may be private
+// where the code does not tell enough.
 func answer[T any](log *logging.Log, call string, data T, err error) Result[T] {
 	if err == nil {
 		return Result[T]{OK: true, Data: data}
 	}
 	f := failure(err)
 	if log != nil {
-		log.Fail("call.failed", logging.ID("call", call), logging.ID("code", f.Code))
+		fields := []logging.Field{logging.ID("call", call), logging.ID("code", f.Code)}
+		if heard := (*speech.Error)(nil); f.Code == unexpected || errors.As(err, &heard) {
+			fields = append(fields, logging.Why(err))
+		}
+		log.Fail("call.failed", fields...)
 	}
 	var none T
 	return Result[T]{Data: none, Error: f}

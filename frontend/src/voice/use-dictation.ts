@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { VoiceService } from '../api/localai/internal/api';
 import { messageOf, unwrap } from '../lib/call';
+import { noteFault } from '../lib/fault';
 import { t } from '../lib/translate';
 import { MicrophoneError, openMicrophone, type Microphone } from './microphone';
 import { SpeechCutter, toBase64, type Heard } from './speech-cutter';
@@ -104,6 +105,7 @@ export function useDictation({ onWords, onProblem }: Options) {
       ending = 'cancel';
       run.current = null;
       setState('off');
+      noteFault('microphone', (error instanceof MicrophoneError && error.cause) || error);
       return out.current.onProblem(error instanceof MicrophoneError ? t(error.text) : t('error.unexpected'));
     }
     if (ending) return microphone.close(); // given up while the system was asking

@@ -15,10 +15,17 @@ type VoiceService struct{ core *Core }
 
 func NewVoiceService(c *Core) *VoiceService { return &VoiceService{c} }
 
-// Prepare loads the model that hears, while the person begins to speak. openedMS is how long the microphone took to open.
-func (s *VoiceService) Prepare(ctx context.Context, openedMS int) Result[bool] {
+// Opened notes how long the microphone took to open.
+func (s *VoiceService) Opened(_ context.Context, ms int) Result[bool] {
+	return with(s.core, "Opened", func() (bool, error) {
+		s.core.log.Info("voice.opened", logging.Took("open", time.Duration(ms)*time.Millisecond))
+		return true, nil
+	})
+}
+
+// Prepare loads the model that hears, while the microphone opens and the person begins to speak.
+func (s *VoiceService) Prepare(ctx context.Context) Result[bool] {
 	return with(s.core, "Prepare", func() (bool, error) {
-		s.core.log.Info("voice.opened", logging.Took("open", time.Duration(openedMS)*time.Millisecond))
 		ctx, stop := s.core.whileListening(ctx)
 		defer stop()
 		err := dictate.Prepare(ctx, s.core.first())

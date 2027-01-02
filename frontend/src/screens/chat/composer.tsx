@@ -1,4 +1,4 @@
-import { Brain, Mic, Paperclip } from 'lucide-react';
+import { Brain, Paperclip } from 'lucide-react';
 import { useCallback, useEffect, useEffectEvent, useImperativeHandle, useRef, useState, type Ref } from 'react';
 import { IconButton } from '../../components/icon-button';
 import { Spinner } from '../../components/spinner';
@@ -13,6 +13,7 @@ import { useChat, useChatStore } from './chat-context';
 import { isBlank, MAX_FILES, pillsOf, withOldestGone, type Draft } from './draft';
 import { FolderButton } from './folder-button';
 import { useDictation } from '../../voice/use-dictation';
+import { VoiceButton } from '../../voice/voice-button';
 import { VoiceRow } from '../../voice/voice-row';
 import { MessageField, type FieldHandle } from './message-field';
 import { SendButton, StopButton } from './send-button';
@@ -81,7 +82,7 @@ export function Composer({ ref, session, bot, think, onThink, writing, onSend, o
     },
     onProblem: (message) => toast(message, 'err'),
   });
-  const listening = voice.state !== 'off';
+  const listening = voice.state === 'listening' || voice.state === 'finishing';
   const listen = () => {
     field.current?.focus();
     voice.start();
@@ -101,7 +102,7 @@ export function Composer({ ref, session, bot, think, onThink, writing, onSend, o
     <div className="shrink-0 px-4 pb-4 pt-1">
       <WebNote session={session} bot={bot} />
       <div {...takesFiles('chat')} className="mx-auto max-w-[660px] [&.file-drop-target-active]:border-accent [&.file-drop-target-active]:bg-accent/10 overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface-secondary shadow-[0_8px_24px_rgb(0_0_0/0.16)] transition-colors focus-within:border-accent/45">
-        <MessageField ref={field} start={draft} blank={draft.length === 0} placeholder={t('chat.placeholder', { name: bot.name })} locked={sending} onChange={change} onSend={() => (listening ? voice.end('send') : void send())} onEscape={listening ? () => voice.end('cancel') : undefined} onAgain={(token) => void pick(token)} />
+        <MessageField ref={field} start={draft} blank={draft.length === 0} placeholder={t('chat.placeholder', { name: bot.name })} locked={sending} onChange={change} onSend={() => (listening ? voice.end('send') : void send())} onEscape={voice.state !== 'off' ? () => voice.end('cancel') : undefined} onAgain={(token) => void pick(token)} />
         {/* The first icon stands under the first letter. */}
         <div className="flex items-center gap-1 pb-2 pl-1 pr-2">
           {listening ? <VoiceRow voice={voice} /> : (
@@ -132,7 +133,7 @@ export function Composer({ ref, session, bot, think, onThink, writing, onSend, o
                   {t('file.reading')}
                 </span>
               )}
-              <IconButton icon={Mic} label={t('voice.start')} disabled={sending} onMouseDown={(event) => event.preventDefault()} onClick={listen} />
+              <VoiceButton voice={voice} disabled={sending} onClick={listen} />
               {writing ? <StopButton onStop={onStop} /> : <SendButton disabled={!canSend(draft)} onSend={() => void send()} />}
             </>
           )}

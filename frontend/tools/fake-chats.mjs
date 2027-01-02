@@ -97,6 +97,7 @@ export function chatCalls(state) {
     'ChatService.GetMessages': (id) => chats.messages[id],
     'ChatService.GetPicture': () => PICTURE,
     'VoiceService.Prepare': () => true,
+    'VoiceService.Opened': () => true,
     'VoiceService.Hear': () => 'Nhắc anh Hùng gửi báo giá trước thứ sáu.',
     'ChatService.PickFile': () => {
       const name = state.attachments.shift();

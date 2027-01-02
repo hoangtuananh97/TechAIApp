@@ -19,7 +19,7 @@ export function VoiceRow({ voice: { state, loading, meter, end } }: { voice: Ret
       ) : (
         <>
           <span className="grid size-9 shrink-0 place-items-center text-accent"><Spinner /></span>
-          <span role="status" className="animate-text-shimmer min-w-0 flex-1 truncate text-[13px]">{t(state === 'opening' ? 'voice.opening' : loading ? 'voice.loading' : 'voice.finishing')}</span>
+          <span role="status" className="animate-text-shimmer min-w-0 flex-1 truncate text-[13px]">{t(loading ? 'voice.loading' : 'voice.finishing')}</span>
         </>
       )}
       <IconButton icon={X} label={t('voice.cancel')} onMouseDown={stay} onClick={() => end('cancel')} />

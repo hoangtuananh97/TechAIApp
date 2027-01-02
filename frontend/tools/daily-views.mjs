@@ -25,6 +25,11 @@ export const DAILY_VIEWS = [
   ['daily-board', daily(), open],
   ['daily-board-failed', { refuse: { 'DailyService.View': 'Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.' } }, open],
   ['daily-typed', daily(), then(open, (page) => box(page).fill('Gọi kho\nSửa slide\nMai họp với phòng kế toán lúc 9 giờ'))],
+  ['daily-voice-opening', daily(), then(open, async (page) => {
+    await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
+    await button(page, 'Nói thay cho gõ').click();
+    await page.getByRole('button', { name: /^Đang mở micro/ }).waitFor();
+  })],
   ['daily-sorting', daily({ notes: [{ id: 1, text: 'Mai gửi báo giá cho anh Nam lúc 3 giờ chiều, thứ sáu họp team, sửa slide', state: 'waiting' }] }), open],
   ['daily-plain', daily({ notes: [{ id: 1, text: 'gọi kho', state: 'plain' }] }), open],
   ['daily-long', daily({ tasks: LONG_TASKS }), open],

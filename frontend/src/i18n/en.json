@@ -472,7 +472,7 @@
   "voice.send": "Send now (Enter)",
   "voice.keep": "Put the text in the box to check it",
   "voice.cancel": "Discard, don't send (Esc)",
-  "voice.opening": "Opening the microphone",
+  "voice.opening": "Opening the microphone, wait before you speak",
   "voice.loading": "Loading the speech model",
   "voice.loading_tip": "Loading the speech model. Go ahead and speak, the app is already recording.",
   "voice.finishing": "Writing down what you said",

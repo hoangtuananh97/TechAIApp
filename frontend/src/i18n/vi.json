@@ -472,7 +472,7 @@
   "voice.send": "Gửi luôn (Enter)",
   "voice.keep": "Đưa chữ vào ô để đọc lại",
   "voice.cancel": "Bỏ, không gửi (Esc)",
-  "voice.opening": "Đang mở micro",
+  "voice.opening": "Đang mở micro, bạn khoan nói nhé",
   "voice.loading": "Đang nạp mô hình nghe giọng",
   "voice.loading_tip": "Đang nạp mô hình nghe giọng. Bạn cứ nói, app vẫn ghi lại.",
   "voice.finishing": "Đang viết lại lời bạn nói",

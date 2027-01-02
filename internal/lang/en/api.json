@@ -184,5 +184,13 @@
   "Bản mới chưa cài được, bản đang dùng vẫn nguyên. Bạn thử lại nhé.": "The new version could not be installed. Your current version is unchanged. Try again.",
   "Bạn đang dùng bản mới nhất.": "You have the newest version.",
   "Lưu câu trả lời vào thư mục": "Save the answer in a folder",
-  "Chọn thư mục": "Choose a folder"
+  "Chọn thư mục": "Choose a folder",
+  "Bộ nghe giọng nói đi kèm app bị thiếu hoặc không đúng phiên bản. Bạn cài lại app giúp nhé.": "The speech engine that comes with the app is missing or is the wrong version. Please install the app again.",
+  "Bộ nghe dành cho TinyASR đi kèm app bị thiếu. Bạn cài lại app, hoặc chọn Whisper ở trang Mô hình nhé.": "The speech engine for TinyASR that comes with the app is missing. Install the app again, or choose Whisper on the Models page.",
+  "App không mở được mô hình nghe giọng nói. Bạn xoá rồi tải lại mô hình này ở trang Mô hình nhé.": "The app could not open the speech model. Delete it and download it again on the Models page.",
+  "Mô hình đang dùng không nghe được ngôn ngữ này. Bạn chọn mô hình khác ở trang Mô hình nhé.": "The current model does not understand this language. Choose another one on the Models page.",
+  "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé.": "The speech engine stopped halfway. Try again. If it still fails, close the app and open it again.",
+  "Có lỗi ở phần giao diện của app.": "Something went wrong in the window of the app.",
+  "App chưa làm được việc này.": "The app could not do this.",
+  "Một việc app tự làm bị lỗi.": "Something the app does by itself went wrong."
 }

@@ -67,8 +67,10 @@ The packages hold the Vulkan engine, which is small and runs on cards of every m
 ```sh
 scripts/make-bindings.sh                 # writes frontend/src/api; after a checkout and after changing a Go service
 cd frontend && pnpm install --frozen-lockfile && pnpm run build && cd ..
-go run ./cmd/localai
+LOCALAI_ENGINE="$PWD/engines/engine/llama-server" go run ./cmd/localai
 ```
+
+The engines come from the first two commands for your system above. `get-engines.sh` does not bring the small speech engine, and fetching the speech engine again removes it: run `build-ear.sh` after it, or TinyASR cannot listen.
 
 | Variable | What it does |
 |---|---|

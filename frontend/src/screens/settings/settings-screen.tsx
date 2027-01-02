@@ -1,5 +1,5 @@
 // Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
-import { FolderLock, Globe, HardDrive, Info, Newspaper, ShieldCheck, SlidersHorizontal, type LucideIcon } from 'lucide-react';
+import { ClipboardList, FolderLock, Globe, HardDrive, Info, Newspaper, ShieldCheck, SlidersHorizontal, type LucideIcon } from 'lucide-react';
 import { useEffect, useRef, type ComponentType } from 'react';
 import type { AppInfo } from '../../api/localai/internal/api';
 import { PANEL } from '../../layout/page-panel';
@@ -10,6 +10,7 @@ import { AboutSection } from './about-section';
 import { DataSection } from './data-section';
 import { FoldersSection } from './folders-section';
 import { GeneralSection } from './general-section';
+import { LogSection } from './log-section';
 import { NetworkSection } from './network-section';
 import { WebSection } from './web-section';
 
@@ -23,6 +24,7 @@ const SECTIONS = [
   { id: 'news', title: 'nav.news', icon: Newspaper, Body: NewsSettings },
   { id: 'data', title: 'data.title', icon: HardDrive, Body: DataSection },
   { id: 'network', title: 'network.title', icon: ShieldCheck, Body: NetworkSection },
+  { id: 'log', title: 'log.title', icon: ClipboardList, Body: LogSection },
   { id: 'about', title: 'about.title', icon: Info, Body: AboutSection },
 ] as const satisfies readonly Section[];
 

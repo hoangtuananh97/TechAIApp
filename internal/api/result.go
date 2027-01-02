@@ -32,6 +32,7 @@ import (
 	"localai/internal/reports"
 	"localai/internal/settings"
 	"localai/internal/speak"
+	"localai/internal/speech"
 	"localai/internal/storage"
 	"localai/internal/update"
 	"localai/internal/vcruntime"
@@ -107,6 +108,17 @@ var known = []struct {
 	{llm.ErrNoLook, "no_look", "Trên máy chưa có mô hình nào xem được ảnh. Bạn hãy tải một mô hình Gemma ở trang Mô hình nhé."},
 	{llm.ErrNoEar, "no_ear", "Mô hình trên máy chưa nghe được giọng nói. Bạn hãy tải TinyASR ở trang Mô hình nhé, chỉ 76 MB thôi."},
 	{dictate.ErrSound, "sound_unusable", "App không nhận được âm thanh từ micro. Bạn thử thu lại giúp nhé."},
+	{&speech.Error{Code: speech.CodeMissing}, "speech_missing", "Bộ nghe giọng nói đi kèm app bị thiếu hoặc không đúng phiên bản. Bạn cài lại app giúp nhé."},
+	{&speech.Error{Code: speech.CodeSmall}, "speech_small_missing", "Bộ nghe dành cho TinyASR đi kèm app bị thiếu. Bạn cài lại app, hoặc chọn Whisper ở trang Mô hình nhé."},
+	{&speech.Error{Code: speech.CodeModel}, "speech_model", "App không mở được mô hình nghe giọng nói. Bạn xoá rồi tải lại mô hình này ở trang Mô hình nhé."},
+	{&speech.Error{Code: speech.CodeSound}, "sound_unusable", "App không nhận được âm thanh từ micro. Bạn thử thu lại giúp nhé."},
+	{&speech.Error{Code: speech.CodeLanguage}, "speech_language", "Mô hình đang dùng không nghe được ngôn ngữ này. Bạn chọn mô hình khác ở trang Mô hình nhé."},
+	{&speech.Error{Code: speech.CodeMemory}, "no_memory", "Máy đang không đủ bộ nhớ trống. Bạn hãy đóng bớt chương trình khác rồi thử lại."},
+	{&speech.Error{Code: speech.CodeDevice}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{&speech.Error{Code: speech.CodeCrashed}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{&speech.Error{Code: speech.CodeTime}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{&speech.Error{Code: speech.CodeFailed}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{speech.ErrClosed, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
 	{llm.ErrNoMemory, "no_memory", "Máy đang không đủ bộ nhớ trống. Bạn hãy đóng bớt chương trình khác rồi thử lại."},
 	{llm.ErrEngine, "engine", "Mô hình bị lỗi giữa chừng. Bạn thử lại giúp nhé."},
 	{context.Canceled, "stopped", "Đã dừng."},
@@ -235,6 +247,8 @@ var known = []struct {
 	{files.ErrReadOnly, "folder_read_only", "Thư mục này chỉ được đọc."},
 }
 
+const unexpected = "unexpected"
+
 func failure(err error) *Failure {
 	if space := (*downloads.SpaceError)(nil); errors.As(err, &space) {
 		return &Failure{"disk_full", lang.T("Ổ đĩa không đủ chỗ: cần %s, hiện còn trống %s.", gigabytes(space.Need), gigabytes(space.Free))}
@@ -256,19 +270,24 @@ func failure(err error) *Failure {
 	if e := (*parsers.Error)(nil); errors.As(err, &e) {
 		return &Failure{e.Code, lang.T("App không đọc được tệp này.")}
 	}
-	return &Failure{"unexpected", lang.T("Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.")}
+	return &Failure{unexpected, lang.T("Có lỗi ngoài dự kiến. Bạn thử lại giúp nhé.")}
 }
 
 func gigabytes(n int64) string { return lang.Fixed(float64(n)/1e9, 1) + " GB" }
 
-// answer turns a Go result into the shape the page expects. Only the code is logged, since an error's text may hold a path.
+// answer turns a Go result into the shape the page expects. An error's text may hold a path, so the code is logged, and the cause without what may be private
+// where the code does not tell enough.
 func answer[T any](log *logging.Log, call string, data T, err error) Result[T] {
 	if err == nil {
 		return Result[T]{OK: true, Data: data}
 	}
 	f := failure(err)
 	if log != nil {
-		log.Fail("call.failed", logging.ID("call", call), logging.ID("code", f.Code))
+		fields := []logging.Field{logging.ID("call", call), logging.ID("code", f.Code)}
+		if heard := (*speech.Error)(nil); f.Code == unexpected || errors.As(err, &heard) {
+			fields = append(fields, logging.Why(err))
+		}
+		log.Fail("call.failed", fields...)
 	}
 	var none T
 	return Result[T]{Data: none, Error: f}

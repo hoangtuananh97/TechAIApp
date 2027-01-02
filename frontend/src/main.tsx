@@ -3,9 +3,11 @@ import { createRoot } from 'react-dom/client';
 import './api/events';
 import './app.css';
 import { blockFileDrop } from './lib/block-file-drop';
+import { watchFaults } from './lib/fault';
 import { startLanguage } from './lib/language';
 
 blockFileDrop();
+watchFaults();
 
 async function start() {
   await startLanguage();

@@ -1,4 +1,5 @@
 import type { Result } from '../api/localai/internal/api';
+import { noteFault } from './fault';
 import { t } from './translate';
 
 /** CallError carries a message that can be shown as it is. */
@@ -16,8 +17,9 @@ export async function unwrap<T>(call: PromiseLike<Result<T>>, none: T): Promise<
   let answer: Result<T>;
   try {
     answer = await call;
-  } catch {
-    // The call never reached Go or broke on the way; the raw text is technical English.
+  } catch (error) {
+    // The call never reached Go or broke on the way; the raw text is technical English. One that the page gave up is no mistake.
+    if (!(error instanceof Error && error.name === 'CancelError')) noteFault('call', error);
     throw new CallError('unexpected', t('error.unexpected'));
   }
   if (!answer.ok && CLOSED.has(answer.error?.code ?? '')) checkDataState();
@@ -32,4 +34,8 @@ const CLOSED = new Set(['data_deleted', 'not_ready']);
 export const dataState = new EventTarget();
 export const checkDataState = () => dataState.dispatchEvent(new Event('check'));
 
-export const messageOf = (error: unknown) => (error instanceof CallError ? error.message : t('error.unexpected'));
+export function messageOf(error: unknown) {
+  if (error instanceof CallError) return error.message;
+  noteFault('page', error);
+  return t('error.unexpected');
+}

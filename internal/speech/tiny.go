@@ -58,18 +58,18 @@ func tinyName() string {
 func loadTiny(q load) (*tinyEar, string, error) {
 	h, err := openShared(filepath.Join(q.Library, tinyName()))
 	if err != nil {
-		return nil, "", &Error{CodeMissing}
+		return nil, "", &Error{CodeSmall}
 	}
 	l := &tinyLibrary{}
 	for name, f := range map[string]any{"ear_version": &l.version, "ear_open": &l.open, "ear_hear": &l.hear, "ear_forget": &l.forget} {
 		at, err := symbol(h, name)
 		if err != nil || at == 0 {
-			return nil, "", &Error{CodeMissing}
+			return nil, "", &Error{CodeSmall}
 		}
 		purego.RegisterFunc(f, at)
 	}
 	if l.version() != tinyVersion {
-		return nil, "", &Error{CodeMissing}
+		return nil, "", &Error{CodeSmall}
 	}
 	var files [][]byte
 	for _, name := range slices.Concat([]string{filepath.Base(q.Model)}, tinyModels, []string{tinyVoice, tinyTell}) {

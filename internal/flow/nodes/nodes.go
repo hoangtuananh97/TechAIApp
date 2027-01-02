@@ -129,7 +129,7 @@ func told(err error) error {
 			return flow.Fail("sound_unreadable")
 		case speech.CodeLanguage:
 			return flow.Fail("sound_language")
-		case speech.CodeMissing:
+		case speech.CodeMissing, speech.CodeSmall:
 			return flow.Fail("no_engine")
 		}
 		return &flow.Failure{Code: "engine"}

@@ -2791,5 +2791,12 @@
   "daily.notice_refused": "Máy đang chặn thông báo của app. Bạn cho phép trong phần thông báo ở cài đặt của máy, rồi bật lại ở đây.",
   "daily.notice_unavailable": "Máy này không hiện được thông báo của app.",
   "daily.morning_at": "Nhắc việc buổi sáng lúc",
-  "daily.notify_before": "Nhắc trước giờ hẹn (phút)"
+  "daily.notify_before": "Nhắc trước giờ hẹn (phút)",
+  "log.title": "Nhật ký lỗi",
+  "log.text": "Khi app báo lỗi, bạn xem lại ở đây, hoặc chép nhật ký rồi gửi cho người hỗ trợ. Nhật ký không ghi nội dung bạn viết hay tên tệp.",
+  "log.copy": "Chép nhật ký",
+  "log.again": "Làm mới",
+  "log.none": "Chưa có lỗi nào",
+  "log.none_text": "Lỗi app gặp phải sẽ hiện ở đây.",
+  "log.advanced": "Nâng cao"
 }

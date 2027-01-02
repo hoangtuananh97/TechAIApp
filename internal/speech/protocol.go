@@ -29,8 +29,15 @@ type Error struct{ Code string }
 
 func (e *Error) Error() string { return "speech engine: " + e.Code }
 
+// Is lets errors.Is find a failure by its code.
+func (e *Error) Is(other error) bool {
+	o, ok := other.(*Error)
+	return ok && o.Code == e.Code
+}
+
 const (
 	CodeMissing  = "engine_missing" // the library is not there or is another version
+	CodeSmall    = "small_missing"  // the same for the small engine of native/ear
 	CodeModel    = "model"          // the model cannot be read
 	CodeMemory   = "memory"
 	CodeDevice   = "device" // the graphics device refused

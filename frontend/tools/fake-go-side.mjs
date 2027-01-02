@@ -36,6 +36,10 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       { id: '2', name: 'Hợp đồng', place: 'Tài liệu › Hợp đồng', mode: 'read', state: 'ok' },
       { id: '3', name: 'Hồ sơ nghiệm thu công trình nhà kho Bình Dương giai đoạn hai', place: 'Samsung T7 › Dự án › Hồ sơ nghiệm thu công trình nhà kho Bình Dương giai đoạn hai', mode: 'read', state: 'unavailable' },
     ],
+    log: [
+      { at: new Date(Date.now() - 4 * 60_000).toISOString(), text: 'Bộ nghe dành cho TinyASR đi kèm app bị thiếu. Bạn cài lại app, hoặc chọn Whisper ở trang Mô hình nhé.', line: '2027-01-02 20:31:05 call.failed call=Prepare code=speech_small_missing why=speech_engine_small_missing' },
+      { at: new Date(Date.now() - 26 * 3_600_000).toISOString(), text: 'Có lỗi ở phần giao diện của app.', line: '2027-01-01 18:02:11 page.failed where=microphone why=NotSupportedError_The_operation_is_not_supported' },
+    ],
     ledger: [
       ['2026-12-24T21:05:04+07:00', 'news_picture', 'i1-vnexpress.vnecdn.net', 8100, 1_240_000, '200', 14],
       ['2026-12-24T21:05:00+07:00', 'news_read', 'vnexpress.net', 3900, 912_000, '200', 6],
@@ -88,6 +92,8 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     'FilesService.SetGrantMode': (id, mode) => ((folder(id).mode = mode), true),
     'FilesService.RevokeGrant': (id) => ((state.folders = state.folders.filter((one) => one.id !== id)), true),
     'PrivacyService.GetNetLedger': () => state.ledger,
+    'PrivacyService.GetLog': () => state.log,
+    'PrivacyService.PageFault': () => true,
   };
   Object.assign(calls, chatCalls(state), webCalls(state), botCalls(state), modelCalls(state), translateCalls(state), transcriptCalls(state), pictureCalls(state), speakCalls(state), workflowCalls(state), knowledgeCalls(state), newsCalls(state), dailyCalls(state), reportCalls(state), {
     'SystemService.Quit': () => (state.quit = true),

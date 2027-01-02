@@ -251,3 +251,51 @@ func TestClickingANoticeOpensItsPage(t *testing.T) {
 		t.Error(got, d.report)
 	}
 }
+
+// slow is a system whose question nobody answers yet.
+type slow struct {
+	*listener
+	asks, answer chan struct{}
+}
+
+func (s slow) AskNotify() (bool, error) {
+	close(s.asks)
+	<-s.answer
+	return true, nil
+}
+
+func TestTheQuestionOfTheSystemHoldsNothingUp(t *testing.T) {
+	c, s, d, _ := withDaily(t, evening)
+	d.can = true
+	q := slow{d, make(chan struct{}), make(chan struct{})}
+	c.System = q
+	switched := make(chan Result[string])
+	go func() { switched <- s.SwitchNotices(t.Context(), true) }()
+	<-q.asks
+	free := c.use.TryLock() // as when all data is deleted
+	if free {
+		c.use.Unlock()
+	}
+	close(q.answer)
+	if r := <-switched; !free || !r.OK || r.Data != "on" {
+		t.Errorf("free: %v, %+v", free, r)
+	}
+}
+
+func TestAReportThatNobodyLookedAtIsTold(t *testing.T) {
+	c, s, d, _ := withDaily(t, evening)
+	d.can, d.allows = true, true
+	s.SwitchNotices(t.Context(), true)
+	s.Create(t.Context(), daily.Edit{Title: "Gọi kho"})
+	c.dueDaily()
+	if r := s.Report(t.Context(), "2027-01-04"); !r.OK { // the page is open in a window that is closed
+		t.Fatalf("%+v", r)
+	}
+	c.remindDaily()
+	if len(d.notices) != 1 || s.View(t.Context()).Data.ReportDay != "2027-01-04" {
+		t.Errorf("%q", d.notices)
+	}
+	if r := s.See(t.Context(), "2027-01-04"); !r.OK || s.View(t.Context()).Data.ReportDay != "" {
+		t.Errorf("%+v", r)
+	}
+}

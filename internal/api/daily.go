@@ -203,9 +203,14 @@ func (s *DailyService) Days(ctx context.Context) Result[[]string] {
 	return with(s.core, "Days", func() ([]string, error) { return s.core.daily.Days(ctx) })
 }
 
-// Report returns the report of a day, which counts as seen then.
+// Report returns the report of a day.
 func (s *DailyService) Report(ctx context.Context, day string) Result[daily.Report] {
 	return with(s.core, "Report", func() (daily.Report, error) { return s.core.daily.Report(ctx, day) })
+}
+
+// See notes that the person looked at the report of a day. A page in a closed window has shown it to nobody.
+func (s *DailyService) See(ctx context.Context, day string) Result[bool] {
+	return s.change("See", func() error { return s.core.daily.See(ctx, day) })
 }
 
 // Write writes the report of a day now, also once more. Cancelling the call stops it.
@@ -251,18 +256,19 @@ func (s *DailyService) NoticeState(context.Context) Result[string] {
 
 // SwitchNotices turns the reminders of the system on or off and returns the state afterwards. Only here the system may ask the person.
 func (s *DailyService) SwitchNotices(ctx context.Context, on bool) Result[string] {
-	return with(s.core, "SwitchNotices", func() (string, error) {
-		state := noticesOff
-		if on {
-			if !s.core.System.CanNotify() {
-				return noticesUnavailable, nil
-			}
-			if may, err := s.core.System.AskNotify(); err != nil || !may {
-				state = noticesRefused
-			} else {
-				state = noticesOn
-			}
+	state := noticesOff
+	if on {
+		if r := with(s.core, "SwitchNotices", func() (bool, error) { return s.core.System.CanNotify(), nil }); !r.OK {
+			return Result[string]{Error: r.Error}
+		} else if !r.Data {
+			return Result[string]{OK: true, Data: noticesUnavailable}
 		}
+		state = noticesOn
+		if may, err := s.core.System.AskNotify(); err != nil || !may { // outside with: the person may take minutes to answer
+			state = noticesRefused
+		}
+	}
+	return with(s.core, "SwitchNotices", func() (string, error) {
 		return state, s.core.settings.Set(ctx, "daily.notify", strconv.AppendBool(nil, state == noticesOn))
 	})
 }

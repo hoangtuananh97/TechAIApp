@@ -31,7 +31,7 @@ export const reportOf = (tasks, more) => ({ day: today(), overview: 'Hôm nay b�
 export const fakeDaily = (changes = {}) => ({ tasks: TASKS, notes: [], report_day: '', notices: 'off', reports: { '2026-12-30': reportOf(TASKS, { day: '2026-12-30' }) }, ...changes });
 export const withReport = (tasks, more) => ({ tasks, reports: { [today()]: reportOf(tasks, more), '2026-12-30': reportOf(tasks, { day: '2026-12-30' }) } });
 
-export const CHANGES_DAILY = new Set(['Add', 'Create', 'Save', 'Accept', 'Move', 'Rank', 'Drop', 'Again', 'Write'].map((name) => `DailyService.${name}`));
+export const CHANGES_DAILY = new Set(['Add', 'Create', 'Save', 'Accept', 'Move', 'Rank', 'Drop', 'Again', 'Write', 'See'].map((name) => `DailyService.${name}`));
 
 export function dailyCalls(state) {
   const daily = { ...state.daily }; // a view is opened several times, each time as it was
@@ -50,6 +50,7 @@ export function dailyCalls(state) {
     'DailyService.SwitchNotices': (on) => (daily.notices = on ? 'on' : 'off'),
     'DailyService.Days': () => Object.keys(daily.reports).sort().reverse(),
     'DailyService.Report': (day) => daily.reports[day],
+    'DailyService.See': () => ((daily.report_day = ''), true),
     'DailyService.Write': (day) => ((daily.reports = { ...daily.reports, [day]: reportOf(daily.tasks, { day }) }), true),
     'DailyService.Text': (day) => `Báo cáo công việc ${day}`,
     'DailyService.Again': () => ((daily.notes = []), true),

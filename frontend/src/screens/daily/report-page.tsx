@@ -22,7 +22,7 @@ import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useAppEvent } from '../../lib/use-app-event';
 import { useCall } from '../../lib/use-call';
-import { useDaily, useDailyStore } from './daily-context';
+import { useDaily } from './daily-context';
 import { asLevel, LevelMark } from './level-tag';
 import { HourSetting, NumberSetting } from './typed-setting';
 import { useNotices } from './use-notices';
@@ -31,7 +31,6 @@ type Props = { day: string; onDay: (day: string) => void; onBack: () => void };
 
 /** What was done on a day, as the app wrote it, and when it writes that by itself. */
 export function ReportPage({ day, onDay, onBack }: Props) {
-  const store = useDailyStore();
   const copy = useCopyText();
   const { busy, run } = useAction();
   const load = useCallback(async () => {
@@ -40,13 +39,21 @@ export function ReportPage({ day, onDay, onBack }: Props) {
   }, [day]);
   const { state, reload } = useCall(load);
   useAppEvent('daily.changed', useCallback(() => void reload(), [reload]));
-  // Reading the report takes its card off the start page.
   const report = state.status === 'ready' ? state.data.report : null;
   const unread = useDaily(({ view }) => (view.status === 'ready' ? view.data.report_day : ''));
   const read = report?.day;
+  // Looking at the report takes its card off the start page, and nothing tells of it any more. In a closed window nobody looks at it.
   useEffect(() => {
-    if (read && read === unread) void store.load();
-  }, [read, unread, store]);
+    if (!read || read !== unread) return;
+    const see = () => void (document.visibilityState === 'visible' && document.hasFocus() && DailyService.See(read).catch(() => undefined));
+    see();
+    window.addEventListener('focus', see);
+    document.addEventListener('visibilitychange', see);
+    return () => {
+      window.removeEventListener('focus', see);
+      document.removeEventListener('visibilitychange', see);
+    };
+  }, [read, unread]);
 
   const today = placeTime(new Date()).day;
   const write = () =>

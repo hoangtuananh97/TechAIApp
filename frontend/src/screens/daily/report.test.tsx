@@ -152,9 +152,30 @@ it('opens from the board and leads back to it', async () => {
   expect(await screen.findByRole('region', { name: /^Cần làm/ })).toBeTruthy();
 });
 
+/** unread: today's report, until the page says that the person saw it. */
+const unread = () => {
+  let seen = false;
+  vi.mocked(Service.View).mockImplementation(() => answer(new View({ tasks: [], notes: [], report_day: seen ? '' : today })));
+  vi.mocked(Service.See).mockImplementation(() => ((seen = true), heard.forEach((handle) => handle({ data: null })), answer(true)));
+};
+
 it('tells the start page that the report was read', async () => {
-  vi.mocked(Service.View).mockImplementation(() => answer(new View({ tasks: [], notes: [], report_day: vi.mocked(Service.Report).mock.calls.length ? '' : today })));
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
+  unread();
   await show();
   await screen.findByText('Gọi kho');
+  await waitFor(() => expect(store.state.view).toMatchObject({ data: { report_day: '' } }));
+  expect(vi.mocked(Service.See).mock.calls).toEqual([[today]]);
+});
+
+it('does not count as read in a window nobody looks at', async () => {
+  const focus = vi.spyOn(document, 'hasFocus').mockReturnValue(false);
+  unread();
+  await show();
+  await screen.findByText('Gọi kho');
+  await changed();
+  expect(Service.See).not.toHaveBeenCalled();
+  focus.mockReturnValue(true);
+  fireEvent.focus(window);
   await waitFor(() => expect(store.state.view).toMatchObject({ data: { report_day: '' } }));
 });

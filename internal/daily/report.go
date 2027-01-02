@@ -204,7 +204,7 @@ func uncounted(text string) string {
 	return strings.Join(out, " ")
 }
 
-// Report returns the report of a day and notes that it was looked at.
+// Report returns the report of a day.
 func (d *Desk) Report(ctx context.Context, day string) (Report, error) {
 	r := Report{Day: day}
 	overview, k, err := d.kept(ctx, day)
@@ -229,8 +229,13 @@ func (d *Desk) Report(ctx context.Context, day string) (Report, error) {
 		}
 		r.Stale = !bytes.Equal(facts, k.facts)
 	}
-	_, err = d.db.ExecContext(ctx, `UPDATE daily_report SET seen = 1 WHERE day = ? AND NOT seen`, day)
-	return r, err
+	return r, nil
+}
+
+// See notes that the person looked at the report of a day.
+func (d *Desk) See(ctx context.Context, day string) error {
+	_, err := d.db.ExecContext(ctx, `UPDATE daily_report SET seen = 1 WHERE day = ? AND NOT seen`, day)
+	return err
 }
 
 func (r *Report) fill(tasks []Task, start time.Time) {

@@ -119,7 +119,7 @@ func TestTellingOfAReport(t *testing.T) {
 	d.move(d.create("Họp"), daily.Done)
 	d.now = at(6, 17, 30)
 	d.write("2027-01-06", nil)
-	d.report("2027-01-06")
+	d.must(d.See(t.Context(), "2027-01-06"))
 	d.tells("the person looked at it already", "")
 }
 

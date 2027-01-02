@@ -234,6 +234,10 @@ func TestAReportWithoutAModel(t *testing.T) {
 	if r := d.report("2027-01-04"); r.Overview != "" || len(r.Done) != 2 || !r.MadeAt.Equal(monday) {
 		t.Errorf("%+v", r)
 	}
+	if v := d.view(); v.ReportDay != "2027-01-04" {
+		t.Error("it was read by the page, which may be hidden:", v.ReportDay)
+	}
+	d.must(d.See(t.Context(), "2027-01-04"))
 	if v := d.view(); v.ReportDay != "" {
 		t.Error("it was looked at", v.ReportDay)
 	}

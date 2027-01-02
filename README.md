@@ -62,6 +62,13 @@ At the first start TechAIApp finds the processor, memory, graphics card and free
 - Speak instead of typing, and have answers read aloud in Vietnamese.
 - Create your own assistants with their own instructions, starting from seven templates. Give them knowledge bases, and their answers show which document each point comes from.
 
+### Your day in order
+
+- Say or type what you have to do, one task or many at once. The app takes them apart, sorts them and puts first what comes first.
+- Move a task from to do to in progress to done by dragging it. Give it a priority and a day, or accept the day the AI suggests.
+- At the end of the day the app writes a report of what was done, what is open and what is overdue. Dates, order and figures come from code, not from the model.
+- If you switch it on, a notification reminds you before the time of a task, in the morning, and when the report is ready.
+
 ### Reports from your spreadsheets
 
 ![A sales report](docs/images/report.webp)
@@ -112,7 +119,7 @@ Models can also be imported from a folder or a USB stick, for computers without 
 
 ## Privacy
 
-Everything stays on your computer: files, recordings, chats and results. There is no account and no telemetry. TechAIApp goes online only
+Everything stays on your computer: files, recordings, chats, tasks and results. There is no account and no telemetry. TechAIApp goes online only
 
 - to download a model or a tool that you asked for,
 - on a computer with an NVIDIA card: to fetch the faster CUDA engine once (about 500 to 670 MB), by itself after the first model,

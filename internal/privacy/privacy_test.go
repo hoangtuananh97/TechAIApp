@@ -30,7 +30,9 @@ func TestSupportFileHoldsNothingPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	if _, err := st.DB.Exec(`INSERT INTO settings VALUES ('tts.voice', '"GiongRieng"', 1); INSERT INTO net_ledger (at, purpose, host, status) VALUES (1, 'model', 'mayrieng.example', '200');
-		INSERT INTO news_topic (name, words) VALUES ('ChuDeRieng', '')`); err != nil {
+		INSERT INTO news_topic (name, words) VALUES ('ChuDeRieng', '');
+		INSERT INTO daily_note (text, state, created_at) VALUES ('LoiRieng', 'waiting', 1);
+		INSERT INTO daily_task (title, kind, level, created_at) VALUES ('ViecRieng', 'other', 'normal', 1)`); err != nil {
 		t.Fatal(err)
 	}
 	log, err := logging.Open(filepath.Join(st.Dir, "logs"))
@@ -38,7 +40,7 @@ func TestSupportFileHoldsNothingPrivate(t *testing.T) {
 		t.Fatal(err)
 	}
 	// These have the shape of an id, so the log itself lets them through.
-	log.Info("run.started", logging.ID("run", "R4ND0M"), logging.Num("bytes", 12), logging.ID("folder", "HopDongMat"), logging.ID("voice", "giongrieng"), logging.ID("topic", "chuderieng"))
+	log.Info("run.started", logging.ID("run", "R4ND0M"), logging.Num("bytes", 12), logging.ID("folder", "HopDongMat"), logging.ID("voice", "giongrieng"), logging.ID("topic", "chuderieng"), logging.ID("task", "viecrieng"), logging.ID("note", "loirieng"))
 	_ = log.Close()
 	f, err := os.OpenFile(filepath.Join(st.Dir, "logs", "app.log"), os.O_APPEND|os.O_WRONLY, 0)
 	if err != nil {
@@ -75,7 +77,7 @@ func TestSupportFileHoldsNothingPrivate(t *testing.T) {
 		all += f.Name + "\n" + string(b)
 	}
 	host, _ := os.Hostname()
-	for _, bad := range []string{"hopdongmat", "giongrieng", "chuderieng", "mayrieng", "bí mật", "diary", "panic", strings.ToLower(base), strings.ToLower(host)} {
+	for _, bad := range []string{"hopdongmat", "giongrieng", "chuderieng", "viecrieng", "loirieng", "mayrieng", "bí mật", "diary", "panic", strings.ToLower(base), strings.ToLower(host)} {
 		if bad != "" && strings.Contains(strings.ToLower(all), bad) {
 			t.Errorf("%q is in the support file:\n%s", bad, all)
 		}

@@ -73,7 +73,8 @@ type DeleteReport struct {
 func (s *PrivacyService) DeleteAllData() Result[DeleteReport] {
 	c := s.core
 	c.endImport()
-	c.hushNews()
+	c.newsLife.hush()
+	c.dailyLife.hush()
 	defer func() {
 		if c.problem() == nil { // refused: nothing was deleted and the app goes on
 			c.allowImport()

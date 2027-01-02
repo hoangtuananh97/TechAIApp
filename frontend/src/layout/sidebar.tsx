@@ -1,5 +1,5 @@
 // Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
-import { Bot, Box, Hand, House, Languages, LayoutDashboard, LibraryBig, MessageSquare, Newspaper, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, Workflow, type LucideIcon } from 'lucide-react';
+import { Bot, Box, Hand, House, Languages, LayoutDashboard, LibraryBig, ListTodo, MessageSquare, Newspaper, PanelLeftClose, PanelLeftOpen, Settings, SquarePen, Workflow, type LucideIcon } from 'lucide-react';
 import { useState } from 'react';
 import type { AppInfo } from '../api/localai/internal/api';
 import { BrandMark } from '../components/brand-mark';
@@ -9,11 +9,13 @@ import { t } from '../lib/translate';
 import { useMediaQuery } from '../lib/use-media-query';
 import { useChat } from '../screens/chat/chat-context';
 import { waitingSession } from '../screens/chat/waiting-session';
+import { useDaily } from '../screens/daily/daily-context';
+import { firstOnes } from '../screens/daily/daily-store';
 import { useWorkflows } from '../screens/workflows/workflows-context';
 import { PANEL } from './page-panel';
 import { RecentChats } from './recent-chats';
 
-export type Place = 'start' | 'chat' | 'bots' | 'translate' | 'knowledge' | 'news' | 'reports' | 'workflows' | 'models' | 'settings';
+export type Place = 'start' | 'daily' | 'chat' | 'bots' | 'translate' | 'knowledge' | 'news' | 'reports' | 'workflows' | 'models' | 'settings';
 type Props = {
   info: AppInfo;
   place: Place;
@@ -33,6 +35,7 @@ export function Sidebar({ info, place, onGo, session, onChat, onDeleted, narrow 
   const open = chosen ?? (wide && !narrow);
   const waiting = useChat(waitingSession);
   const asks = useWorkflows((state) => state.questions.length > 0);
+  const first = useDaily(firstOnes);
   const mac = info.os === 'darwin'; // the window buttons lie on top of the sidebar there
   const fold = (
     <IconButton
@@ -67,6 +70,7 @@ export function Sidebar({ info, place, onGo, session, onChat, onDeleted, narrow 
       )}
       <nav className="flex shrink-0 flex-col gap-0.5" aria-label={t('nav.main')}>
         {row('start', House, t('nav.start'))}
+        <NavRow icon={ListTodo} label={t('nav.daily')} open={open} current={place === 'daily'} count={first} onClick={() => onGo('daily')} />
         <div className="relative">
           {chatRow}
           {open && (
@@ -91,17 +95,19 @@ export function Sidebar({ info, place, onGo, session, onChat, onDeleted, narrow 
   );
 }
 
-type RowProps = { icon: LucideIcon; label: string; open: boolean; current: boolean; /** The person is asked for something there. */ waits?: boolean; onClick: () => void };
+type RowProps = { icon: LucideIcon; label: string; open: boolean; current: boolean; /** The person is asked for something there. */ waits?: boolean; /** So much there comes first. */ count?: number; onClick: () => void };
 
-function NavRow({ icon: Icon, label, open, current, waits = false, onClick }: RowProps) {
+function NavRow({ icon: Icon, label, open, current, waits = false, count = 0, onClick }: RowProps) {
+  const counted = count > 0 ? t('daily.first', { n: String(count) }) : '';
+  const more = waits ? t('step.ask_waits') : counted;
   return (
     <div className={cn('relative', !open && 'grid place-items-center')}>
       <button
         type="button"
         onClick={onClick}
         aria-current={current ? 'page' : undefined}
-        aria-label={open ? undefined : waits ? `${label}. ${t('step.ask_waits')}` : label}
-        data-tip={waits ? t('step.ask_waits') : open ? undefined : label}
+        aria-label={more ? `${label}. ${more}` : open ? undefined : label}
+        data-tip={more ? (open ? more : `${label}. ${more}`) : open ? undefined : label}
         className={cn(
           'flex cursor-pointer items-center rounded-[10px] text-[14px] transition-colors duration-150',
           open ? 'h-9 w-full gap-3 px-2.5 text-left' : 'size-10 justify-center',
@@ -111,6 +117,7 @@ function NavRow({ icon: Icon, label, open, current, waits = false, onClick }: Ro
       >
         <Icon className="size-5 shrink-0" aria-hidden />
         {open && <span className="min-w-0 flex-1 truncate">{label}</span>}
+        {counted && <span aria-hidden className={cn('grid h-5 min-w-5 shrink-0 place-items-center rounded-full bg-accent-fill px-1.5 text-[12px] font-semibold leading-none tabular-nums text-on-accent', !open && 'absolute -top-0.5 right-1')}>{count > 99 ? '99+' : count}</span>}
         {waits && <WaitingMark className={open ? 'mr-7' : 'absolute -top-0.5 right-1.5'} />}
       </button>
     </div>

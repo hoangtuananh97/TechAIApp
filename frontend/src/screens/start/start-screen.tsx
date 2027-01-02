@@ -26,16 +26,17 @@ import { useWorkflows, useWorkflowsStore } from '../workflows/workflows-context'
 import { CARDS_WORKFLOW, MEETING_WORKFLOW, PAPERS_WORKFLOW, type WorkflowsView } from '../workflows/workflows-view';
 import { FirstStep } from './first-step';
 import { RecentWork } from './recent-work';
+import { TodayCard } from './today-card';
 import { Unfinished } from './unfinished';
 import { JobCard, type JobModel } from './job-card';
 import { JOB_GROUPS, jobOn, LOOKS, needsNvidia, type Job, type Look, type Opens } from './jobs';
 
-type Props = { os: string; onNewChat: () => void; onReports: () => void; onReport: () => void; onPapers: () => void; onChat: () => void; onBots: () => void; onKnowledge: () => void; onSet: (set: string) => void; onTranslate: (tab: Tab) => void; onTranscribe: () => void; onMeeting: () => void; onFashion: () => void; onPictures: (work: Work) => void; onSpeak: () => void; onWorkflow: (view: WorkflowsView) => void };
+type Props = { os: string; /** day: the report to open. */ onToday: (day?: string) => void; onNewChat: () => void; onReports: () => void; onReport: () => void; onPapers: () => void; onChat: () => void; onBots: () => void; onKnowledge: () => void; onSet: (set: string) => void; onTranslate: (tab: Tab) => void; onTranscribe: () => void; onMeeting: () => void; onFashion: () => void; onPictures: (work: Work) => void; onSpeak: () => void; onWorkflow: (view: WorkflowsView) => void };
 
 /** Workflows that a job on this page opens: a search shows them once. */
 const BEHIND_JOBS = [CARDS_WORKFLOW, MEETING_WORKFLOW, PAPERS_WORKFLOW];
 
-export function StartScreen({ os, onNewChat, onReports, onReport, onPapers, onChat, onBots, onKnowledge, onSet, onTranslate, onTranscribe, onMeeting, onFashion, onPictures, onSpeak, onWorkflow }: Props) {
+export function StartScreen({ os, onToday, onNewChat, onReports, onReport, onPapers, onChat, onBots, onKnowledge, onSet, onTranslate, onTranscribe, onMeeting, onFashion, onPictures, onSpeak, onWorkflow }: Props) {
   const store = useModelsStore();
   const chat = useChatStore();
   const view = useModels((state) => state.view);
@@ -75,6 +76,7 @@ export function StartScreen({ os, onNewChat, onReports, onReport, onPapers, onCh
       {view.status === 'ready' && !view.data.engine_ready && <Note tone="muted" icon={Info} title={t('models.no_engine_title')}>{t('start.no_engine_text')}</Note>}
       {models && !models.some((model) => model.installed && model.roles.includes('chat')) && <FirstStep model={models.find((model) => model.best_for.includes('chat'))} />}
       <Unfinished onWorkflow={onWorkflow} onTranscribe={onTranscribe} onFashion={onFashion} onSpeak={onSpeak} />
+      <TodayCard onOpen={onToday} />
       <div className="mt-1 flex items-center gap-2.5">
         <h2 className="text-[20px] font-semibold leading-7 tracking-tight">{t('start.ask')}</h2>
         {unused && <StateIcon icon={TriangleAlert} tone="slow" label={`${unused.title}. ${unused.text}`} />}

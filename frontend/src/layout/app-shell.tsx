@@ -10,11 +10,14 @@ import { OpenKnowledge } from '../lib/open-knowledge';
 import { OpenModels, OpenPictures } from '../lib/open-models';
 import { OpenWebSites } from '../lib/open-web-sites';
 import { useSetting } from '../lib/settings-context';
+import { useAppEvent } from '../lib/use-app-event';
 import { BotsProvider } from '../screens/bots/bots-context';
 import { BotsScreen } from '../screens/bots/bots-screen';
 import { BOTS_LIST, type BotsView } from '../screens/bots/bots-view';
 import { ChatProvider } from '../screens/chat/chat-context';
 import { ChatScreen } from '../screens/chat/chat-screen';
+import { DailyProvider } from '../screens/daily/daily-context';
+import { DailyScreen } from '../screens/daily/daily-screen';
 import { FashionProvider } from '../screens/fashion/fashion-context';
 import { FashionScreen } from '../screens/fashion/fashion-screen';
 import { KnowledgeProvider } from '../screens/knowledge/knowledge-context';
@@ -43,7 +46,7 @@ import { MEETING_WORKFLOW, PAPERS_WORKFLOW, WORKFLOWS_LIST, type WorkflowsView }
 import { ShellFooter } from './shell-footer';
 import { Sidebar, type Place } from './sidebar';
 
-type Page = { place: 'start' } | { place: 'chat' } | { place: 'bots'; view: BotsView } | { place: 'translate' } | { place: 'transcribe' } | { place: 'fashion' } | { place: 'pictures'; work: Work } | { place: 'speak' } | { place: 'knowledge'; view: KnowledgeView } | { place: 'news' } | { place: 'reports' } | { place: 'workflows'; view: WorkflowsView } | { place: 'models' } | { place: 'settings'; section: SectionId };
+type Page = { place: 'start' } | { place: 'chat' } | { place: 'bots'; view: BotsView } | { place: 'translate' } | { place: 'transcribe' } | { place: 'fashion' } | { place: 'pictures'; work: Work } | { place: 'speak' } | { place: 'knowledge'; view: KnowledgeView } | { place: 'news' } | { place: 'daily'; report?: string } | { place: 'reports' } | { place: 'workflows'; view: WorkflowsView } | { place: 'models' } | { place: 'settings'; section: SectionId };
 
 export function AppShell({ info }: { info: AppInfo }) {
   const [page, setPage] = useState<Page>(() => (languageWasChanged() ? { place: 'settings', section: 'general' } : { place: 'start' }));
@@ -68,6 +71,8 @@ export function AppShell({ info }: { info: AppInfo }) {
   const openWebSites = useCallback(() => open({ place: 'settings', section: 'web' }), [open]);
   const openKnowledge = useCallback(() => open({ place: 'knowledge', view: KNOWLEDGE_LIST }), [open]);
   const openPictures = useCallback((need: string) => open(need === 'fashion' ? { place: 'fashion' } : { place: 'pictures', work: need === 'image_edit' ? 'edit' : 'make' }), [open]);
+  const openDaily = (report?: string) => open({ place: 'daily', report });
+  useAppEvent('daily.open', useCallback(({ report }) => open({ place: 'daily', report }), [open]));
   const openTranslate = (to: Tab) =>
     leave(() => {
       setTab(to);
@@ -93,7 +98,7 @@ export function AppShell({ info }: { info: AppInfo }) {
     <LeaveGuard value={leaving}>
       <BotsProvider>
         <ChatProvider>
-          <TranslateProvider><TranscriptsProvider><FashionProvider><PicturesProvider><SpeakProvider><KnowledgeProvider><NewsProvider><WorkflowsProvider><ReportsProvider store={reports}>
+          <TranslateProvider><TranscriptsProvider><FashionProvider><PicturesProvider><SpeakProvider><KnowledgeProvider><NewsProvider><DailyProvider><WorkflowsProvider><ReportsProvider store={reports}>
             <OpenModels value={openModels}><OpenPictures value={openPictures}><OpenFolders value={openFolders}><OpenWebSites value={openWebSites}><OpenKnowledge value={openKnowledge}>
               <ApplyTheme theme={theme} />
               <div className="flex min-h-0 flex-1 gap-2.5 p-2.5 pb-1.5">
@@ -106,7 +111,7 @@ export function AppShell({ info }: { info: AppInfo }) {
                   onDeleted={(id) => chatsGone([id])}
                   narrow={(page.place === 'workflows' && page.view.name === 'edit') || (page.place === 'reports' && editsReport)}
                 />
-                {page.place === 'start' && <StartScreen os={info.os} onNewChat={() => openChat(null)} onReports={openTemplates} onReport={() => open({ place: 'reports' })} onPapers={() => openWorkflow({ name: 'use', id: PAPERS_WORKFLOW })} onChat={() => open({ place: 'chat' })} onBots={() => go('bots')} onKnowledge={() => go('knowledge')} onSet={(id) => open({ place: 'knowledge', view: { name: 'set', id } })} onTranslate={openTranslate} onTranscribe={() => open({ place: 'transcribe' })} onFashion={() => open({ place: 'fashion' })} onPictures={(work) => open({ place: 'pictures', work })} onSpeak={() => open({ place: 'speak' })} onMeeting={() => openWorkflow({ name: 'use', id: MEETING_WORKFLOW })} onWorkflow={openWorkflow} />}
+                {page.place === 'start' && <StartScreen os={info.os} onToday={openDaily} onNewChat={() => openChat(null)} onReports={openTemplates} onReport={() => open({ place: 'reports' })} onPapers={() => openWorkflow({ name: 'use', id: PAPERS_WORKFLOW })} onChat={() => open({ place: 'chat' })} onBots={() => go('bots')} onKnowledge={() => go('knowledge')} onSet={(id) => open({ place: 'knowledge', view: { name: 'set', id } })} onTranslate={openTranslate} onTranscribe={() => open({ place: 'transcribe' })} onFashion={() => open({ place: 'fashion' })} onPictures={(work) => open({ place: 'pictures', work })} onSpeak={() => open({ place: 'speak' })} onMeeting={() => openWorkflow({ name: 'use', id: MEETING_WORKFLOW })} onWorkflow={openWorkflow} />}
                 {page.place === 'transcribe' && <TranscribeScreen onBack={() => open({ place: 'start' })} />}
                 {page.place === 'fashion' && <FashionScreen onBack={() => open({ place: 'start' })} />}
                 {page.place === 'speak' && <SpeakScreen onBack={() => open({ place: 'start' })} />}
@@ -133,6 +138,7 @@ export function AppShell({ info }: { info: AppInfo }) {
                 )}
                 {page.place === 'translate' && <TranslateScreen tab={tab} onTab={setTab} />}
                 {page.place === 'knowledge' && <KnowledgeScreen view={page.view} onOpen={(view) => open({ place: 'knowledge', view })} />}
+                {page.place === 'daily' && <DailyScreen report={page.report} onReport={openDaily} />}
                 {page.place === 'news' && <NewsScreen />}
                 {page.place === 'reports' && <ReportsScreen />}
                 {page.place === 'workflows' && <WorkflowsScreen view={page.view} onOpen={openWorkflow} />}
@@ -141,7 +147,7 @@ export function AppShell({ info }: { info: AppInfo }) {
               </div>
               <ShellFooter session={page.place === 'chat' ? (session ?? '') : null} offlineMode={offlineMode} onOpen={() => openSettings('network')} onOpenAbout={() => openSettings('about')} onOpenModels={openModels} />
             </OpenKnowledge></OpenWebSites></OpenFolders></OpenPictures></OpenModels>
-          </ReportsProvider></WorkflowsProvider></NewsProvider></KnowledgeProvider></SpeakProvider></PicturesProvider></FashionProvider></TranscriptsProvider></TranslateProvider>
+          </ReportsProvider></WorkflowsProvider></DailyProvider></NewsProvider></KnowledgeProvider></SpeakProvider></PicturesProvider></FashionProvider></TranscriptsProvider></TranslateProvider>
         </ChatProvider>
       </BotsProvider>
     </LeaveGuard>

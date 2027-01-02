@@ -44,6 +44,11 @@ export function formatDay(day: string, withYear = true): string {
   return [...parts, ...(withYear ? [year] : [])].join(inLanguage('/', ' '));
 }
 
+/** formatWeekday writes "2027-01-04" as "Thứ Hai, 4/1", in English "Monday, January 4". year: with the year too. */
+export function formatWeekday(day: string, year = false): string {
+  return new Intl.DateTimeFormat(locale(), { weekday: 'long', day: 'numeric', month: inLanguage('numeric', 'long'), ...(year && { year: 'numeric' }), timeZone: 'UTC' }).format(new Date(`${day}T00:00:00Z`));
+}
+
 /** formatTime writes "09:14" today and the full moment on any other day. */
 export function formatTime(iso: string, now = new Date()): string {
   const at = placeTime(new Date(iso));

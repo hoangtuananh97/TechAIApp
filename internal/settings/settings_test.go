@@ -59,3 +59,15 @@ func TestEveryDefaultSuitsItsKey(t *testing.T) {
 		}
 	}
 }
+
+func TestAnHourOfTheDay(t *testing.T) {
+	hour := keys["daily.report_at"]
+	if hour.def != "17:30" {
+		t.Error(hour.def)
+	}
+	for raw, ok := range map[string]bool{`"17:30"`: true, `"00:00"`: true, `"23:59"`: true, `"24:00"`: false, `"7:30"`: false, `"17:60"`: false, `""`: false, `null`: false, `1730`: false} {
+		if _, err := hour.parse([]byte(raw)); (err == nil) != ok {
+			t.Errorf("%s: %v", raw, err)
+		}
+	}
+}

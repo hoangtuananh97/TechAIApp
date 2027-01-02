@@ -14,6 +14,7 @@ Every row needs its copyright and licence text in the app's licence page and in 
 | Module | Version | Licence | Source |
 |---|---|---|---|
 | Go standard library | the toolchain's | BSD-3-Clause | `LICENSE` in GOROOT |
+| git.sr.ht/~jackmordaunt/go-toast/v2 | v2.0.3 | MIT | `LICENSE`, which offers the Unlicense or MIT (Windows only) |
 | github.com/amikos-tech/chroma-go-local | v0.3.5 | MIT | `LICENSE` of the repository; the module holds only the word in its README |
 | github.com/coder/websocket | v1.8.14 | ISC | `LICENSE.txt` |
 | github.com/danieljoos/wincred | v1.2.3 | MIT | `LICENSE` (Windows only) |

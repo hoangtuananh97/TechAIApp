@@ -7,6 +7,7 @@ import (
 	"errors"
 	"fmt"
 	"slices"
+	"time"
 
 	"localai/internal/clock"
 )
@@ -45,6 +46,11 @@ func text(def string) kind { return read(def, func(v string) bool { return len(v
 // timeZone is the name of a time zone, or auto: that of the computer.
 func timeZone() kind {
 	return read(clock.Auto, func(v string) bool { _, err := clock.Zone(v); return err == nil })
+}
+
+// clockTime is an hour of the day, such as 17:30.
+func clockTime(def string) kind {
+	return read(def, func(v string) bool { at, err := time.Parse("15:04", v); return err == nil && at.Format("15:04") == v })
 }
 
 var keys = map[string]kind{
@@ -118,6 +124,14 @@ var keys = map[string]kind{
 	"news.every_hours": number(3, 1, 24),
 	"news.keep_days":   number(31, 1, 90), // enough for the best of a month
 	"news.pictures":    onOff(true),       // they come from the websites that are followed, when the person looks at an article
+
+	"daily.auto_report":   onOff(true), // a report is written at the end of each day on which there was work
+	"daily.report_at":     clockTime("17:30"),
+	"daily.keep_days":     number(365, 7, 3650), // tasks that are done, and reports
+	"daily.notify":        onOff(false),         // the system asks the person the first time it is switched on
+	"daily.notify_asked":  onOff(false),         // the app offers it once
+	"daily.morning_at":    clockTime("08:30"),
+	"daily.notify_before": number(15, 0, 120), // minutes
 
 	"web.enabled":         onOff(true), // offers the web to the assistants; nothing is sent before the person allows it in a conversation
 	"web.on_in_new_chats": onOff(false),

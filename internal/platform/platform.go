@@ -12,6 +12,7 @@ import (
 	"github.com/wailsapp/wails/v3/pkg/application"
 	"github.com/wailsapp/wails/v3/pkg/events"
 	"github.com/wailsapp/wails/v3/pkg/icons"
+	"github.com/wailsapp/wails/v3/pkg/services/notifications"
 )
 
 // quitLimit is how long a normal quit may take. Wails has been seen to freeze while quitting on Windows; by then our own clean-up is done.
@@ -47,6 +48,8 @@ type Options struct {
 	OnWake, OnShutdown func()
 	// OnDrop gets the paths of files that the person let go over a part of the page with the attribute data-file-drop-target, and its value.
 	OnDrop func(part string, paths []string)
+	// OnNotice gets the id of a notification that the person clicked.
+	OnNotice func(id string)
 }
 
 // MenuText holds the words of the tray menu.
@@ -66,12 +69,18 @@ type Shell struct {
 	leaving  chan struct{} // closed when the app has begun to end
 
 	open, quit *application.MenuItem
+
+	// See notices.
+	noticeOnce sync.Once
+	notice     *notifications.NotificationService
+	noticeErr  error
+	onNotice   func(id string)
 }
 
 // New builds the shell. Closing the window hides it; only Quit ends the app.
 func New(o Options) *Shell {
 	drawOnCard(o.NVIDIADriver)
-	s := &Shell{leaving: make(chan struct{})}
+	s := &Shell{leaving: make(chan struct{}), onNotice: o.OnNotice}
 	leave := sync.OnceFunc(func() { close(s.leaving) })
 	s.app = application.New(application.Options{
 		Name:           o.Name,

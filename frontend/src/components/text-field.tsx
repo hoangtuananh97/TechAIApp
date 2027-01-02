@@ -7,6 +7,8 @@ type Props = {
   label: string;
   value: string;
   onChange: (value: string) => void;
+  /** The person left the field or pressed Enter in it. */
+  onDone?: () => void;
   disabled?: boolean;
   field?: Ref<HTMLInputElement>;
   placeholder?: string;
@@ -23,7 +25,7 @@ type Props = {
 };
 
 /** One line of text with its name above it. */
-export function TextField({ label, value, onChange, disabled, field, placeholder, most = Infinity, counted = false, secret = false, error, children }: Props) {
+export function TextField({ label, value, onChange, onDone, disabled, field, placeholder, most = Infinity, counted = false, secret = false, error, children }: Props) {
   const id = useId();
   const over = lettersOver(value, most);
   const wrong = over ? t('field.too_long', { n: formatCount(over) }) : error;
@@ -46,6 +48,8 @@ export function TextField({ label, value, onChange, disabled, field, placeholder
           aria-invalid={wrong ? true : undefined}
           aria-describedby={wrong ? `${id}-wrong` : undefined}
           onChange={(event) => onChange(event.target.value)}
+          onBlur={onDone}
+          onKeyDown={onDone && ((event) => event.key === 'Enter' && !event.nativeEvent.isComposing && onDone())}
           className={cn('h-9 w-full rounded-[var(--radius-control)] border bg-surface-primary px-3 text-body placeholder:text-text-muted disabled:opacity-45', wrong ? 'border-error' : 'border-border', !!children && 'pr-9', FOCUS)}
         />
         {children && <span className="absolute inset-y-0 right-0.5 grid place-items-center">{children}</span>}

@@ -17,6 +17,7 @@ import (
 	"localai/internal/clock"
 	"localai/internal/comfy"
 	"localai/internal/cuda"
+	"localai/internal/daily"
 	"localai/internal/downloads"
 	"localai/internal/driver"
 	"localai/internal/engines"
@@ -57,6 +58,11 @@ type System interface {
 	SetStartAtLogin(on bool) error
 	StartsAtLogin() (bool, error)
 	Emit(name string, data any)
+	// CanNotify says whether notifications of the system work here, and MayNotify whether the person allows them. AskNotify lets the system ask.
+	CanNotify() bool
+	MayNotify() (bool, error)
+	AskNotify() (bool, error)
+	Notify(id, title, text string) error
 	// Swap replaces the app with the one in an archive and starts it again. The app quits by it.
 	Swap(ctx context.Context, archive string) error
 	Quit()
@@ -92,37 +98,40 @@ type Core struct {
 	dropped    map[string]string // the same for the last file that was dropped on the window
 	waiting    []waiting         // files for a chat message that is not sent yet
 
-	log      *logging.Log
-	store    *storage.Store
-	settings *settings.Settings
-	files    *files.Files
-	gate     *netgate.Gate
-	web      *web.Web
-	ffmpeg   *ffmpeg.Tool
-	vc       *vcruntime.Tool
-	driver   *driver.Installer
-	update   *update.Updater
-	basalt   *basalt.Kit
-	cuda     *cuda.Kit
-	comfy    *comfy.Kit
-	list     func() *catalogue.List
-	chat     *chat.Chat
-	bots     *bots.Bots
-	library  *knowledge.Library
-	news     *news.Desk
-	newsLife atomic.Pointer[newsLife]
-	desk     *translate.Desk
-	sounds   *transcribe.Desk
-	shop     *fashion.Desk
-	voice    *speak.Kit
-	reader   *speak.Desk
-	flows    *flow.Engine
-	nodes    *flow.Registry
-	assist   *assist.Assistant
-	reports  *reports.Desk
-	behind   *llm.Behind       // keeps workflows from holding up the person
-	heavy    *scheduler.Slot   // shared by everything that keeps a model busy in the background
-	breath   *scheduler.Breath // the same, for its rests
+	log       *logging.Log
+	store     *storage.Store
+	settings  *settings.Settings
+	files     *files.Files
+	gate      *netgate.Gate
+	web       *web.Web
+	ffmpeg    *ffmpeg.Tool
+	vc        *vcruntime.Tool
+	driver    *driver.Installer
+	update    *update.Updater
+	basalt    *basalt.Kit
+	cuda      *cuda.Kit
+	comfy     *comfy.Kit
+	list      func() *catalogue.List
+	chat      *chat.Chat
+	bots      *bots.Bots
+	library   *knowledge.Library
+	news      *news.Desk
+	newsLife  life
+	daily     *daily.Desk
+	dailyLife life
+	dailyDay  string // see newDay
+	desk      *translate.Desk
+	sounds    *transcribe.Desk
+	shop      *fashion.Desk
+	voice     *speak.Kit
+	reader    *speak.Desk
+	flows     *flow.Engine
+	nodes     *flow.Registry
+	assist    *assist.Assistant
+	reports   *reports.Desk
+	behind    *llm.Behind       // keeps workflows from holding up the person
+	heavy     *scheduler.Slot   // shared by everything that keeps a model busy in the background
+	breath    *scheduler.Breath // the same, for its rests
 
 	engines   *engines.Manager
 	ear       *dictate.Ear     // hears for a chat model that cannot
@@ -258,6 +267,7 @@ func (c *Core) open(ctx context.Context) error {
 	if err := c.openNews(); err != nil {
 		return err
 	}
+	c.openDaily()
 	if c.bots, err = bots.New(ctx, store.DB); err != nil {
 		return err
 	}

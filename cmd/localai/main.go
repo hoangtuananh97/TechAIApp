@@ -78,6 +78,7 @@ func main() {
 			platform.Bind(api.NewBotsService(core)),
 			platform.Bind(api.NewKnowledgeService(core)),
 			platform.Bind(api.NewNewsService(core)),
+			platform.Bind(api.NewDailyService(core)),
 			platform.Bind(api.NewReportsService(core)),
 			platform.Bind(api.NewFashionService(core)),
 			platform.Bind(api.NewPicturesService(core)),
@@ -90,7 +91,8 @@ func main() {
 				forgetLater(windowData)
 			}
 		},
-		OnDrop: core.Dropped,
+		OnDrop:   core.Dropped,
+		OnNotice: core.Noticed,
 	})
 	core.System = shell
 	core.OnLanguage = func() { shell.Relabel(menuText()) }

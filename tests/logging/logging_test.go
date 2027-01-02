@@ -35,6 +35,8 @@ func TestWhySomethingFailedHoldsNothingPrivate(t *testing.T) {
 		{errors.Join(nil, errors.New("first"), errors.New("second")), "first"},
 		{errors.New(`invalid character 'x' after "Lương của chị Hoa" in hopdong.docx`), "invalid_character_after_in"},
 		{errors.New("Việc riêng của tôi"), "(hidden)"},
+		{errors.New("call 0912345678 failed"), "call_failed"},
+		{&fs.PathError{Op: "open", Path: "x", Err: syscall.Errno(2147942405)}, "open_errno_2147942405"},
 		{errors.New(strings.Repeat("word ", 40)), strings.TrimSuffix(strings.Repeat("word_", 13), "_")[:64]},
 	} {
 		l.Fail("call.failed", logging.Why(c.err))

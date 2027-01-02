@@ -82,12 +82,15 @@ export function useReadyMicrophone(on: boolean) {
       clearTimeout(away);
       away = setTimeout(shut, AWAY);
     };
-    back();
+    const hidden = () => document.hidden && gone();
+    if (document.hasFocus()) back(); // nobody may be there, such as when the app opens by itself
     window.addEventListener('focus', back);
     window.addEventListener('blur', gone);
+    document.addEventListener('visibilitychange', hidden);
     return () => {
       window.removeEventListener('focus', back);
       window.removeEventListener('blur', gone);
+      document.removeEventListener('visibilitychange', hidden);
       clearTimeout(away);
       shut();
     };

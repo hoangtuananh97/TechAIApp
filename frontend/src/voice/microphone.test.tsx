@@ -14,6 +14,7 @@ beforeEach(() => {
   answer = [];
   ended = [];
   stopped = 0;
+  vi.spyOn(document, 'hasFocus').mockReturnValue(true);
   vi.stubGlobal('AudioContext', class {
     state = 'running';
     audioWorklet = { addModule: async () => {} };
@@ -31,7 +32,10 @@ beforeEach(() => {
   const stream = { getTracks: () => [track], getAudioTracks: () => [track] };
   vi.stubGlobal('navigator', { mediaDevices: { getUserMedia: vi.fn(() => new Promise((resolve) => answer.push(() => resolve(stream)))) } });
 });
-afterEach(() => vi.unstubAllGlobals());
+afterEach(() => {
+  vi.unstubAllGlobals();
+  vi.restoreAllMocks();
+});
 
 const asked = () => vi.mocked(navigator.mediaDevices.getUserMedia).mock.calls.length;
 const settle = () => act(async () => void (await new Promise((done) => setTimeout(done))));
@@ -95,6 +99,22 @@ test('it shuts a while after the person went to another program, and opens when 
   expect(stopped).toBe(1);
   window.dispatchEvent(new Event('focus'));
   expect(asked()).toBe(2);
+  vi.useRealTimers();
+  page.unmount();
+});
+
+test('a window that nobody uses does not open it, and one that is hidden shuts it', async () => {
+  vi.mocked(document.hasFocus).mockReturnValue(false);
+  const page = render(<Page on />);
+  expect(asked()).toBe(0);
+  window.dispatchEvent(new Event('focus'));
+  expect(asked()).toBe(1);
+  await wake();
+  vi.useFakeTimers();
+  vi.spyOn(document, 'hidden', 'get').mockReturnValue(true);
+  document.dispatchEvent(new Event('visibilitychange'));
+  vi.advanceTimersByTime(60_000);
+  expect(stopped).toBe(1);
   vi.useRealTimers();
   page.unmount();
 });

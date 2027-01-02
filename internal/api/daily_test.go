@@ -107,6 +107,18 @@ func TestTheReportIsWrittenByItself(t *testing.T) {
 	}
 }
 
+func TestThePageLearnsOfANewDay(t *testing.T) {
+	c, _, d, _ := withDaily(t, evening)
+	for _, x := range []struct {
+		at   time.Time
+		told int
+	}{{evening, 0}, {evening.Add(time.Hour), 0}, {evening.Add(8 * time.Hour), 1}, {evening.Add(9 * time.Hour), 1}} {
+		if c.newDay(x.at); len(d.told) != x.told {
+			t.Errorf("%s: %d events", x.at, len(d.told))
+		}
+	}
+}
+
 func TestWhatWaitsIsSortedLater(t *testing.T) {
 	c, s, _, _ := withDaily(t, evening)
 	if _, err := c.daily.Add(t.Context(), "gọi kho"); err != nil { // the app was closed right after this

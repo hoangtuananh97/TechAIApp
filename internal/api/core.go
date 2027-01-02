@@ -114,6 +114,7 @@ type Core struct {
 	newsLife  life
 	daily     *daily.Desk
 	dailyLife life
+	dailyDay  string // see newDay
 	desk      *translate.Desk
 	sounds    *transcribe.Desk
 	shop      *fashion.Desk

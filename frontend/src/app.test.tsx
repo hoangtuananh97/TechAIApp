@@ -1,13 +1,15 @@
 // Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
 import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Task, View as DailyView } from './api/localai/internal/daily';
 import { beforeEach, expect, test, vi } from 'vitest';
-import { AppInfo, ChatService, Failure, ModelsService, SettingsService, SystemService, TranslateService, WorkflowService } from './api/localai/internal/api';
+import { AppInfo, ChatService, DailyService, Failure, ModelsService, SettingsService, SystemService, TranslateService, WorkflowService } from './api/localai/internal/api';
 import { Info } from './api/localai/internal/flow';
 import { View } from './api/localai/internal/models';
 import { App } from './app';
 
 vi.mock('./api/localai/internal/api/systemservice');
 vi.mock('./api/localai/internal/api/chatservice');
+vi.mock('./api/localai/internal/api/dailyservice');
 vi.mock('./api/localai/internal/api/botsservice');
 vi.mock('./api/localai/internal/api/modelsservice');
 vi.mock('./api/localai/internal/api/settingsservice');
@@ -20,6 +22,7 @@ const refusal = (message: string) => Promise.resolve({ ok: false, error: new Fai
 const info = (problem: Failure | null = null) => answer(new AppInfo({ name: 'App thử', version: '1', os: 'windows', problem }));
 
 beforeEach(() => {
+  vi.mocked(DailyService.View).mockImplementation(() => answer(new DailyView()));
   vi.mocked(ChatService.ListSessions).mockImplementation(() => answer([]));
   vi.mocked(TranslateService.ListDocuments).mockImplementation(() => answer([]));
   vi.mocked(ModelsService.GetModels).mockImplementation(() => answer(new View()));
@@ -87,4 +90,12 @@ test('the list of workflows can be searched', async () => {
   fireEvent.change(await screen.findByRole('textbox', { name: 'Tìm quy trình' }), { target: { value: 'bao cao' } });
   expect(screen.getByRole('listitem', { name: 'Báo cáo công nợ' })).toBeTruthy();
   expect(screen.queryByRole('listitem', { name: 'Gộp tệp thành PDF' })).toBeNull();
+});
+
+test('says in the sidebar how much comes first today', async () => {
+  const task = (id: number, group: string) => new Task({ id, title: `Việc ${id}`, state: 'todo', level: 'normal', group });
+  vi.mocked(DailyService.View).mockImplementation(() => answer(new DailyView({ tasks: [task(1, 'now'), task(2, 'now'), task(3, 'later')] })));
+  render(<App />);
+  fireEvent.click(await screen.findByRole('button', { name: 'Hôm nay. 2 việc cần làm trước' }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Hôm nay' })).toBeTruthy();
 });

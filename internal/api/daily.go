@@ -36,8 +36,18 @@ func (c *Core) followDaily() {
 		case <-wait.C:
 		}
 		c.dueDaily()
+		c.newDay(clock.Now())
 		wait.Reset(nextDaily)
 	}
+}
+
+// newDay tells the page when another day has begun, because yesterday's work looks different then. Only followDaily calls it.
+func (c *Core) newDay(now time.Time) {
+	day := now.Format(time.DateOnly)
+	if c.dailyDay != "" && c.dailyDay != day {
+		c.emit("daily.changed", nil)
+	}
+	c.dailyDay = day
 }
 
 // dueDaily sorts what still waits, deletes what is old and writes the reports that are missing.

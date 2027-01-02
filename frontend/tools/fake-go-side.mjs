@@ -3,6 +3,7 @@
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { CHANGES_KNOWLEDGE, fakeKnowledge, knowledgeCalls } from './fake-knowledge.mjs';
+import { CHANGES_DAILY, dailyCalls, fakeDaily } from './fake-daily.mjs';
 import { CHANGES_NEWS, fakeNews, newsCalls, PAPERS } from './fake-news.mjs';
 import { modelCalls, modelsView } from './fake-models.mjs';
 import { fakePictures, pictureCalls } from './fake-pictures.mjs';
@@ -64,6 +65,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     workflows: fakeWorkflows(),
     knowledge: fakeKnowledge(),
     news: fakeNews(),
+    daily: fakeDaily(),
     reports: fakeReports(reports),
     imported: { models: ['sea-lion-v5-9b-q4'], unknown: 2 }, // null: the person cancelled
     said: [], // the answers to steps that waited
@@ -87,7 +89,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     'FilesService.RevokeGrant': (id) => ((state.folders = state.folders.filter((one) => one.id !== id)), true),
     'PrivacyService.GetNetLedger': () => state.ledger,
   };
-  Object.assign(calls, chatCalls(state), webCalls(state), botCalls(state), modelCalls(state), translateCalls(state), transcriptCalls(state), pictureCalls(state), speakCalls(state), workflowCalls(state), knowledgeCalls(state), newsCalls(state), reportCalls(state), {
+  Object.assign(calls, chatCalls(state), webCalls(state), botCalls(state), modelCalls(state), translateCalls(state), transcriptCalls(state), pictureCalls(state), speakCalls(state), workflowCalls(state), knowledgeCalls(state), newsCalls(state), dailyCalls(state), reportCalls(state), {
     'SystemService.Quit': () => (state.quit = true),
     'PrivacyService.GetDataSizes': () => state.sizes,
     'PrivacyService.CreateSupportFile': () => ({
@@ -118,6 +120,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
       if (CHANGES_WEB.has(name) && !state.refuse[name]) await sendEvent(page, 'web.changed', null);
       if (CHANGES_RIGHTS.has(name) && !state.refuse[name]) await sendEvent(page, 'chat.web', rightsOf(state, body.args.args[0]));
       if (CHANGES_NEWS.has(name) && !state.refuse[name]) await sendEvent(page, 'news.changed', null);
+      if (CHANGES_DAILY.has(name) && !state.refuse[name]) await sendEvent(page, 'daily.changed', null);
       if (CHANGES_KNOWLEDGE.has(name) && !state.refuse[name]) await sendEvent(page, 'knowledge.changed', { set: name.endsWith('Create') ? '' : body.args.args[0] });
     });
   };

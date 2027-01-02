@@ -25,6 +25,7 @@ func Order(tasks []Task, at time.Time) []Task {
 	out := slices.Clone(tasks)
 	for i := range out {
 		out[i].Group, out[i].Reason = judge(out[i], at)
+		out[i].Late = broken(out[i], at)
 	}
 	groups := []string{now, next, later, ""}
 	slices.SortStableFunc(out, func(a, b Task) int {
@@ -80,6 +81,9 @@ func isLate(t Task, at time.Time) bool {
 	today := at.Format(dayForm)
 	return t.Day != "" && (t.Day < today || t.Day == today && t.Time != "" && t.Time < at.Format(hourForm))
 }
+
+// broken says whether that day was one the person named. An idea of the model is no promise.
+func broken(t Task, at time.Time) bool { return t.State != Done && t.DueBy != ai && isLate(t, at) }
 
 func why(t Task, day time.Time, left int, late bool) string {
 	guess := t.DueBy == ai

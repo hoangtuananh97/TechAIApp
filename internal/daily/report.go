@@ -253,7 +253,7 @@ func (r *Report) fill(tasks []Task, start time.Time) {
 		switch {
 		case t.State == Done:
 			to = &r.Done
-		case t.DueBy != ai && isLate(t, at):
+		case broken(t, at):
 			to = &r.Late
 		case t.State == Doing:
 			to = &r.Doing

@@ -15,11 +15,11 @@ export function readDay(text: string): string {
 }
 
 /** A day, typed the way it is written here. What goes out is "2027-01-05", or nothing. */
-export function DateField({ label, value, onChange }: { label: string; value: string; onChange: (value: string) => void }) {
+export function DateField({ label, value, onChange }: { label: string; value: string; /** typed: what stands in the field, which may be no day yet. */ onChange: (value: string, typed: string) => void }) {
   const [typed, setTyped] = useState(value && formatDay(value));
   const change = (text: string) => {
     setTyped(text);
-    onChange(readDay(text));
+    onChange(readDay(text), text);
   };
   return <TextField label={label} value={typed} placeholder={t('field.day_hint')} error={typed.trim() && !readDay(typed) ? t('field.no_day') : undefined} onChange={change} />;
 }

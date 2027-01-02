@@ -33,6 +33,9 @@ func TestTheGroupAndTheReasonOfATask(t *testing.T) {
 		{"a guess that has passed", "normal", "2027-01-01", "", "ai", "now", "Nên làm sớm"},
 	} {
 		got := daily.Order([]daily.Task{{State: "todo", Level: c.level, Day: c.day, Time: c.hour, DueBy: c.by}}, monday)[0]
+		if late := strings.HasPrefix(c.reason, "Quá hạn"); got.Late != late { // what was only a guess is never late
+			t.Errorf("%s: late is %v", c.name, got.Late)
+		}
 		if got.Group != c.group || got.Reason != c.reason {
 			t.Errorf("%s: %s %q, want %s %q", c.name, got.Group, got.Reason, c.group, c.reason)
 		}

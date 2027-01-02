@@ -31,8 +31,9 @@ export function MenuList({ label, head, items, trigger, onClose }: ListProps) {
   const about = useId();
   const buttons = () => [...(box.current?.querySelectorAll('button') ?? [])];
 
+  const choice = items[0]?.checked !== undefined; // a list of actions begins with the first one, even when a choice comes later in it
   usePopup(box, trigger, onClose);
-  useLayoutEffect(() => (box.current?.querySelector<HTMLElement>('[aria-checked=true]') ?? box.current?.querySelector('button'))?.focus(), []);
+  useLayoutEffect(() => ((choice && box.current?.querySelector<HTMLElement>('[aria-checked=true]')) || box.current?.querySelector('button'))?.focus(), [choice]);
 
   const onKeyDown = (event: KeyboardEvent) => {
     const all = buttons();

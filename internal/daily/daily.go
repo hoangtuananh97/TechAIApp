@@ -76,6 +76,7 @@ type Task struct {
 	// Group is now, next or later, and empty for what is done. Reason says why in words for the person; it may be empty.
 	Group     string     `json:"group"`
 	Reason    string     `json:"reason"`
+	Late      bool       `json:"late"` // a day that was promised has passed
 	Said      string     `json:"said"` // the note it came from
 	CreatedAt time.Time  `json:"created_at"`
 	StartedAt *time.Time `json:"started_at"`

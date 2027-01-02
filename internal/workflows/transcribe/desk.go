@@ -400,10 +400,12 @@ func reason(err error) string {
 	case storage.IsFull(err):
 		return "disk_full"
 	case errors.As(err, &failed):
-		if failed.Code == speech.CodeMemory {
+		switch failed.Code {
+		case speech.CodeMissing, speech.CodeSmall:
+			return "no_engine"
+		case speech.CodeMemory:
 			return "no_memory"
-		}
-		if failed.Code == speech.CodeLanguage {
+		case speech.CodeLanguage:
 			return "language"
 		}
 		return "engine"

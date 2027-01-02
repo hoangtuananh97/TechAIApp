@@ -32,6 +32,7 @@ import (
 	"localai/internal/reports"
 	"localai/internal/settings"
 	"localai/internal/speak"
+	"localai/internal/speech"
 	"localai/internal/storage"
 	"localai/internal/update"
 	"localai/internal/vcruntime"
@@ -107,6 +108,17 @@ var known = []struct {
 	{llm.ErrNoLook, "no_look", "Trên máy chưa có mô hình nào xem được ảnh. Bạn hãy tải một mô hình Gemma ở trang Mô hình nhé."},
 	{llm.ErrNoEar, "no_ear", "Mô hình trên máy chưa nghe được giọng nói. Bạn hãy tải TinyASR ở trang Mô hình nhé, chỉ 76 MB thôi."},
 	{dictate.ErrSound, "sound_unusable", "App không nhận được âm thanh từ micro. Bạn thử thu lại giúp nhé."},
+	{&speech.Error{Code: speech.CodeMissing}, "speech_missing", "Bộ nghe giọng nói đi kèm app bị thiếu hoặc không đúng phiên bản. Bạn cài lại app giúp nhé."},
+	{&speech.Error{Code: speech.CodeSmall}, "speech_small_missing", "Bộ nghe dành cho TinyASR đi kèm app bị thiếu. Bạn cài lại app, hoặc chọn Whisper ở trang Mô hình nhé."},
+	{&speech.Error{Code: speech.CodeModel}, "speech_model", "App không mở được mô hình nghe giọng nói. Bạn xoá rồi tải lại mô hình này ở trang Mô hình nhé."},
+	{&speech.Error{Code: speech.CodeSound}, "sound_unusable", "App không nhận được âm thanh từ micro. Bạn thử thu lại giúp nhé."},
+	{&speech.Error{Code: speech.CodeLanguage}, "speech_language", "Mô hình đang dùng không nghe được ngôn ngữ này. Bạn chọn mô hình khác ở trang Mô hình nhé."},
+	{&speech.Error{Code: speech.CodeMemory}, "no_memory", "Máy đang không đủ bộ nhớ trống. Bạn hãy đóng bớt chương trình khác rồi thử lại."},
+	{&speech.Error{Code: speech.CodeDevice}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{&speech.Error{Code: speech.CodeCrashed}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{&speech.Error{Code: speech.CodeTime}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{&speech.Error{Code: speech.CodeFailed}, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
+	{speech.ErrClosed, "speech_failed", "Bộ nghe giọng nói dừng giữa chừng. Bạn thử lại, nếu vẫn lỗi thì đóng rồi mở lại app nhé."},
 	{llm.ErrNoMemory, "no_memory", "Máy đang không đủ bộ nhớ trống. Bạn hãy đóng bớt chương trình khác rồi thử lại."},
 	{llm.ErrEngine, "engine", "Mô hình bị lỗi giữa chừng. Bạn thử lại giúp nhé."},
 	{context.Canceled, "stopped", "Đã dừng."},

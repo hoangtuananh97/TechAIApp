@@ -30,7 +30,7 @@ func TestWhySomethingFailedHoldsNothingPrivate(t *testing.T) {
 	}{
 		{errors.New("line too long"), "line_too_long"},
 		{fmt.Errorf("read /Users/an/Hợp đồng ABC.docx: %w", errors.New("speech engine: crashed")), "speech_engine_crashed"},
-		{&fs.PathError{Op: "open", Path: "/Users/an/Luong thang 5.xlsx", Err: syscall.ENOENT}, "open_errno_2_no_such_file_or_directory"},
+		{&fs.PathError{Op: "open", Path: "/Users/an/Luong thang 5.xlsx", Err: syscall.ENOENT}, "open_errno_2"},
 		{&exec.Error{Name: "C:\\Users\\An Nam\\x.exe", Err: exec.ErrNotFound}, "exec_executable_file_not_found_in"},
 		{errors.Join(nil, errors.New("first"), errors.New("second")), "first"},
 		{errors.New(`invalid character 'x' after "Lương của chị Hoa" in hopdong.docx`), "invalid_character_after_in"},

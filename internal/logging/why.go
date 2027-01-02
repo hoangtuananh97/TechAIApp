@@ -14,7 +14,7 @@ import (
 
 var (
 	quoted = regexp.MustCompile("\"[^\"]*(?:\"|$)|(?:^|[\\s(])'[^']*(?:'|$)|[“‘«`][^”’»`]*(?:[”’»`]|$)")
-	plain  = regexp.MustCompile(`^[(\[]?([A-Za-z][A-Za-z_-]*|\d{1,6})[)\],:;.]*$`)
+	plain  = regexp.MustCompile(`^[(\[]?([A-Za-z][A-Za-z_-]*|\d{1,10})[)\],:;.]*$`)
 )
 
 // longest is what valueShape lets through.
@@ -47,8 +47,8 @@ func Why(err error) Field {
 			steps = append(steps, e.Op)
 		case *exec.Error:
 			steps = append(steps, "exec")
-		case syscall.Errno:
-			steps = append(steps, "errno "+strconv.Itoa(int(e)))
+		case syscall.Errno: // its words differ from system to system and follow the language of Windows
+			return Words("why", strings.Join(append(steps, "errno", strconv.FormatUint(uint64(e), 10)), " "))
 		}
 		next := errors.Unwrap(err)
 		if many, ok := err.(interface{ Unwrap() []error }); ok && len(many.Unwrap()) > 0 {

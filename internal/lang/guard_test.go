@@ -27,6 +27,8 @@ var words = map[string]string{
 	"internal/grounding/":                             "number words and dates in texts of the person",
 	"internal/daily/report.go: counted":               "number words in what a model wrote",
 	"internal/daily/sort.go: hasten":                  "words that say something is urgent",
+	"internal/daily/sort.go: notSo":                   "words that say something is not so",
+	"internal/daily/sort.go: between":                 "words between two tasks",
 	"internal/daily/when.go":                          "days and hours in what a person says",
 	"internal/idcard/fields.go: Forever":              "what a card says instead of its last day",
 	"internal/idcard/fields.go: formed":               "the sex as a card says it",

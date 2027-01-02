@@ -25,6 +25,9 @@ func TestReadDue(t *testing.T) {
 		{"ngày 8 tháng 1", "2027-01-08", ""}, {"ngày 20", "2027-01-20", ""}, {"ngày 2", "2027-02-02", ""}, {"thứ sáu ngày 15/1 lúc 10h", "2027-01-15", "10:00"},
 		{"10h", "2027-01-04", "10:00"}, {"8h", "2027-01-05", "08:00"}, {"2 tiếng nữa", "2027-01-04", "11:00"},
 		{"tomorrow at 3pm", "2027-01-05", "15:00"}, {"tomorrow at 9:30 am", "2027-01-05", "09:30"}, {"next Tuesday", "2027-01-12", ""}, {"Friday", "2027-01-08", ""}, {"Jan 8", "2027-01-08", ""}, {"8 January", "2027-01-08", ""}, {"today", "2027-01-04", ""}, {"in 3 days", "2027-01-07", ""}, {"2027-01-09", "2027-01-09", ""},
+		// The part of the day belongs to its own hour, not to another task.
+		{"Sáng mai 9 giờ họp, chiều gửi báo cáo", "2027-01-05", "09:00"}, {"Họp giao ban 9h, tối ăn cơm với khách", "2027-01-04", "09:00"}, {"9h chuẩn bị tiệc tối", "2027-01-04", "09:00"}, {"chiều gửi báo cáo, 9h họp", "2027-01-04", "09:00"},
+		{"tối mai, lúc 8 giờ", "2027-01-05", "20:00"}, {"tối thứ sáu, 8h ăn cơm", "2027-01-08", "20:00"}, {"8 giờ thứ sáu buổi tối", "2027-01-08", "20:00"}, {"8 giờ ngày mai, buổi tối", "2027-01-05", "20:00"}, {"at 8 tomorrow evening", "2027-01-05", "20:00"}, {"at 3 in the afternoon", "2027-01-04", "15:00"},
 		// A name, a count and a room are no days.
 		{"gọi chị Mai", "", ""}, {"gọi chị mai", "", ""}, {"gửi thư cho Mai", "", ""}, {"năm việc", "", ""}, {"phòng 302", "", ""}, {"chiều", "", ""}, {"", "", ""},
 		{"bản thứ hai", "", ""}, {"hỗ trợ 24/7", "", ""}, {"họp trong 2 giờ", "", ""}, {"25 giờ", "", ""}, {"khuyến mại", "", ""}, {"I may call", "", ""}, {"ngày 45", "", ""},

@@ -116,7 +116,7 @@ func (d *Desk) Drop(ctx context.Context, task int64) error {
 		if err != nil {
 			return err
 		}
-		_, err = tx.ExecContext(ctx, `DELETE FROM daily_note WHERE id = ? AND state <> 'waiting' AND NOT EXISTS (SELECT 1 FROM daily_task t WHERE t.note = daily_note.id)`, note)
+		_, err = tx.ExecContext(ctx, `DELETE FROM daily_note WHERE id = ? AND NOT EXISTS (SELECT 1 FROM daily_task t WHERE t.note = daily_note.id)`, note)
 		return err
 	})
 }

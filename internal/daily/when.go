@@ -29,6 +29,9 @@ func whole(pattern string) *regexp.Regexp {
 const (
 	count  = `(\d{1,2}|một|hai|ba|bốn|tư|năm|sáu|bảy|tám|chín|mười một|mười hai|mười|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|a|an)`
 	months = `(jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)[a-z]*`
+
+	partName = `(sáng|trưa|chiều|tối|đêm|morning|noon|afternoon|evening|night|tonight)`
+	dayName  = `hôm nay|ngày mai|nay|mai|ngày kia|ngày mốt|kia|mốt|thứ\s+\pL+|thứ\s+[2-7]|chủ nhật|this|tomorrow|(?:on\s+)?(?:mon|tues|wednes|thurs|fri|satur|sun)day`
 )
 
 var numbers = map[string]int{
@@ -67,7 +70,10 @@ var (
 		whole(`at\s+(\d{1,2})()()`),
 	}
 	lasts  = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:trong|mất|suốt|kéo dài|for)\s*$`) // what follows is how long something takes
-	partOf = whole(`(sáng|trưa|chiều|tối|đêm|morning|noon|afternoon|evening|night|tonight)`)
+	partOf = whole(partName)
+	behind = regexp.MustCompile(`(?i)^\s*(?:giờ|h|g|phút)?(?:\s+(?:in the|` + dayName + `))*(?:\s*,?\s+buổi)?\s*` + partName + `(?:$|[^\pL\pN])`) // right behind an hour
+	ahead  = regexp.MustCompile(`(?i)(?:^|[^\pL\pN])` + partName + `(?:\s+(?:` + dayName + `))?\s*,\s*(?:lúc|vào|khoảng|at)?\s*$`)                // "tối mai, lúc" before one
+	stop   = regexp.MustCompile(`[,;.!?]\s`)
 
 	nextWeek = whole(`tuần sau|tuần tới|next week`)
 	thisWeek = whole(`tuần này|this week`)
@@ -337,15 +343,28 @@ func hourOf(text string, at []int) string {
 	return fmt.Sprintf("%02d:%02d", hour, minute)
 }
 
-// partNear finds the part of the day that an hour belongs to: the first one behind it, or else the last one before.
+// partNear finds the part of the day that an hour belongs to: the one right behind it, or else the last one before. That of another task is not its own.
 func partNear(before, after string) string {
-	if m := partOf.FindStringSubmatch(after); m != nil {
+	if m := behind.FindStringSubmatch(after); m != nil {
 		return strings.ToLower(m[1])
+	}
+	if m := ahead.FindStringSubmatch(before); m != nil {
+		return strings.ToLower(m[1])
+	}
+	if all := stop.FindAllStringIndex(before, -1); all != nil {
+		before = before[all[len(all)-1][1]:]
 	}
 	if all := partOf.FindAllStringSubmatch(before, -1); all != nil {
 		return strings.ToLower(all[len(all)-1][1])
 	}
 	return ""
+}
+
+// sameClock says whether two hours look the same on a clock with twelve hours.
+func sameClock(a, b string) bool {
+	x, err := time.Parse(hourForm, a)
+	y, err2 := time.Parse(hourForm, b)
+	return err == nil && err2 == nil && x.Hour()%12 == y.Hour()%12 && x.Minute() == y.Minute()
 }
 
 // each goes through the places of a pattern until do says false. Two places may share the letter between them.

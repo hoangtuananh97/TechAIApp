@@ -45,10 +45,12 @@ type heard struct {
 	Level string `json:"level"`
 }
 
-// line is a line of what is read. The second time it is a task already.
+// line is a line of what the person said. The second time it is a task already.
 type line struct {
-	text string
-	task int64
+	text    string
+	head    string // the heading above it
+	heading bool   // it only names the lines below
+	task    int64
 }
 
 // Sort lets the model read the notes that wait and makes tasks of them. Without a model that can, each line becomes a task. When ctx ends, the
@@ -62,14 +64,15 @@ func (d *Desk) Sort(ctx context.Context) (changed bool, err error) {
 	}
 	for {
 		n := Note{}
-		err := d.db.QueryRowContext(ctx, `SELECT id, text FROM daily_note WHERE state = 'waiting' ORDER BY id LIMIT 1`).Scan(&n.ID, &n.Text)
+		var at int64
+		err := d.db.QueryRowContext(ctx, `SELECT id, text, created_at FROM daily_note WHERE state = 'waiting' ORDER BY id LIMIT 1`).Scan(&n.ID, &n.Text, &at)
 		if errors.Is(err, sql.ErrNoRows) {
 			return changed, nil
 		}
 		if err != nil {
 			return changed, err
 		}
-		if err := d.sort(ctx, n); err != nil {
+		if err := d.sort(ctx, n, time.UnixMilli(at)); err != nil {
 			return changed, err
 		}
 		changed = true
@@ -81,26 +84,21 @@ func (d *Desk) Again(ctx context.Context, note int64) error {
 	return one(d.db.ExecContext(ctx, `UPDATE daily_note SET state = 'waiting' WHERE id = ? AND state = 'plain'`, note))
 }
 
-func (d *Desk) sort(ctx context.Context, n Note) error {
+// sort reads a note that was said at a moment, from which its days count.
+func (d *Desk) sort(ctx context.Context, n Note, at time.Time) error {
 	kept, err := d.tasks(ctx, `t.note = ?`, n.ID)
 	if err != nil {
 		return err
 	}
-	var read []line
-	for _, t := range kept {
-		if t.State == Todo {
-			read = append(read, line{t.Title, t.ID})
-		}
-	}
+	read := readLines(n.Text)
 	first := len(kept) == 0
-	if first {
-		for _, l := range lines(n.Text) {
-			read = append(read, line{text: l})
+	if !first {
+		if read, err = d.untouched(ctx, kept, read); err != nil {
+			return err
 		}
-	} else if read, err = d.untouched(ctx, read); err != nil {
-		return err
 	}
-	at := d.o.Now()
+	now := d.o.Now()
+	at = at.In(now.Location())
 	var found [][]Task // for each line
 	state := sorted
 	if len(read) > 0 {
@@ -112,36 +110,66 @@ func (d *Desk) sort(ctx context.Context, n Note) error {
 			state = plain
 			said = nil
 		}
-		if found = place(read, said, at); first {
+		if found = place(read, said, at, now); first {
 			for i, l := range read {
-				if len(found[i]) == 0 && !isHeading(l.text, read) {
-					found[i] = []Task{asItStands(l.text, at)}
+				if len(found[i]) == 0 && !l.heading {
+					found[i] = []Task{l.asItStands(at)}
 				}
 			}
 		}
 	}
 	return d.change(ctx, func(tx *sql.Tx) error {
+		err := one(tx.ExecContext(ctx, `UPDATE daily_note SET state = ? WHERE id = ?`, state, n.ID))
+		if errors.Is(err, ErrGone) { // the person deleted all of it meanwhile
+			return nil
+		}
+		if err != nil {
+			return err
+		}
 		for i, l := range read {
 			if err := put(ctx, tx, n.ID, l.task, found[i], at); err != nil {
 				return err
 			}
 		}
-		_, err := tx.ExecContext(ctx, `UPDATE daily_note SET state = ? WHERE id = ?`, state, n.ID)
-		return err
+		return nil
 	})
 }
 
-// untouched leaves out the tasks that the person changed.
-func (d *Desk) untouched(ctx context.Context, read []line) ([]line, error) {
+// readLines takes a text apart into its lines and finds the headings.
+func readLines(text string) []line {
+	all := lines(text)
+	read := make([]line, len(all))
+	head, last := "", -1 // of the lines that are no headings
+	for i, l := range all {
+		if !strings.HasSuffix(l, ":") {
+			last = i
+		}
+	}
+	for i, l := range all {
+		if read[i] = (line{text: l, head: head}); i < last && strings.HasSuffix(l, ":") {
+			read[i], head = line{text: l, heading: true}, l
+		}
+	}
+	return read
+}
+
+// untouched returns the lines whose tasks the person did not change, as they were said: a title may be shorter.
+func (d *Desk) untouched(ctx context.Context, kept []Task, read []line) ([]line, error) {
 	var out []line
-	for _, l := range read {
+	for _, t := range kept {
 		var is bool
-		if err := d.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM daily_task t WHERE t.id = ? AND `+open+`)`, l.task).Scan(&is); err != nil {
+		if err := d.db.QueryRowContext(ctx, `SELECT EXISTS (SELECT 1 FROM daily_task t WHERE t.id = ? AND `+open+`)`, t.ID).Scan(&is); err != nil {
 			return nil, err
 		}
-		if is {
-			out = append(out, l)
+		if !is {
+			continue
 		}
+		l := line{text: t.Title}
+		if i := slices.IndexFunc(read, func(l line) bool { return !l.heading && clean(l.text) == t.Title }); i >= 0 {
+			l = read[i]
+		}
+		l.task = t.ID
+		out = append(out, l)
 	}
 	return out, nil
 }
@@ -195,24 +223,79 @@ func (d *Desk) ask(ctx context.Context, read []line) ([]heard, error) {
 	return said.Tasks, err
 }
 
-// place checks what the model said and puts each task to the line it came from. What rests on no line goes.
-func place(read []line, said []heard, at time.Time) [][]Task {
+// place checks what the model said and puts each task to the line it came from. What rests on no line goes, and what it forgot of a line is added.
+func place(read []line, said []heard, at, now time.Time) [][]Task {
 	out := make([][]Task, len(read))
+	from := make([][]heard, len(read))
 	for _, h := range said {
 		i := slices.IndexFunc(read, func(l line) bool { return stands(l.text, h.Words) })
 		if i < 0 { // it did not copy the words exactly, or they go over two lines
 			if i = slices.IndexFunc(read, func(l line) bool { return rests(h.Words, l.text) }); i < 0 {
 				continue
 			}
+		}
+		from[i] = append(from[i], h)
+		if !stands(read[i].text, h.Words) {
 			h.Words = read[i].text
 		}
-		out[i] = append(out[i], h.task(at))
+		out[i] = append(out[i], h.task(read[i].head, at, now))
+	}
+	for i, l := range read {
+		if len(from[i]) == 0 || l.heading {
+			continue
+		}
+		for _, text := range forgotten(l.text, from[i]) {
+			out[i] = append(out[i], line{text: text, head: l.head}.asItStands(at))
+		}
 	}
 	return out
 }
 
-// task makes a task of what the model said, as far as it was said by the person. Words stand in the note.
-func (h heard) task(at time.Time) Task {
+// forgotten returns the parts of a line of which the model said nothing. A single word, such as "nhé", is none.
+func forgotten(text string, said []heard) (out []string) {
+	type part struct {
+		text     string
+		from, to int // its words
+	}
+	var parts []part
+	var all []string
+	start := 0
+	for _, at := range append(between.FindAllStringIndex(text, -1), []int{len(text), len(text)}) {
+		p := part{text: text[start:at[0]], from: len(all)}
+		all = append(all, wordsOf(p.text)...)
+		p.to = len(all)
+		parts = append(parts, p)
+		all = append(all, wordsOf(text[at[0]:at[1]])...)
+		start = at[1]
+	}
+	taken := make([]bool, len(all))
+	var loose []string // words that the model did not copy exactly
+	for _, h := range said {
+		w, exact := wordsOf(h.Words), false
+		for i := 0; i+len(w) <= len(all); i++ {
+			if slices.Equal(all[i:i+len(w)], w) {
+				exact = true
+				for j := range w {
+					taken[i+j] = true
+				}
+			}
+		}
+		if !exact {
+			loose = append(loose, h.Words)
+		}
+	}
+	for _, p := range parts {
+		if p.to-p.from < 2 || slices.Contains(taken[p.from:p.to], true) || slices.ContainsFunc(loose, func(s string) bool { return rests(p.text, s) }) ||
+			slices.ContainsFunc(said, func(h heard) bool { return stands(h.When, p.text) }) {
+			continue
+		}
+		out = append(out, p.text)
+	}
+	return out
+}
+
+// task makes a task of what the model said, as far as it was said by the person. Words stand in the note, below a heading.
+func (h heard) task(head string, at, now time.Time) Task {
 	t := Task{Title: clean(h.Title), Kind: h.Kind, Level: h.Level, State: Todo}
 	if t.Title == "" || !rests(t.Title, h.Words) || !countsIn(t.Title, h.Words) {
 		t.Title = clean(h.Words)
@@ -223,12 +306,16 @@ func (h heard) task(at time.Time) Task {
 	switch {
 	case !slices.Contains(levels, t.Level):
 		t.Level = Normal
-	case t.Level == Urgent && !hasten.MatchString(h.Words):
+	case t.Level == Urgent && !isUrgent(h.Words):
 		t.Level = High
 	}
-	if due := dueOf(h.When, h.Words, at); due != (Due{}) {
+	due, ok := dueBelow(head, h.Words, at)
+	if !ok {
+		due = dueOf(h.When, h.Words, at)
+	}
+	if due != (Due{}) {
 		t.Day, t.Time, t.DueBy = due.Day, due.Time, said
-	} else if day := idea(h.Soon, at); day != "" {
+	} else if day := idea(h.Soon, now); day != "" {
 		t.Day, t.DueBy = day, ai
 	}
 	return t
@@ -249,7 +336,22 @@ func dueOf(when, words string, at time.Time) Due {
 	} else if due.Time == "" {
 		due.Time = readHour(words)
 	}
+	if sameClock(due.Time, in.Time) { // "8 giờ" alone does not tell that it is in the evening
+		due.Time = in.Time
+	}
 	return due
+}
+
+// dueBelow reads the deadline of words below a heading that names a day, when they name none themselves.
+func dueBelow(head, words string, at time.Time) (Due, bool) {
+	d := daysFrom(at)
+	if _, named := readDay(head, d); !named || soonTime.MatchString(words) {
+		return Due{}, false
+	}
+	if _, named := readDay(words, d); named {
+		return Due{}, false
+	}
+	return ReadDue(head+" "+words, at), true
 }
 
 // idea is a day on which a task could be done. Nobody works at the weekend because of an idea.
@@ -277,30 +379,42 @@ func idea(soon string, at time.Time) string {
 }
 
 // asItStands makes a task of a line that no model has read.
-func asItStands(text string, at time.Time) Task {
-	t := Task{Title: clean(text), Kind: "other", Level: Normal, State: Todo}
-	if hasten.MatchString(text) {
+func (l line) asItStands(at time.Time) Task {
+	t := Task{Title: clean(l.text), Kind: "other", Level: Normal, State: Todo}
+	if isUrgent(l.text) {
 		t.Level = Urgent
 	}
-	if due := ReadDue(text, at); due != (Due{}) {
+	due, ok := dueBelow(l.head, l.text, at)
+	if !ok {
+		due = ReadDue(l.text, at)
+	}
+	if due != (Due{}) {
 		t.Day, t.Time, t.DueBy = due.Day, due.Time, said
 	}
 	return t
 }
 
 var (
-	hasten  = whole(`gấp|khẩn|khẩn cấp|ngay lập tức|ngay bây giờ|càng sớm càng tốt|urgent|urgently|asap|immediately`)
+	hasten  = whole(`(gấp|khẩn|khẩn cấp|ngay lập tức|ngay bây giờ|càng sớm càng tốt|urgent|urgently|asap|immediately)`)
+	notSo   = regexp.MustCompile(`(?i)(?:^|[^\pL])(?:không|chưa|chẳng|ko|not)(?:\s+(?:cần|phải|có gì|quá|làm|so|that|very))*\s*$`) // what follows is denied
+	between = regexp.MustCompile(`(?i)[,;.!?]+(?:\s+|$)|\s+(?:và|rồi|sau đó|and|then)\s+`)                                         // one task may end here and the next begin
 	bullet  = regexp.MustCompile(`^\s*(?:(?:[-*•–+]|\d{1,2}[.)])\s+)?(?:\[[ xX]?\]\s*)?`)
 	figures = regexp.MustCompile(`\d+`)
 )
 
-// isHeading says whether a line only names the list below it.
-func isHeading(text string, read []line) bool { return len(read) > 1 && strings.HasSuffix(text, ":") }
+// isUrgent says whether a text says that something is urgent, and not that it is not.
+func isUrgent(text string) (is bool) {
+	each(hasten, text, func(at []int) bool {
+		is = !notSo.MatchString(text[:at[2]])
+		return !is
+	})
+	return is
+}
 
 // clean makes a title of some words: without the sign of a list, with a large letter, and not too long.
 func clean(s string) string {
 	s = strings.Join(strings.Fields(bullet.ReplaceAllString(s, "")), " ")
-	s = strings.TrimRight(s, " ,;.")
+	s = strings.TrimRight(s, " ,;.:")
 	if utf8.RuneCountInString(s) > longTitle {
 		s = string([]rune(s)[:longTitle-1]) + "…"
 	}

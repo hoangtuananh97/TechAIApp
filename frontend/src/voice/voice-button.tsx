@@ -1,20 +1,17 @@
-import { LoaderCircle, Mic } from 'lucide-react';
+import { Mic } from 'lucide-react';
 import { IconButton } from '../components/icon-button';
 import { t } from '../lib/translate';
 import type { useDictation } from './use-dictation';
+import { VoiceCount } from './voice-count';
 
-/** Starts to listen. It turns until the microphone hears; only then does the row for speaking take its place. */
-export function VoiceButton({ voice: { state }, disabled, onClick }: { voice: Pick<ReturnType<typeof useDictation>, 'state'>; disabled?: boolean; onClick: () => void }) {
-  const opening = state === 'opening';
+type Props = { voice: Pick<ReturnType<typeof useDictation>, 'count' | 'end'>; disabled?: boolean; onClick: () => void };
+
+/** Starts to listen. A count comes first, until the microphone hears. */
+export function VoiceButton({ voice: { count, end }, disabled, onClick }: Props) {
   return (
-    <IconButton
-      icon={opening ? LoaderCircle : Mic}
-      label={t(opening ? 'voice.opening' : 'voice.start')}
-      aria-busy={opening}
-      disabled={disabled}
-      className={opening ? 'text-accent! [&>svg]:animate-spin' : undefined}
-      onMouseDown={(event) => event.preventDefault()}
-      onClick={onClick}
-    />
+    <>
+      <IconButton icon={Mic} label={t('voice.start')} disabled={disabled} onMouseDown={(event) => event.preventDefault()} onClick={onClick} />
+      {count !== null && <VoiceCount left={count} onCancel={() => end('cancel')} />}
+    </>
   );
 }

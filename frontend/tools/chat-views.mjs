@@ -83,7 +83,7 @@ export const CHAT_VIEWS = [
     await fresh(page);
     await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {}))); // one that takes long to wake up
     await page.getByRole('button', { name: 'Nói thay cho gõ' }).click();
-    await page.getByRole('button', { name: /^Đang mở micro/ }).waitFor();
+    await page.getByRole('timer').getByText('3').waitFor();
   }],
   ['chat-voice', { never: ['VoiceService.Hear', 'VoiceService.Prepare'] }, async (page) => {
     await fresh(page);

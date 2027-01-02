@@ -18,7 +18,7 @@ vi.mock('../../api/localai/internal/api/settingsservice');
 type Ears = { onWords: (words: string, send: boolean) => void };
 let ears: Ears;
 const listen = vi.fn();
-vi.mock('../../voice/use-dictation', () => ({ useDictation: (options: Ears) => ((ears = options), { state: 'off', loading: false, meter: { current: null }, start: listen, end: vi.fn() }) }));
+vi.mock('../../voice/use-dictation', () => ({ useDictation: (options: Ears) => ((ears = options), { state: 'off', count: null, loading: false, meter: { current: null }, start: listen, end: vi.fn() }) }));
 
 const answer = (data: unknown) => Promise.resolve({ ok: true, data, error: null }) as never;
 const refusal = (message_vi: string) => Promise.resolve({ ok: false, data: null, error: { code: 'daily_gone', message_vi } }) as never;

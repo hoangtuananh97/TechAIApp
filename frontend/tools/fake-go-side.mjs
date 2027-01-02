@@ -28,7 +28,7 @@ export function fakeGoSide({ settings, reports, ...changes } = {}) {
     os: 'darwin',
     problem: null,
     refuse: {}, // call name -> message, or { code, message_vi }
-    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 31, 'news.pictures': true, 'daily.auto_report': true, 'daily.report_at': '17:30', 'daily.keep_days': 365, 'daily.notify': false, 'daily.notify_asked': true, 'daily.morning_at': '08:30', 'daily.notify_before': 15, ...settings },
+    settings: { 'app.language': ENGLISH ? 'en' : 'vi', 'app.welcomed': true, 'app.timezone': 'auto', 'updates.auto_check': true, 'ui.theme': 'system', 'network.offline_mode': false, 'power.cool_runs': true, 'voice.ready': false, 'history.keep': true, 'web.explained': false, 'web.enabled': true, 'web.on_in_new_chats': false, 'web.unknown_sites': 'ask', 'web.source': 'auto', 'web.page_size': 'auto', 'news.auto_update': false, 'news.every_hours': 3, 'news.keep_days': 31, 'news.pictures': true, 'daily.auto_report': true, 'daily.report_at': '17:30', 'daily.keep_days': 365, 'daily.notify': false, 'daily.notify_asked': true, 'daily.morning_at': '08:30', 'daily.notify_before': 15, ...settings },
     startAtLogin: false,
     picks: true,
     folders: [

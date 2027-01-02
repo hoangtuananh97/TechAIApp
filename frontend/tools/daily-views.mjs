@@ -28,7 +28,12 @@ export const DAILY_VIEWS = [
   ['daily-voice-opening', daily(), then(open, async (page) => {
     await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
     await button(page, 'Nói thay cho gõ').click();
-    await page.getByRole('button', { name: /^Đang mở micro/ }).waitFor();
+    await page.getByRole('timer').getByText('3').waitFor();
+  })],
+  ['daily-voice-waiting', daily(), then(open, async (page) => {
+    await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {})));
+    await button(page, 'Nói thay cho gõ').click();
+    await page.getByText('Micro sắp xong').waitFor();
   })],
   ['daily-sorting', daily({ notes: [{ id: 1, text: 'Mai gửi báo giá cho anh Nam lúc 3 giờ chiều, thứ sáu họp team, sửa slide', state: 'waiting' }] }), open],
   ['daily-plain', daily({ notes: [{ id: 1, text: 'gọi kho', state: 'plain' }] }), open],

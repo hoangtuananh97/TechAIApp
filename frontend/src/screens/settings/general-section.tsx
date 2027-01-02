@@ -42,6 +42,9 @@ export function GeneralSection() {
         />
       </SettingRow>
       <StartAtLoginRow />
+      <SettingRow title={t('general.voice_ready')} hint={t('general.voice_ready_hint')}>
+        <Switch label={t('general.voice_ready')} checked={state.data['voice.ready'] === true} onChange={(on) => void save('voice.ready', on)} />
+      </SettingRow>
       <SettingRow title={t('general.cool')} hint={t('general.cool_hint')}>
         <Switch label={t('general.cool')} checked={state.data['power.cool_runs'] === true} onChange={(on) => void save('power.cool_runs', on)} />
       </SettingRow>

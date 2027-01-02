@@ -15,10 +15,10 @@ type VoiceService struct{ core *Core }
 
 func NewVoiceService(c *Core) *VoiceService { return &VoiceService{c} }
 
-// Opened notes how long the microphone took to open.
-func (s *VoiceService) Opened(_ context.Context, ms int) Result[bool] {
+// Opened notes how long after the click the system handed the microphone over and how long it took until it heard.
+func (s *VoiceService) Opened(_ context.Context, connectedMS, openedMS int) Result[bool] {
 	return with(s.core, "Opened", func() (bool, error) {
-		s.core.log.Info("voice.opened", logging.Took("open", time.Duration(ms)*time.Millisecond))
+		s.core.log.Info("voice.opened", logging.Took("connect", time.Duration(connectedMS)*time.Millisecond), logging.Took("open", time.Duration(openedMS)*time.Millisecond))
 		return true, nil
 	})
 }

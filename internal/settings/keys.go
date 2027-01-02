@@ -125,6 +125,8 @@ var keys = map[string]kind{
 	"news.keep_days":   number(31, 1, 90), // enough for the best of a month
 	"news.pictures":    onOff(true),       // they come from the websites that are followed, when the person looks at an article
 
+	"voice.ready": onOff(false), // the microphone stays open on the pages where a person can speak; only they may switch it on
+
 	"daily.auto_report":   onOff(true), // a report is written at the end of each day on which there was work
 	"daily.report_at":     clockTime("17:30"),
 	"daily.keep_days":     number(365, 7, 3650), // tasks that are done, and reports

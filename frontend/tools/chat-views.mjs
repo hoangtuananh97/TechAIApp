@@ -79,12 +79,18 @@ export const CHAT_VIEWS = [
     await page.keyboard.press('Enter');
     await field(page).getByRole('button', { name: /cần chọn lại/ }).click();
   }],
+  ['chat-voice-opening', { never: ['VoiceService.Prepare'] }, async (page) => {
+    await fresh(page);
+    await page.evaluate(() => (navigator.mediaDevices.getUserMedia = () => new Promise(() => {}))); // one that takes long to wake up
+    await page.getByRole('button', { name: 'Nói thay cho gõ' }).click();
+    await page.getByRole('button', { name: /^Đang mở micro/ }).waitFor();
+  }],
   ['chat-voice', { never: ['VoiceService.Hear', 'VoiceService.Prepare'] }, async (page) => {
     await fresh(page);
     await page.getByRole('button', { name: 'Nói thay cho gõ' }).click();
     await page.waitForFunction(() => document.querySelectorAll('i[data-voice]').length > 2);
   }],
-  ['chat-voice-finishing', { never: ['VoiceService.Hear', 'VoiceService.Prepare'] }, async (page) => {
+  ['chat-voice-finishing', { never: ['VoiceService.Hear'] }, async (page) => {
     await fresh(page);
     await page.getByRole('button', { name: 'Nói thay cho gõ' }).click();
     await page.waitForFunction(() => document.querySelectorAll('i[data-voice]').length > 2);

@@ -1,11 +1,11 @@
-import { Mic, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useId, useRef } from 'react';
 import { Button } from '../../components/button';
-import { IconButton } from '../../components/icon-button';
 import { useToast } from '../../components/toast';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useDictation } from '../../voice/use-dictation';
+import { VoiceButton } from '../../voice/voice-button';
 import { VoiceRow } from '../../voice/voice-row';
 import { useDaily, useDailyStore } from './daily-context';
 
@@ -34,7 +34,7 @@ export function TaskInput() {
     },
     onProblem: (message) => toast(message, 'err'),
   });
-  const listening = voice.state !== 'off';
+  const listening = voice.state === 'listening' || voice.state === 'finishing';
   return (
     <div className="overflow-hidden rounded-[var(--radius-panel)] border border-border bg-surface-secondary transition-colors focus-within:border-accent/45">
       <label htmlFor={id} className="block px-4 pt-3 text-[15px] font-semibold">{t('daily.ask')}</label>
@@ -49,7 +49,7 @@ export function TaskInput() {
         onChange={(event) => store.write(event.target.value)}
         onKeyDown={(event) => {
           if (event.nativeEvent.isComposing) return;
-          if (event.key === 'Escape' && listening) voice.end('cancel');
+          if (event.key === 'Escape' && voice.state !== 'off') voice.end('cancel');
           else if (event.key === 'Enter' && !event.shiftKey) {
             if (listening) voice.end('send');
             else void send();
@@ -62,11 +62,9 @@ export function TaskInput() {
         {listening ? <VoiceRow voice={voice} /> : (
           <>
             <span className="min-w-0 flex-1 px-2 text-caption text-text-muted">{t('daily.ask_hint')}</span>
-            <IconButton
-              icon={Mic}
-              label={t('voice.start')}
+            <VoiceButton
+              voice={voice}
               disabled={busy}
-              onMouseDown={(event) => event.preventDefault()}
               onClick={() => {
                 field.current?.focus();
                 voice.start();

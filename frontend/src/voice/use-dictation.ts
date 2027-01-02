@@ -43,7 +43,7 @@ export function useDictation({ onWords, onProblem }: Options) {
     let lastVoice = pressed;
     const said: string[] = [];
 
-    // The model loads while the person begins to speak. Long speech is written piece by piece meanwhile.
+    // The model loads while the microphone wakes up and the person begins to speak. Long speech is written piece by piece meanwhile.
     let queue: Promise<unknown> = Promise.resolve();
     const inTurn = (work: () => Promise<unknown>) => {
       queue = queue.then(async () => {
@@ -92,6 +92,15 @@ export function useDictation({ onWords, onProblem }: Options) {
 
     run.current = mine;
     setState('opening');
+    inTurn(async () => {
+      const late = setTimeout(() => setLoading(true), SOON);
+      try {
+        await unwrap(VoiceService.Prepare(), false);
+      } finally {
+        clearTimeout(late);
+        setLoading(false);
+      }
+    });
     try {
       microphone = await openMicrophone((frame) => {
         if (ending) return;
@@ -109,18 +118,9 @@ export function useDictation({ onWords, onProblem }: Options) {
       return out.current.onProblem(error instanceof MicrophoneError ? t(error.text) : t('error.unexpected'));
     }
     if (ending) return microphone.close(); // given up while the system was asking
-    const opened = Date.now() - pressed;
     lastVoice = Date.now();
     setState('listening');
-    inTurn(async () => {
-      const late = setTimeout(() => setLoading(true), SOON);
-      try {
-        await unwrap(VoiceService.Prepare(opened), false);
-      } finally {
-        clearTimeout(late);
-        setLoading(false);
-      }
-    });
+    unwrap(VoiceService.Opened(lastVoice - pressed), false).catch(() => undefined); // only for the log
   };
 
   return { state, loading, meter, start: () => void start(), end: (how: Ending) => run.current?.end(how) };

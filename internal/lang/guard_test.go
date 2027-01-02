@@ -25,6 +25,7 @@ var later = []string{"cmd/try-engine/", "cmd/try-cards/"}
 var words = map[string]string{
 	"internal/lang/lang.go":                           "the letters of Vietnamese",
 	"internal/grounding/":                             "number words and dates in texts of the person",
+	"internal/daily/report.go: counted":               "number words in what a model wrote",
 	"internal/daily/sort.go: hasten":                  "words that say something is urgent",
 	"internal/daily/when.go":                          "days and hours in what a person says",
 	"internal/idcard/fields.go: Forever":              "what a card says instead of its last day",
@@ -121,6 +122,7 @@ var tables = map[string]string{
 	"internal/flow/nodes/table_sums.go: sumNames":         "sumName",
 	"internal/knowledge/ask.go: rules":                    "Ask",
 	"internal/llm/frame.go: OnlyData":                     "whoever puts a frame into a prompt",
+	"internal/daily/report.go: overviewRules":             "summary",
 	"internal/daily/sort.go: sortRules":                   "ask",
 	"internal/news/review.go: reviewRules":                "ask",
 	"internal/news/summary.go: rules":                     "write",

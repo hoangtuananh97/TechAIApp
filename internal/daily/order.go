@@ -63,7 +63,7 @@ func judge(t Task, at time.Time) (group, reason string) {
 		return later, ""
 	}
 	left := int(day.Sub(d.today).Hours() / 24)
-	late := left < 0 || left == 0 && t.Time != "" && t.Time < at.Format(hourForm)
+	late := isLate(t, at)
 	switch {
 	case t.Level == Urgent, late, left == 0, t.Level == High && left <= soon:
 		group = now
@@ -73,6 +73,12 @@ func judge(t Task, at time.Time) (group, reason string) {
 		group = later
 	}
 	return group, why(t, day, left, late)
+}
+
+// isLate says whether the day of a task has passed, or its hour today.
+func isLate(t Task, at time.Time) bool {
+	today := at.Format(dayForm)
+	return t.Day != "" && (t.Day < today || t.Day == today && t.Time != "" && t.Time < at.Format(hourForm))
 }
 
 func why(t Task, day time.Time, left int, late bool) string {

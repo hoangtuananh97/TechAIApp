@@ -23,9 +23,15 @@ export const TASKS = [
 export const LONG_TASKS = ['todo', 'doing', 'done'].map((state, i) => task(20 + i, LONG, { kind: 'paperwork', level: LEVELS[i], state, group: state === 'done' ? '' : 'now', ...due('2027-01-08', state === 'done' ? 'Xong lúc 10:20' : 'AI gợi ý: thứ Sáu 08/01 15:00', { due_by: 'ai' }) }));
 export const MANY = Array.from({ length: 30 }, (_, i) => task(100 + i, `Kiểm tra kho hàng số ${i + 1}`, { level: LEVELS[i % 4], group: i < 8 ? 'now' : i < 16 ? 'next' : 'later' })).concat(TASKS.filter(({ state }) => state !== 'todo'));
 
-export const fakeDaily = (changes = {}) => ({ tasks: TASKS, notes: [], report_day: '', ...changes });
+const line = ({ title, kind, level, day, time, reason }) => ({ title, kind, level, day, time, reason });
+const some = (tasks, state, late) => tasks.filter((one) => one.state === state && one.late === late).map(line);
+const today = () => new Date().toLocaleDateString('sv'); // as 2027-01-04
+export const reportOf = (tasks, more) => ({ day: today(), overview: 'Hôm nay bạn đã gọi kho và đón con.', done: some(tasks, 'done', false), doing: some(tasks, 'doing', false), late: some(tasks, 'todo', true), open: some(tasks, 'todo', false), tomorrow: tasks.filter(({ state }) => state !== 'done').slice(0, 5).map(line), made_at: clock(17, 30), stale: false, ...more });
 
-export const CHANGES_DAILY = new Set(['Add', 'Create', 'Save', 'Accept', 'Move', 'Rank', 'Drop', 'Again'].map((name) => `DailyService.${name}`));
+export const fakeDaily = (changes = {}) => ({ tasks: TASKS, notes: [], report_day: '', reports: { '2026-12-30': reportOf(TASKS, { day: '2026-12-30' }) }, ...changes });
+export const withReport = (tasks, more) => ({ tasks, reports: { [today()]: reportOf(tasks, more), '2026-12-30': reportOf(tasks, { day: '2026-12-30' }) } });
+
+export const CHANGES_DAILY = new Set(['Add', 'Create', 'Save', 'Accept', 'Move', 'Rank', 'Drop', 'Again', 'Write'].map((name) => `DailyService.${name}`));
 
 export function dailyCalls(state) {
   const daily = { ...state.daily }; // a view is opened several times, each time as it was
@@ -40,6 +46,10 @@ export function dailyCalls(state) {
     'DailyService.Move': (id, to) => STATES.includes(to) && change(id, { state: to, late: false, group: to === 'done' ? '' : 'now', ...(to === 'done' ? { reason: 'Xong lúc 16:05', done_at: clock(16, 5) } : {}) }),
     'DailyService.Rank': (id, level) => change(id, { level, ...(level === 'urgent' ? { group: 'now' } : {}) }),
     'DailyService.Drop': (id) => ((daily.tasks = daily.tasks.filter((one) => one.id !== id)), true),
+    'DailyService.Days': () => Object.keys(daily.reports).sort().reverse(),
+    'DailyService.Report': (day) => daily.reports[day],
+    'DailyService.Write': (day) => ((daily.reports = { ...daily.reports, [day]: reportOf(daily.tasks, { day }) }), true),
+    'DailyService.Text': (day) => `Báo cáo công việc ${day}`,
     'DailyService.Again': () => ((daily.notes = []), true),
   };
 }

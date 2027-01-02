@@ -17,6 +17,13 @@ export const levelName = (level: Level) => t(`daily.level_${level}`);
 export const levelItems = (level: Level, onRank: (level: Level) => void): MenuItem[] =>
   LEVELS.map((one) => ({ label: levelName(one), icon: Check, checked: one === level, onSelect: () => one !== level && onRank(one) }));
 
+/** A priority above the usual, only to be read. */
+export function LevelMark({ level }: { level: Level }) {
+  const { icon: Icon, tone } = LOOK[level];
+  if (level !== 'urgent' && level !== 'high') return null;
+  return <span className={cn('inline-flex h-6 shrink-0 items-center gap-1 rounded-full border bg-surface-primary px-2 text-caption font-medium', tone)}><Icon className="size-3 shrink-0" aria-hidden />{levelName(level)}</span>;
+}
+
 /** The priority of a task, and the way to change it. The usual one is only read out, so that the others stand out. */
 export function LevelTag({ level, onRank }: { level: Level; onRank: (level: Level) => void }) {
   const [open, setOpen] = useState(false);

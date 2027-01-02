@@ -1,5 +1,5 @@
 // The states of the page for the work of the day, for check-screens.mjs: name, what differs on the Go side, how to get there.
-import { fakeDaily, LONG_TASKS, MANY } from './fake-daily.mjs';
+import { fakeDaily, LONG_TASKS, MANY, TASKS, withReport } from './fake-daily.mjs';
 
 const daily = (more) => ({ daily: fakeDaily(more) });
 const button = (page, name) => page.getByRole('button', { name, exact: typeof name === 'string' });
@@ -8,6 +8,7 @@ const then = (first, next) => async (page, state) => {
   await first(page, state);
   await next(page, state);
 };
+const openReport = then(open, (page) => button(page, 'Báo cáo công việc').click());
 const box = (page) => page.getByRole('textbox', { name: 'Hôm nay bạn cần làm gì?' });
 const column = (page, name) => page.getByRole('region', { name });
 const card = (page, name) => page.getByRole('listitem').filter({ has: button(page, name) });
@@ -46,6 +47,18 @@ export const DAILY_VIEWS = [
   ['daily-drop', daily(), then(open, async (page) => {
     await button(page, 'Thêm lựa chọn cho Gửi báo giá cho anh Nam').click();
     await page.getByRole('menuitem', { name: 'Xoá việc' }).click();
+  })],
+  ['daily-report', daily(withReport(TASKS)), openReport],
+  ['daily-report-stale', daily(withReport(TASKS, { stale: true })), openReport],
+  ['daily-report-long', daily(withReport(LONG_TASKS)), openReport],
+  ['daily-report-none', daily(), openReport],
+  ['daily-report-empty', daily(withReport([], { overview: '' })), openReport],
+  ['daily-report-days', daily(withReport(TASKS)), then(openReport, (page) => button(page, /^Ngày: /).click())],
+  ['daily-report-settings', daily(withReport([], { overview: '' })), then(openReport, async (page) => {
+    await button(page, 'Nâng cao').click();
+    await page.getByRole('textbox', { name: 'Giờ viết báo cáo' }).fill('25');
+    await page.getByRole('textbox', { name: /^Giữ việc đã xong/ }).fill('3');
+    await page.getByRole('heading', { level: 1 }).click();
   })],
   ['daily-start-none', daily({ tasks: [] }), async () => {}],
   ['daily-start-report', daily({ report_day: '2027-01-04' }), async () => {}],

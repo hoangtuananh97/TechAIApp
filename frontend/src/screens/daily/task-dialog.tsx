@@ -6,6 +6,7 @@ import { Dialog } from '../../components/dialog';
 import { Select } from '../../components/select';
 import { TextField } from '../../components/text-field';
 import { lettersOver } from '../../lib/count-letters';
+import { readHour } from '../../lib/read-hour';
 import { placeTime } from '../../lib/time-zone';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
@@ -15,12 +16,6 @@ import { asLevel, levelName } from './level-tag';
 import { asKind, KINDS, kindName } from './task-kinds';
 
 const MOST_TITLE = 300; // as in internal/daily
-
-/** Reads "9", "9h30" and "9:30" as "09:30". Empty when there is no such hour. */
-export function readHour(text: string): string {
-  const [, hour = '', minute = ''] = /^\s*(\d{1,2})\s*(?:[:hg.]\s*(\d{2})?)?\s*$/i.exec(text) ?? [];
-  return hour && Number(hour) < 24 && Number(minute) < 60 ? `${hour.padStart(2, '0')}:${minute.padStart(2, '0')}` : '';
-}
 
 const dayIn = (days: number) => placeTime(new Date(Date.now() + days * 86_400_000)).day;
 

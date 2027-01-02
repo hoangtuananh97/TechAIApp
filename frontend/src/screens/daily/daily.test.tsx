@@ -6,7 +6,7 @@ import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
 import { DailyProvider, useDailyStore } from './daily-context';
 import { DailyScreen } from './daily-screen';
-import { readHour } from './task-dialog';
+import { readHour } from '../../lib/read-hour';
 import { TodayCard } from '../start/today-card';
 import type { DailyStore } from './daily-store';
 
@@ -25,7 +25,7 @@ let view: View;
 let store: DailyStore;
 const Peek = () => ((store = useDailyStore()), null);
 const show = async () => {
-  render(<ToastProvider><ConfirmProvider><DailyProvider><DailyScreen /><Peek /></DailyProvider></ConfirmProvider></ToastProvider>);
+  render(<ToastProvider><ConfirmProvider><DailyProvider><DailyScreen onReport={vi.fn()} /><Peek /></DailyProvider></ConfirmProvider></ToastProvider>);
   await screen.findByRole('region', { name: /^Cần làm/ });
 };
 const column = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });

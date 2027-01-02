@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { FileText, Sparkles } from 'lucide-react';
 import { useState } from 'react';
 import type { Task, View } from '../../api/localai/internal/daily';
 import { Button } from '../../components/button';
@@ -15,11 +15,14 @@ import { TaskBoard } from './task-board';
 import { TaskDialog } from './task-dialog';
 import { TaskInput } from './task-input';
 
-export function DailyPage() {
+export function DailyPage({ onReport }: { onReport: (day: string) => void }) {
   const store = useDailyStore();
   const view = useDaily((state) => state.view);
+  const today = placeTime(new Date()).day;
+  // The one nobody has read yet comes first.
+  const report = (view.status === 'ready' && view.data.report_day) || today;
   return (
-    <PagePanel focusTitle title={t('nav.daily')} subtitle={formatWeekday(placeTime(new Date()).day)}>
+    <PagePanel focusTitle title={t('nav.daily')} subtitle={formatWeekday(today)} actions={<Button icon={FileText} onClick={() => onReport(report)}>{t('daily.report')}</Button>}>
       {view.status === 'loading' && <Loading />}
       {view.status === 'failed' && <LoadFailed message={view.message} onRetry={() => void store.load()} />}
       {view.status === 'ready' && <Work view={view.data} />}

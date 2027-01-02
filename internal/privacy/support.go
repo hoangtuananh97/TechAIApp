@@ -211,7 +211,8 @@ func describe(ctx context.Context, s *storage.Store) (About, error) {
 func privateWords(ctx context.Context, s *storage.Store) ([]string, error) {
 	var texts []string
 	rows, err := s.DB.QueryContext(ctx, `SELECT path FROM folder_grant UNION SELECT value_json FROM settings UNION SELECT host FROM net_ledger
-		UNION SELECT name FROM news_topic UNION SELECT words FROM news_topic UNION SELECT address FROM news_site`)
+		UNION SELECT name FROM news_topic UNION SELECT words FROM news_topic UNION SELECT address FROM news_site
+		UNION SELECT title FROM daily_task UNION SELECT text FROM daily_note`)
 	if err != nil {
 		return nil, err
 	}

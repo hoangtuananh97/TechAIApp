@@ -10,6 +10,7 @@ import (
 	"fmt"
 
 	"localai/internal/bots"
+	"localai/internal/daily"
 	"localai/internal/downloads"
 	"localai/internal/driver"
 	"localai/internal/fashion"
@@ -194,6 +195,14 @@ var known = []struct {
 	{pdf.ErrNoPrinter, "no_printer", "Máy chưa có chương trình để tạo PDF. Bạn lưu thành tệp HTML rồi in từ trình duyệt nhé."},
 	{pdf.ErrFailed, "pdf_failed", "App chưa tạo được tệp PDF. Bạn thử lại, hoặc lưu thành tệp HTML nhé."},
 	{errNoFile, "file_gone", "Bạn hãy chọn lại tệp giúp nhé."},
+	{daily.ErrEmpty, "daily_empty", "Bạn nói hoặc gõ việc cần làm trước nhé."},
+	{daily.ErrTooLong, "daily_long", "Đoạn này dài quá. Bạn chia thành vài lần nhập nhé."},
+	{daily.ErrTooMany, "daily_many", "Mỗi lần nhập được tối đa 30 việc. Bạn chia thành vài lần nhé."},
+	{daily.ErrGone, "daily_gone", "Việc hoặc báo cáo này không còn nữa."},
+	{daily.ErrDay, "daily_day", "Ngày hoặc giờ này chưa đúng. Bạn chọn lại giúp nhé."},
+	{daily.ErrState, "daily_state", "App không chuyển được việc sang cột này."},
+	{daily.ErrLevel, "daily_level", "App không có mức ưu tiên này."},
+	{daily.ErrKind, "daily_kind", "App không có nhóm việc này."},
 	{news.ErrBlocked, "news_blocked", "Bạn đã chặn trang này nên app không mở."},
 	{news.ErrFollowed, "news_followed", "Bạn đang theo dõi trang này rồi."},
 	{news.ErrTooMany, "news_too_many", "Đã đủ 30 mục. Bạn bỏ bớt rồi thêm lại nhé."},

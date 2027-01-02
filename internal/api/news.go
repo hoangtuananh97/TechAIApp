@@ -54,38 +54,11 @@ func (c *Core) openNews() error {
 	if err != nil {
 		return err
 	}
-	c.newsLife.Store(newNewsLife())
 	c.news = news.New(c.store.DB, c.web.Behind(c.gate.ForNews()), worker, news.Options{
 		KeepDays: func() int { return c.settings.Int("news.keep_days") }, Now: clock.Now, Zone: func() *time.Location { return clock.Now().Location() }, Model: c.first(), Picture: c.gate.ForNews().ReadPicture,
 	})
 	go c.followNews()
 	return nil
-}
-
-// newsLife ends the work for news before the data is deleted, which would have to wait for it.
-type newsLife struct {
-	context.Context
-	end context.CancelFunc
-}
-
-func newNewsLife() *newsLife {
-	ctx, end := context.WithCancel(context.Background())
-	return &newsLife{ctx, end}
-}
-
-// hushNews ends all work for news. What begins later is not touched, because the deletion may be refused.
-func (c *Core) hushNews() {
-	if old := c.newsLife.Swap(newNewsLife()); old != nil {
-		old.end()
-	}
-}
-
-// whileNews also ends when the app closes or its data is about to be deleted.
-func (c *Core) whileNews(ctx context.Context) (context.Context, func()) {
-	ctx, stop := c.whileListening(ctx)
-	ctx, end := context.WithCancel(ctx)
-	forget := context.AfterFunc(c.newsLife.Load(), end)
-	return ctx, func() { forget(); end(); stop() }
 }
 
 // followNews updates by itself when the person has switched that on.
@@ -112,7 +85,7 @@ func (c *Core) dueNews() {
 	if c.problem() != nil {
 		return
 	}
-	ctx, stop := c.whileNews(context.Background())
+	ctx, stop := c.during(context.Background(), &c.newsLife)
 	defer stop()
 	if c.news.Clean(ctx) != nil || !c.settings.Bool("news.auto_update") || c.web.Offline() {
 		return
@@ -165,7 +138,7 @@ func (s *NewsService) change(call string, f func() error) Result[bool] {
 // Follow begins to follow a website. also are the websites the person allowed after Followed.Ask named them.
 func (s *NewsService) Follow(ctx context.Context, address string, subdomains bool, also []string) Result[Followed] {
 	r := with(s.core, "Follow", func() (Followed, error) {
-		ctx, stop := s.core.whileNews(ctx)
+		ctx, stop := s.core.during(ctx, &s.core.newsLife)
 		defer stop()
 		id, err := s.core.news.Follow(ctx, address, subdomains, also)
 		if other := new(web.Redirect); errors.As(err, &other) {
@@ -202,7 +175,7 @@ func (s *NewsService) DropTopic(ctx context.Context, id int64) Result[bool] {
 // Update looks at all websites now. While that is being done it does nothing.
 func (s *NewsService) Update(ctx context.Context) Result[bool] {
 	return with(s.core, "Update", func() (bool, error) {
-		ctx, stop := s.core.whileNews(ctx)
+		ctx, stop := s.core.during(ctx, &s.core.newsLife)
 		defer stop()
 		err := s.core.updateNews(ctx)
 		return err == nil, err
@@ -212,7 +185,7 @@ func (s *NewsService) Update(ctx context.Context) Result[bool] {
 // Summarize reads an article and gives its points. Cancelling the call stops the model.
 func (s *NewsService) Summarize(ctx context.Context, item int64) Result[news.Summary] {
 	r := with(s.core, "Summarize", func() (news.Summary, error) {
-		ctx, stop := s.core.whileNews(ctx)
+		ctx, stop := s.core.during(ctx, &s.core.newsLife)
 		defer stop()
 		out, err := s.core.news.Summarize(ctx, item)
 		if ctx.Err() != nil {
@@ -228,7 +201,7 @@ func (s *NewsService) Summarize(ctx context.Context, item int64) Result[news.Sum
 // what is done stays.
 func (s *NewsService) Review(ctx context.Context, f news.Filter, p news.Period) Result[news.Reviewed] {
 	r := with(s.core, "Review", func() (news.Reviewed, error) {
-		ctx, stop := s.core.whileNews(ctx)
+		ctx, stop := s.core.during(ctx, &s.core.newsLife)
 		defer stop()
 		out, err := s.core.news.Review(ctx, f, p, func(done, of int) {
 			s.core.emit("news.review", NewsReview{done, of})
@@ -251,7 +224,7 @@ func (s *NewsService) Picture(ctx context.Context, item int64) Result[string] {
 		if !s.core.settings.Bool("news.pictures") {
 			return "", nil
 		}
-		ctx, stop := s.core.whileNews(ctx)
+		ctx, stop := s.core.during(ctx, &s.core.newsLife)
 		defer stop()
 		b, err := s.core.news.Picture(ctx, item)
 		if err != nil {

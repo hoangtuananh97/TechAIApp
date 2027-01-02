@@ -17,5 +17,13 @@
   "daily#Chưa làm": "Not started",
   "Nên làm ngày mai": "For tomorrow",
   "daily#Gấp": "Urgent",
-  "daily#Cao": "High"
+  "daily#Cao": "High",
+  "Bạn nói hoặc gõ việc cần làm trước nhé.": "Say or type what you have to do first.",
+  "Đoạn này dài quá. Bạn chia thành vài lần nhập nhé.": "This is too long. Please enter it in a few parts.",
+  "Mỗi lần nhập được tối đa 30 việc. Bạn chia thành vài lần nhé.": "You can enter up to 30 tasks at once. Please enter them in a few parts.",
+  "Việc hoặc báo cáo này không còn nữa.": "This task or report is no longer here.",
+  "Ngày hoặc giờ này chưa đúng. Bạn chọn lại giúp nhé.": "This day or hour is not right. Please choose again.",
+  "App không chuyển được việc sang cột này.": "The app cannot move the task to this column.",
+  "App không có mức ưu tiên này.": "The app has no such priority.",
+  "App không có nhóm việc này.": "The app has no such kind of task."
 }

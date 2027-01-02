@@ -351,6 +351,7 @@ func (d *Desk) Clean(ctx context.Context) error {
 			{`DELETE FROM daily_task WHERE done_at < ?`, []any{from.UnixMilli()}},
 			{`DELETE FROM daily_note WHERE state <> 'waiting' AND NOT EXISTS (SELECT 1 FROM daily_task t WHERE t.note = daily_note.id)`, nil},
 			{`DELETE FROM daily_report WHERE day < ?`, []any{from.Format(dayForm)}},
+			{`DELETE FROM daily_told WHERE at < ?`, []any{from.Format(dayForm)}},
 		} {
 			if _, err := tx.ExecContext(ctx, x.q, x.args...); err != nil {
 				return err

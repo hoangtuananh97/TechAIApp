@@ -25,6 +25,7 @@ import { useCall } from '../../lib/use-call';
 import { useDaily, useDailyStore } from './daily-context';
 import { asLevel, LevelMark } from './level-tag';
 import { HourSetting, NumberSetting } from './typed-setting';
+import { useNotices } from './use-notices';
 
 type Props = { day: string; onDay: (day: string) => void; onBack: () => void };
 
@@ -141,16 +142,27 @@ function Part({ icon, name, lines, late = false, uncounted = false }: { icon: Lu
 function ByItself() {
   const { save } = useSettings();
   const auto = useSetting('daily.auto_report') === true;
+  const { notices, turn } = useNotices();
+  const { busy, run } = useAction();
+  const on = notices === 'on';
+  const hint = notices === 'refused' ? 'daily.notice_refused' : notices === 'unavailable' ? 'daily.notice_unavailable' : 'daily.notice_text';
   return (
     <>
       <Card>
         <SettingRow title={t('daily.auto')} hint={t('daily.auto_hint')}>
           <Switch label={t('daily.auto')} checked={auto} onChange={(next) => void save('daily.auto_report', next)} />
         </SettingRow>
-        {auto && <div className="flex max-w-72 pt-1"><HourSetting name="daily.report_at" label={t('daily.report_at')} /></div>}
+        {auto && <div className="flex max-w-72 pb-4"><HourSetting name="daily.report_at" label={t('daily.report_at')} /></div>}
+        <SettingRow title={t('daily.notice')} hint={t(hint)}>
+          <Switch label={t('daily.notice')} checked={on} disabled={busy || notices === '' || notices === 'unavailable'} onChange={(next) => void run(async () => void (await turn(next)))} />
+        </SettingRow>
+        {on && <div className="flex max-w-72 pt-3.5"><HourSetting name="daily.morning_at" label={t('daily.morning_at')} /></div>}
       </Card>
       <Fold title={t('daily.advanced')}>
-        <div className="flex max-w-72"><NumberSetting name="daily.keep_days" label={t('daily.keep_days')} least={7} most={3650} /></div>
+        <div className="flex flex-wrap gap-4">
+          {on && <div className="flex w-72"><NumberSetting name="daily.notify_before" label={t('daily.notify_before')} least={0} most={120} /></div>}
+          <div className="flex w-72"><NumberSetting name="daily.keep_days" label={t('daily.keep_days')} least={7} most={3650} /></div>
+        </div>
       </Fold>
     </>
   );

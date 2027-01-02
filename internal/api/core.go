@@ -58,6 +58,11 @@ type System interface {
 	SetStartAtLogin(on bool) error
 	StartsAtLogin() (bool, error)
 	Emit(name string, data any)
+	// CanNotify says whether notifications of the system work here, and MayNotify whether the person allows them. AskNotify lets the system ask.
+	CanNotify() bool
+	MayNotify() (bool, error)
+	AskNotify() (bool, error)
+	Notify(id, title, text string) error
 	// Swap replaces the app with the one in an archive and starts it again. The app quits by it.
 	Swap(ctx context.Context, archive string) error
 	Quit()

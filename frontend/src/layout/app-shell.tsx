@@ -10,6 +10,7 @@ import { OpenKnowledge } from '../lib/open-knowledge';
 import { OpenModels, OpenPictures } from '../lib/open-models';
 import { OpenWebSites } from '../lib/open-web-sites';
 import { useSetting } from '../lib/settings-context';
+import { useAppEvent } from '../lib/use-app-event';
 import { BotsProvider } from '../screens/bots/bots-context';
 import { BotsScreen } from '../screens/bots/bots-screen';
 import { BOTS_LIST, type BotsView } from '../screens/bots/bots-view';
@@ -71,6 +72,7 @@ export function AppShell({ info }: { info: AppInfo }) {
   const openKnowledge = useCallback(() => open({ place: 'knowledge', view: KNOWLEDGE_LIST }), [open]);
   const openPictures = useCallback((need: string) => open(need === 'fashion' ? { place: 'fashion' } : { place: 'pictures', work: need === 'image_edit' ? 'edit' : 'make' }), [open]);
   const openDaily = (report?: string) => open({ place: 'daily', report });
+  useAppEvent('daily.open', useCallback(({ report }) => open({ place: 'daily', report }), [open]));
   const openTranslate = (to: Tab) =>
     leave(() => {
       setTab(to);

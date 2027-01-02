@@ -60,6 +60,7 @@ beforeEach(() => {
   vi.mocked(Service.View).mockImplementation(() => answer(new View({ tasks: [], notes: [] })));
   vi.mocked(Service.Days).mockImplementation(() => answer(Object.keys(reports).sort().reverse()));
   vi.mocked(Service.Report).mockImplementation((day) => answer(reports[day]));
+  vi.mocked(Service.NoticeState).mockImplementation(() => answer('off'));
   vi.mocked(Service.Text).mockImplementation((day) => answer(`Báo cáo ${day}`));
   vi.mocked(Service.Write).mockImplementation((day) => ((reports[day] = new Report({ ...(reports[day] ?? reports[PAST]), day, stale: false })), answer(true)));
 });

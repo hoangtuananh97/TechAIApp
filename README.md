@@ -67,6 +67,7 @@ At the first start TechAIApp finds the processor, memory, graphics card and free
 - Say or type what you have to do, one task or many at once. The app takes them apart, sorts them and puts first what comes first.
 - Move a task from to do to in progress to done by dragging it. Give it a priority and a day, or accept the day the AI suggests.
 - At the end of the day the app writes a report of what was done, what is open and what is overdue. Dates, order and figures come from code, not from the model.
+- If you switch it on, a notification reminds you before the time of a task, in the morning, and when the report is ready.
 
 ### Reports from your spreadsheets
 

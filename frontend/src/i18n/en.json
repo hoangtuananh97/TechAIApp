@@ -2782,5 +2782,14 @@
   "daily.report_at": "Time of the report",
   "daily.advanced": "Advanced",
   "daily.keep_days": "Keep done tasks and reports (days)",
-  "daily.from_to": "From {from} to {to}"
+  "daily.from_to": "From {from} to {to}",
+  "daily.notice": "Remind me with notifications",
+  "daily.notice_ask": "Remind you when it is time?",
+  "daily.notice_text": "You are told before the time of a task, in the morning what to do first, and when a report is ready. The app has to be running; its window may be closed. Notifications show the names of tasks, so others may see them on a locked screen.",
+  "daily.notice_yes": "Remind me",
+  "daily.notice_no": "No, thanks",
+  "daily.notice_refused": "This computer blocks notifications of the app. Allow them in the notification settings of the computer, then switch them on here again.",
+  "daily.notice_unavailable": "This computer cannot show notifications of the app.",
+  "daily.morning_at": "In the morning at",
+  "daily.notify_before": "Minutes before the time"
 }

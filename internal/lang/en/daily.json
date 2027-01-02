@@ -25,5 +25,9 @@
   "Ngày hoặc giờ này chưa đúng. Bạn chọn lại giúp nhé.": "This day or hour is not right. Please choose again.",
   "App không chuyển được việc sang cột này.": "The app cannot move the task to this column.",
   "App không có mức ưu tiên này.": "The app has no such priority.",
-  "App không có nhóm việc này.": "The app has no such kind of task."
+  "App không có nhóm việc này.": "The app has no such kind of task.",
+  "Hôm nay bạn có %d %s cần làm trước": "You have %d %s to do first today",
+  "Bấm để xem.": "Click to see.",
+  "Báo cáo hôm nay đã sẵn sàng": "Today’s report is ready",
+  "Báo cáo %s đã sẵn sàng": "The report for %s is ready"
 }

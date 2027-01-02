@@ -16,10 +16,14 @@ import (
 // listener is a desktop that several goroutines tell something.
 type listener struct {
 	desktop
-	told chan string
+	told   chan string
+	report string // the one to open
 }
 
-func (l *listener) Emit(name string, _ any) {
+func (l *listener) Emit(name string, data any) {
+	if open, ok := data.(DailyOpen); ok {
+		l.report = open.Report
+	}
 	if strings.HasPrefix(name, "daily.") {
 		l.told <- name
 	}
@@ -188,5 +192,62 @@ func TestTheWordsOfAnErrorAboutTasks(t *testing.T) {
 		if b, err := os.ReadFile(p); err != nil || strings.Contains(strings.ToLower(string(b)), "viecrieng") {
 			t.Error("the log tells what the person works on", err)
 		}
+	}
+}
+
+func TestNothingIsToldByTheSystemUntilThePersonWantsIt(t *testing.T) {
+	c, s, d, _ := withDaily(t, time.Date(2027, 1, 4, 14, 50, 0, 0, time.UTC))
+	if r := s.Create(t.Context(), daily.Edit{Title: "Gửi báo giá", Day: "2027-01-04", Time: "15:00"}); !r.OK {
+		t.Fatal(r.Error)
+	}
+	state := func(want string) {
+		t.Helper()
+		if r := s.NoticeState(t.Context()); !r.OK || r.Data != want {
+			t.Errorf("%+v, want %q", r, want)
+		}
+	}
+	d.can, d.allows = true, true
+	state("off")
+	c.remindDaily()
+	if d.asked != 0 || len(d.notices) != 0 {
+		t.Fatalf("asked %d times, told %q", d.asked, d.notices)
+	}
+
+	if r := s.SwitchNotices(t.Context(), true); !r.OK || r.Data != "on" || d.asked != 1 {
+		t.Fatalf("%+v, asked %d times", r, d.asked)
+	}
+	state("on")
+	c.remindDaily()
+	c.remindDaily()
+	if len(d.notices) != 1 || d.notices[0] != "15:00 Gửi báo giá" || d.asked != 1 {
+		t.Errorf("asked %d times, told %q", d.asked, d.notices)
+	}
+	d.allowed = false // in the settings of the system
+	state("refused")
+
+	if r := s.SwitchNotices(t.Context(), false); !r.OK || r.Data != "off" || d.asked != 1 {
+		t.Errorf("%+v, asked %d times", r, d.asked)
+	}
+	d.allows = false
+	if r := s.SwitchNotices(t.Context(), true); !r.OK || r.Data != "refused" {
+		t.Errorf("%+v", r)
+	}
+	state("off")
+	d.can = false
+	state("unavailable")
+	if r := s.SwitchNotices(t.Context(), true); !r.OK || r.Data != "unavailable" || d.asked != 2 {
+		t.Errorf("%+v, asked %d times", r, d.asked)
+	}
+}
+
+func TestClickingANoticeOpensItsPage(t *testing.T) {
+	c, _, d, _ := withDaily(t, evening)
+	c.Noticed("report 2027-01-04")
+	if got := d.next(t); got != "daily.open" || d.report != "2027-01-04" {
+		t.Error(got, d.report)
+	}
+	c.Noticed("something else")
+	if got := d.next(t); got != "daily.open" || d.report != "" {
+		t.Error(got, d.report)
 	}
 }

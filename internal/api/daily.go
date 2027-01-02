@@ -2,6 +2,7 @@ package api
 
 import (
 	"context"
+	"strconv"
 	"time"
 
 	"localai/internal/clock"
@@ -23,6 +24,7 @@ func NewDailyService(c *Core) *DailyService { return &DailyService{c} }
 func (c *Core) openDaily() {
 	c.daily = daily.New(c.store.DB, daily.Options{Now: clock.Now, Model: c.first(), KeepDays: func() int { return c.settings.Int("daily.keep_days") }})
 	go c.followDaily()
+	go c.followNotices()
 }
 
 // followDaily does by itself what is due, however long the computer slept.
@@ -50,8 +52,48 @@ func (c *Core) newDay(now time.Time) {
 	c.dailyDay = day
 }
 
-// dueDaily sorts what still waits, deletes what is old and writes the reports that are missing.
-func (c *Core) dueDaily() {
+// followNotices reminds on its own, because the work of followDaily may wait for a model.
+func (c *Core) followNotices() {
+	every := time.NewTicker(nextDaily)
+	defer every.Stop()
+	for {
+		select {
+		case <-c.listening.Done():
+			return
+		case <-every.C:
+			c.remindDaily()
+		}
+	}
+}
+
+// remindDaily tells through the system what is due, when the person wants that.
+func (c *Core) remindDaily() {
+	c.atDesk(func(ctx context.Context) {
+		if c.System == nil || !c.settings.Bool("daily.notify") {
+			return
+		}
+		list, err := c.daily.Notices(ctx, c.settings.String("daily.morning_at"), time.Duration(c.settings.Int("daily.notify_before"))*time.Minute)
+		if err != nil {
+			return // it is tried again
+		}
+		for _, n := range list {
+			if c.System.Notify(n.ID, n.Title, n.Text) != nil {
+				c.log.Fail("daily.notify")
+			}
+		}
+	})
+}
+
+// DailyOpen says what a click on a notification opens.
+type DailyOpen struct {
+	Report string `json:"report"` // a day, or empty for the tasks
+}
+
+// Noticed is told which notification the person clicked.
+func (c *Core) Noticed(id string) { c.emit("daily.open", DailyOpen{daily.Opens(id)}) }
+
+// atDesk runs f when the data is open, and ends it before the data goes away.
+func (c *Core) atDesk(f func(ctx context.Context)) {
 	if !c.use.TryRLock() {
 		return
 	}
@@ -61,18 +103,25 @@ func (c *Core) dueDaily() {
 	}
 	ctx, stop := c.during(context.Background(), &c.dailyLife)
 	defer stop()
-	c.sortDaily(ctx)
-	if c.daily.Clean(ctx) != nil || !c.settings.Bool("daily.auto_report") {
-		return
-	}
-	by := c.behind.After(llm.Rested(c.Models, c.breath)) // nobody waits for it
-	for range mostBehind {
-		day, err := c.daily.Missing(ctx, c.settings.String("daily.report_at"))
-		if err != nil || day == "" || c.daily.Write(ctx, day, by) != nil {
-			return // it is tried again
+	f(ctx)
+}
+
+// dueDaily sorts what still waits, deletes what is old and writes the reports that are missing.
+func (c *Core) dueDaily() {
+	c.atDesk(func(ctx context.Context) {
+		c.sortDaily(ctx)
+		if c.daily.Clean(ctx) != nil || !c.settings.Bool("daily.auto_report") {
+			return
 		}
-		c.emit("daily.changed", nil)
-	}
+		by := c.behind.After(llm.Rested(c.Models, c.breath)) // nobody waits for it
+		for range mostBehind {
+			day, err := c.daily.Missing(ctx, c.settings.String("daily.report_at"))
+			if err != nil || day == "" || c.daily.Write(ctx, day, by) != nil {
+				return // it is tried again
+			}
+			c.emit("daily.changed", nil)
+		}
+	})
 }
 
 func (c *Core) sortDaily(ctx context.Context) {
@@ -82,20 +131,7 @@ func (c *Core) sortDaily(ctx context.Context) {
 }
 
 // sortSoon sorts what was just said, while the page goes on.
-func (c *Core) sortSoon() {
-	if !c.use.TryRLock() {
-		return
-	}
-	go func() {
-		defer c.use.RUnlock()
-		if c.problem() != nil {
-			return
-		}
-		ctx, stop := c.during(context.Background(), &c.dailyLife)
-		defer stop()
-		c.sortDaily(ctx)
-	}()
-}
+func (c *Core) sortSoon() { go c.atDesk(c.sortDaily) }
 
 func rearranged[T any](s *DailyService, call string, f func() (T, error)) Result[T] {
 	r := with(s.core, call, f)
@@ -186,5 +222,47 @@ func (s *DailyService) Text(ctx context.Context, day string) Result[string] {
 	return with(s.core, "Text", func() (string, error) {
 		r, err := s.core.daily.Report(ctx, day)
 		return r.Text(), err
+	})
+}
+
+// What NoticeState may say. Refused: the system does not let the app show any.
+const (
+	noticesOn          = "on"
+	noticesOff         = "off"
+	noticesRefused     = "refused"
+	noticesUnavailable = "unavailable"
+)
+
+// NoticeState says whether the system reminds the person. It never asks them.
+func (s *DailyService) NoticeState(context.Context) Result[string] {
+	return with(s.core, "NoticeState", func() (string, error) {
+		switch {
+		case !s.core.System.CanNotify():
+			return noticesUnavailable, nil
+		case !s.core.settings.Bool("daily.notify"):
+			return noticesOff, nil
+		}
+		if may, err := s.core.System.MayNotify(); err != nil || !may {
+			return noticesRefused, nil
+		}
+		return noticesOn, nil
+	})
+}
+
+// SwitchNotices turns the reminders of the system on or off and returns the state afterwards. Only here the system may ask the person.
+func (s *DailyService) SwitchNotices(ctx context.Context, on bool) Result[string] {
+	return with(s.core, "SwitchNotices", func() (string, error) {
+		state := noticesOff
+		if on {
+			if !s.core.System.CanNotify() {
+				return noticesUnavailable, nil
+			}
+			if may, err := s.core.System.AskNotify(); err != nil || !may {
+				state = noticesRefused
+			} else {
+				state = noticesOn
+			}
+		}
+		return state, s.core.settings.Set(ctx, "daily.notify", strconv.AppendBool(nil, state == noticesOn))
 	})
 }

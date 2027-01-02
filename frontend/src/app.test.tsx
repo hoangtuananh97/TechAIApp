@@ -1,5 +1,6 @@
 // Changed for TechAIApp. Original: Emree - Local AI, see NOTICE.
-import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import { Events } from '@wailsio/runtime';
+import { act, fireEvent, render, screen, waitFor } from '@testing-library/react';
 import { Task, View as DailyView } from './api/localai/internal/daily';
 import { beforeEach, expect, test, vi } from 'vitest';
 import { AppInfo, ChatService, DailyService, Failure, ModelsService, SettingsService, SystemService, TranslateService, WorkflowService } from './api/localai/internal/api';
@@ -98,4 +99,19 @@ test('says in the sidebar how much comes first today', async () => {
   render(<App />);
   fireEvent.click(await screen.findByRole('button', { name: 'Hôm nay. 2 việc cần làm trước' }));
   expect(await screen.findByRole('heading', { level: 1, name: 'Hôm nay' })).toBeTruthy();
+});
+
+test('a click on a notification opens the report it is about', async () => {
+  const handlers = new Map<string, (event: { data: unknown }) => void>();
+  const on = vi.spyOn(Events, 'On').mockImplementation(((name: string, handle: never) => (handlers.set(name, handle), () => {})) as never);
+  vi.mocked(DailyService.View).mockImplementation(() => answer(new DailyView({ tasks: [] })));
+  vi.mocked(DailyService.Days).mockImplementation(() => answer([]));
+  vi.mocked(DailyService.NoticeState).mockImplementation(() => answer('on'));
+  render(<App />);
+  await screen.findByRole('button', { name: 'Hôm nay' });
+  act(() => handlers.get('daily.open')?.({ data: { report: '2026-12-30' } }));
+  expect(await screen.findByRole('button', { name: 'Ngày: Thứ Tư, 30/12/2026' })).toBeTruthy();
+  act(() => handlers.get('daily.open')?.({ data: { report: '' } }));
+  expect(await screen.findByRole('heading', { level: 1, name: 'Hôm nay' })).toBeTruthy();
+  on.mockRestore();
 });

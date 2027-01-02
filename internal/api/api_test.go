@@ -19,6 +19,10 @@ type desktop struct {
 	events []string
 	login  bool // the login entry exists
 	quit   chan struct{}
+
+	can, allows, allowed bool     // notices of the system: they work here, the person says yes, they said yes
+	asked                int      // how often the system asked the person
+	notices              []string // their titles
 }
 
 func (d *desktop) PickFolder(string) (string, error)               { return d.pick, nil }
@@ -41,7 +45,15 @@ func (d *desktop) SetStartAtLogin(on bool) error {
 	d.login = false
 	return nil
 }
-func (d *desktop) Emit(name string, _ any) { d.events = append(d.events, name) }
+func (d *desktop) CanNotify() bool          { return d.can }
+func (d *desktop) MayNotify() (bool, error) { return d.allowed, nil }
+func (d *desktop) AskNotify() (bool, error) {
+	d.asked++
+	d.allowed = d.allows
+	return d.allowed, nil
+}
+func (d *desktop) Notify(_, title, _ string) error { d.notices = append(d.notices, title); return nil }
+func (d *desktop) Emit(name string, _ any)         { d.events = append(d.events, name) }
 
 func TestGrantAndSettingsThroughTheContract(t *testing.T) {
 	base := t.TempDir()

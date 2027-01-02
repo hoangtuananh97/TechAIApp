@@ -11,6 +11,7 @@ import { placeTime } from '../../lib/time-zone';
 import { t } from '../../lib/translate';
 import { useAction } from '../../lib/use-action';
 import { useDaily, useDailyStore } from './daily-context';
+import { NoticeOffer } from './notice-offer';
 import { TaskBoard } from './task-board';
 import { TaskDialog } from './task-dialog';
 import { TaskInput } from './task-input';
@@ -53,6 +54,7 @@ function Work({ view: { tasks, notes } }: { view: View }) {
           {t('daily.plain')}
         </Note>
       )}
+      <NoticeOffer tasks={tasks} />
       <TaskBoard tasks={tasks} onEdit={setEdited} onNew={() => setEdited('new')} />
       {edited && <TaskDialog task={edited === 'new' ? undefined : edited} onClose={() => setEdited(null)} />}
     </>

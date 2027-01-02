@@ -31,3 +31,10 @@ CREATE TABLE daily_report (
   made_at INTEGER NOT NULL,
   seen INTEGER NOT NULL DEFAULT 0
 ) STRICT, WITHOUT ROWID;
+
+-- What a notification of the system told already. At is the moment it was about, so another hour for a task is told again.
+CREATE TABLE daily_told (
+  what TEXT NOT NULL, -- morning, task 12, report 2027-01-05
+  at TEXT NOT NULL, -- 2027-01-05 15:00
+  PRIMARY KEY (what, at)
+) STRICT, WITHOUT ROWID;

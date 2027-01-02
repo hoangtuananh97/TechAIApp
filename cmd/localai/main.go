@@ -91,7 +91,8 @@ func main() {
 				forgetLater(windowData)
 			}
 		},
-		OnDrop: core.Dropped,
+		OnDrop:   core.Dropped,
+		OnNotice: core.Noticed,
 	})
 	core.System = shell
 	core.OnLanguage = func() { shell.Relabel(menuText()) }

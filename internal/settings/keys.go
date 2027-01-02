@@ -129,6 +129,7 @@ var keys = map[string]kind{
 	"daily.report_at":     clockTime("17:30"),
 	"daily.keep_days":     number(365, 7, 3650), // tasks that are done, and reports
 	"daily.notify":        onOff(false),         // the system asks the person the first time it is switched on
+	"daily.notify_asked":  onOff(false),         // the app offers it once
 	"daily.morning_at":    clockTime("08:30"),
 	"daily.notify_before": number(15, 0, 120), // minutes
 

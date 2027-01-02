@@ -60,6 +60,8 @@ export const DAILY_VIEWS = [
     await page.getByRole('textbox', { name: /^Giữ việc đã xong/ }).fill('3');
     await page.getByRole('heading', { level: 1 }).click();
   })],
+  ['daily-notice-offer', { ...daily(), settings: { 'daily.notify_asked': false } }, open],
+  ...['on', 'refused', 'unavailable'].map((notices) => [`daily-notice-${notices}`, daily({ ...withReport([], { overview: '' }), notices }), then(openReport, (page) => button(page, 'Nâng cao').click())]),
   ['daily-start-none', daily({ tasks: [] }), async () => {}],
   ['daily-start-report', daily({ report_day: '2027-01-04' }), async () => {}],
 ];

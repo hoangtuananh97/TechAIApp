@@ -1,9 +1,11 @@
 import { act, createEvent, fireEvent, render, screen, waitFor, within } from '@testing-library/react';
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import * as Service from '../../api/localai/internal/api/dailyservice';
+import * as Settings from '../../api/localai/internal/api/settingsservice';
 import { Edit, Note, Task, View } from '../../api/localai/internal/daily';
 import { ConfirmProvider } from '../../components/confirm-dialog';
 import { ToastProvider } from '../../components/toast';
+import { SettingsProvider } from '../../lib/settings-context';
 import { DailyProvider, useDailyStore } from './daily-context';
 import { DailyScreen } from './daily-screen';
 import { readHour } from '../../lib/read-hour';
@@ -11,6 +13,7 @@ import { TodayCard } from '../start/today-card';
 import type { DailyStore } from './daily-store';
 
 vi.mock('../../api/localai/internal/api/dailyservice');
+vi.mock('../../api/localai/internal/api/settingsservice');
 
 type Ears = { onWords: (words: string, send: boolean) => void };
 let ears: Ears;
@@ -25,7 +28,7 @@ let view: View;
 let store: DailyStore;
 const Peek = () => ((store = useDailyStore()), null);
 const show = async () => {
-  render(<ToastProvider><ConfirmProvider><DailyProvider><DailyScreen onReport={vi.fn()} /><Peek /></DailyProvider></ConfirmProvider></ToastProvider>);
+  render(<ToastProvider><SettingsProvider><ConfirmProvider><DailyProvider><DailyScreen onReport={vi.fn()} /><Peek /></DailyProvider></ConfirmProvider></SettingsProvider></ToastProvider>);
   await screen.findByRole('region', { name: /^Cần làm/ });
 };
 const column = (name: string) => screen.getByRole('region', { name: new RegExp(`^${name}`) });
@@ -51,6 +54,8 @@ beforeEach(() => {
   vi.resetAllMocks();
   view = new View({ tasks: [task(1, 'Gửi báo giá', { group: 'now', reason: 'Hạn hôm nay 15:00', due_by: 'said', day: '2027-01-04', time: '15:00', said: 'chiều nay gửi báo giá' }), task(2, 'Gọi kho'), task(3, 'Sửa slide', { state: 'doing', group: 'now' }), task(4, 'In tài liệu', { state: 'done', group: '', reason: 'Xong lúc 10:20' })], notes: [] });
   vi.mocked(Service.View).mockImplementation(() => answer(view));
+  vi.mocked(Service.NoticeState).mockImplementation(() => answer('unavailable'));
+  vi.mocked(Settings.GetAll).mockImplementation(() => answer({}));
   for (const call of [Service.Add, Service.Create]) vi.mocked(call).mockImplementation(() => answer(9));
   for (const call of [Service.Save, Service.Accept, Service.Move, Service.Rank, Service.Drop, Service.Again]) vi.mocked(call).mockImplementation(() => answer(true));
 });

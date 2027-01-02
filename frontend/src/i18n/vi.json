@@ -2782,5 +2782,14 @@
   "daily.report_at": "Giờ viết báo cáo",
   "daily.advanced": "Nâng cao",
   "daily.keep_days": "Giữ việc đã xong và báo cáo (ngày)",
-  "daily.from_to": "Từ {from} đến {to}"
+  "daily.from_to": "Từ {from} đến {to}",
+  "daily.notice": "Nhắc việc bằng thông báo của máy",
+  "daily.notice_ask": "Nhắc bạn khi tới giờ?",
+  "daily.notice_text": "Máy báo trước giờ hẹn, báo việc cần làm trước vào buổi sáng và báo khi có báo cáo. App cần đang mở, đóng cửa sổ cũng được. Tên việc hiện trên thông báo, nên người khác có thể thấy ở màn hình khoá.",
+  "daily.notice_yes": "Nhắc tôi",
+  "daily.notice_no": "Không cần",
+  "daily.notice_refused": "Máy đang chặn thông báo của app. Bạn cho phép trong phần thông báo ở cài đặt của máy, rồi bật lại ở đây.",
+  "daily.notice_unavailable": "Máy này không hiện được thông báo của app.",
+  "daily.morning_at": "Nhắc việc buổi sáng lúc",
+  "daily.notify_before": "Nhắc trước giờ hẹn (phút)"
 }

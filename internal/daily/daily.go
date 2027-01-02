@@ -5,7 +5,6 @@ package daily
 import (
 	"database/sql"
 	"errors"
-	"sync"
 	"time"
 
 	"localai/internal/llm"
@@ -119,8 +118,8 @@ type Options struct {
 type Desk struct {
 	db  *sql.DB
 	o   Options
-	one sync.Mutex // held while a model sorts
+	one chan struct{} // full while a model sorts
 }
 
 // New returns the tasks in a database.
-func New(db *sql.DB, o Options) *Desk { return &Desk{db: db, o: o} }
+func New(db *sql.DB, o Options) *Desk { return &Desk{db: db, o: o, one: make(chan struct{}, 1)} }
